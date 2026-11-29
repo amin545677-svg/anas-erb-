@@ -124,7 +124,10 @@ export function calculateTripInventory(t){obj(t,"trip");return Object.fromEntrie
 export function settleTrip(input,tripId,{actualCounts,actualCash,varianceNote="",varianceApprovedBy="",settledAt}={},key,actor={}){
  const s=createFleetState(input);return once(s,key,n=>{
   const t=tripOf(n,tripId);active(t);const truck=exact(n.trucks,t.truckId,"TRUCK");obj(actualCounts,"actualCounts");
-  const book=expected(t);\n  const unexpected=Object.keys(actualCounts).filter(id=>!Object.prototype.hasOwnProperty.call(book,id));\n  if(unexpected.length)throw new Error("ACTUAL_COUNT_NOT_IN_TRIP:"+unexpected.sort().join(","));\n  const ids=new Set(Object.keys(book)),actual={};
+  const book=expected(t);
+  const unexpected=Object.keys(actualCounts).filter(id=>!Object.prototype.hasOwnProperty.call(book,id));
+  if(unexpected.length)throw new Error("ACTUAL_COUNT_NOT_IN_TRIP:"+unexpected.sort().join(","));
+  const ids=new Set(Object.keys(book)),actual={};
   for(const id of ids){if(!Object.prototype.hasOwnProperty.call(actualCounts,id))throw new Error("ACTUAL_COUNT_MISSING:"+id);actual[id]=toQuantityUnits(actualCounts[id]);exact(n.products,id,"PRODUCT");}
   const due=t.cashSalesMinor+t.oldDebtPaymentsMinor-t.fieldExpensesMinor;if(due<0n)throw new Error("FIELD_EXPENSES_EXCEED_CASH");
   const cash=toMoneyMinor(actualCash),cashVariance=cash-due,variances=[];
