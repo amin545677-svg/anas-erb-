@@ -201,9 +201,13 @@ test('write-intent gate executes before explicit Firebase account token acquisit
   const end = html.indexOf('// Load the vendored SheetJS', start);
   assert.ok(start >= 0 && end > start, 'chat request path must be independently inspectable');
   const source = html.slice(start, end);
-  const localGate = source.indexOf('window.ANASHybridAI.answer(question');
+  const engineGuard = source.indexOf('const localEngine=window.ANASHybridAI');
+  const localGate = source.indexOf('localEngine.answer(question,window.AppData||AppData)');
+  const failClosed = source.indexOf("if(!localEngine||typeof localEngine.answer!=='function')");
+  const localCatch = source.indexOf('catch(localError)');
   const cloudToken = source.indexOf('window.anasGetAuthenticatedAiIdToken(12000)');
-  assert.ok(localGate >= 0 && cloudToken > localGate, 'local gate must run before any cloud token request');
+  assert.ok(engineGuard >= 0 && failClosed > engineGuard && localGate > failClosed, 'local engine must be checked and invoked before cloud escalation');
+  assert.ok(localCatch > localGate && cloudToken > localCatch, 'local engine exceptions must stop before any cloud token request');
   assert.ok(source.includes('localResult.requiresConfirmation'));
   assert.ok(!source.includes('window.anasGetFirebaseIdToken'), 'AI must not create an anonymous cloud session');
   assert.ok(html.includes('ANASHybridAI.formatMoney'));
