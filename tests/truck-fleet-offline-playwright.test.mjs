@@ -7,6 +7,7 @@ import path from "node:path";
 import {buildStagingHosting} from "../scripts/build-staging-hosting.mjs";
 import {chromium} from "playwright";
 import {MUTATION_KEYS} from "../sync/mutation_keys.mjs";
+import {createFleetState,settleTrip} from "../fleet/truck-settlement-engine.mjs";
 
 const DB_KEY=MUTATION_KEYS.appData;
 function safeJson(value){try{return JSON.stringify(value);}catch(error){return JSON.stringify({serializationError:String(error?.stack||error)});}}
@@ -54,6 +55,18 @@ function staticServer(root){
   }
  };
 }
+test("fleet settlement rejects inventory rows that were never part of the trip",()=>{
+ const state=createFleetState({
+  products:[{id:"P1",name:"Loaded product",mainStockUnits:0n},{id:"P2",name:"Unrelated product",mainStockUnits:0n}],
+  trucks:[{id:"T1",stockUnits:{P1:1000n}}],
+  trips:[{id:"TRIP-1",truckId:"T1",status:"ACTIVE",openingUnits:{},loadedUnits:{P1:1000n},customerReturnUnits:{},soldUnits:{},returnedToMainUnits:{},damagedUnits:{},cashSalesMinor:0n,oldDebtPaymentsMinor:0n,fieldExpensesMinor:0n}],
+  movements:[],auditTrail:[],appliedOperations:[]
+ });
+ assert.throws(()=>settleTrip(state,"TRIP-1",{actualCounts:{P1:"1.000",P2:"1.000"},actualCash:"0.00"},"settle-extra-product",{id:"manager",canApproveVariance:true}),/ACTUAL_COUNT_NOT_IN_TRIP:P2/);
+ assert.equal(state.products.find(p=>p.id==="P2").mainStockUnits,0n,"rejected settlement must not create stock for an unrelated product");
+ assert.equal(state.trucks.find(t=>t.id==="T1").stockUnits.P1,1000n,"rejected settlement must leave truck custody unchanged");
+});
+
 test("Staging fleet + POS + debt collection survive airplane hard reload, replay once, and expose 409 fleet conflict",async t=>{
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),"anas-truck-offline-"));
  const out=path.join(temp,"site");
