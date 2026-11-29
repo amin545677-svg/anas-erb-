@@ -467,6 +467,8 @@ export default {
       answer += "\n\nملاحظة: لم تُرجع أداة البحث روابط مصادر قابلة للعرض في هذه الإجابة.";
     }
 
-    return json({ ok: true, text: answer, sources, model: env.OPENAI_MODEL || DEFAULT_MODEL }, 200, origin);
+    const responseData = { ok: true, text: answer, model: env.OPENAI_MODEL || DEFAULT_MODEL };
+    if (webSearch) responseData.sources = sources;
+    return json(responseData, 200, origin);
   }
 };
