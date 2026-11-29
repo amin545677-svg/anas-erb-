@@ -116,6 +116,7 @@ async function request(url, { method = 'GET', mode = 'same-origin' } = {}) {
     './reverse-ledger/reverse-ledger-modal.js',
     './reverse-ledger/settlement-allocation-modal.js',
     './storage/android-resilient-storage.js',
+    './core/ai-hybrid-engine.js',
     './supplier-account-statement.js',
     './cashbox-readonly-ledger.js',
     './arabic-query-engine.js',

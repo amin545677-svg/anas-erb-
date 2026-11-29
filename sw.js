@@ -1,5 +1,5 @@
-const APP_VERSION = 'r42';
-const CACHE = 'anas-erp-v54-25-r42';
+const APP_VERSION = 'r43';
+const CACHE = 'anas-erp-v54-25-r43';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './icons/icon.svg',
   './anas-erp-ui-safe-enhancements.css',
@@ -13,6 +13,7 @@ const CORE = [
   './reverse-ledger/settlement-allocation-modal.js',
   './storage/android-resilient-storage.js',
   './core/ai-operations-engine.js',
+  './core/ai-hybrid-engine.js',
   './core/pos-quick-sale-transaction-bridge.js',
   './micro-pos-core.js',
   './pos/micro-pos-engine.mjs',

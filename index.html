@@ -3919,7 +3919,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 document.getElementById('syncWebhookUrl').value = AppData.syncUrl || "";
                 setSyncStatus(AppData.syncUrl ? 'الرابط محفوظ. لم يتم تأكيد الاتصال بالخادم بعد؛ جرّب إرسال البيانات أو استرجاعها.' : 'لا يوجد رابط API محفوظ. تعمل البيانات محليًا على هذا الهاتف فقط.');
             }
-            if(viewName === 'ai-excel-hub') { renderAiHub(); requestAnimationFrame(()=>{try{anasRefreshAiMorningBrief();anasRefreshAiProactiveInsights();anasRunLocalBusinessAudit();}catch(e){console.warn('AI hub local refresh failed',e);}}); }
+            if(viewName === 'ai-excel-hub') { renderAiHub(); requestAnimationFrame(()=>{try{anasRefreshAiMorningBrief();anasRefreshAiProactiveInsights();anasRunLocalBusinessAudit();if(window.ANASHybridAI)window.ANASHybridAI.renderMetrics('anasAiHybridMetrics',window.AppData||AppData);}catch(e){console.warn('AI hub local refresh failed',e);}}); }
             window.scrollTo({ top: 0, behavior: 'instant' });
             return true;
         }
@@ -12030,6 +12030,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                         <div class="anas-ai-hero-status" id="anasAiHubKpis" aria-label="مؤشرات مركز الذكاء الاصطناعي"></div>
                     </header>
 
+                    <div id="anasAiHybridMetrics" aria-label="المؤشرات المحلية المباشرة"></div>
                     <nav class="anas-ai-workspace-nav" aria-label="أقسام مركز الذكاء الاصطناعي">
                         <button type="button" class="is-active" data-ai-workspace-tab="overview" aria-pressed="true" onclick="anasAiShowWorkspaceTab('overview',this)">نظرة عامة</button>
                         <button type="button" data-ai-workspace-tab="assistant" aria-pressed="false" onclick="anasAiShowWorkspaceTab('assistant',this)">المساعد الذكي</button>
@@ -12441,12 +12442,21 @@ function anasGetAiHubKpiMetrics(tabKey) {
             }
             log.appendChild(item); log.scrollTop=log.scrollHeight;
         }
-        function anasSetAiPrompt(promptText){
-            const input=document.getElementById('anasAiQuestion');
-            if(!input)return;
-            input.value=String(promptText||'');
-            input.focus();
-            input.scrollIntoView({behavior:'smooth',block:'center'});
+        function anasSetAiPrompt(promptText, autoRun = false){
+            const panel=document.getElementById('view-ai-excel-hub');
+            if(panel&&!panel.classList.contains('active')&&typeof openView==='function')openView('ai-excel-hub');
+            const applyPrompt=()=>{
+                const input=document.getElementById('anasAiQuestion');
+                if(!input)return false;
+                input.value=String(promptText||'');
+                input.dispatchEvent(new Event('input',{bubbles:true}));
+                if(typeof anasAiShowWorkspaceTab==='function')anasAiShowWorkspaceTab('assistant');
+                input.focus({preventScroll:true});
+                input.scrollIntoView({behavior:'smooth',block:'center'});
+                if(autoRun&&typeof askAnasBusinessAI==='function')askAnasBusinessAI();
+                return true;
+            };
+            if(!applyPrompt())requestAnimationFrame(()=>{if(!applyPrompt())setTimeout(applyPrompt,80);});
         }
         function anasPrepareNaturalLanguageDraft(){
             const input=document.getElementById('anasAiQuestion'),target=document.getElementById('anasAiNaturalDraft');
@@ -12788,6 +12798,16 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const style=document.getElementById('anasAiAnswerStyle')?.value||'concise';
             const fallback=document.getElementById('anasAiOfflineFallback');
             const question=(input?.value||'').trim(); if(!question){alert('اكتب سؤالك أولاً.');return;}
+            const localResult=window.ANASHybridAI&&typeof window.ANASHybridAI.answer==='function'
+                ?window.ANASHybridAI.answer(question,window.AppData||AppData):{handled:false};
+            if(localResult&&localResult.handled){
+                anasAiAppendMessage('user',question);input.value='';
+                anasAiAppendMessage('ai',localResult.text);
+                if(fallback){fallback.style.display='block';fallback.textContent=localResult.requiresConfirmation
+                    ?'🛡️ حارس التعديلات: لم يتم تنفيذ أي تغيير. يلزم تأكيد ومراجعة بشرية داخل شاشة العملية.'
+                    :'🟢 إجابة محلية مباشرة من بيانات هذا الجهاز؛ لا حاجة للإنترنت أو جلسة Firebase.';}
+                return;
+            }
             let url='';
             try{url=anasNormalizeAiGatewayUrl(localStorage.getItem('anasErpAiGatewayUrlV1')||'');}
             catch(err){anasAiAppendMessage('ai','إعداد رابط الذكاء الاصطناعي غير صالح: '+(err.message||err));return;}
@@ -12818,12 +12838,10 @@ function anasGetAiHubKpiMetrics(tabKey) {
             if(btn){btn.disabled=true;btn.textContent='⏳ جارٍ التحليل…';}
             let firebaseIdToken="";
             try{
-                const firebaseAuth=window.firebase?.auth?.();
-                const currentUser=firebaseAuth?.currentUser;
-                if(!currentUser||typeof currentUser.getIdToken!=='function')
-                    throw new Error('يجب تسجيل الدخول إلى ANAS ERP عبر Firebase قبل استخدام المساعد السحابي.');
-                firebaseIdToken=await currentUser.getIdToken();
-                if(!firebaseIdToken)throw new Error('تعذر الحصول على رمز جلسة Firebase. أعد تسجيل الدخول.');
+                if(typeof window.anasGetFirebaseIdToken!=='function')
+                    throw new Error('مكوّن مصادقة Firebase غير جاهز؛ أعد تحميل التطبيق.');
+                firebaseIdToken=await window.anasGetFirebaseIdToken(12000);
+                if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');
             }catch(err){
                 const local=anasAiLocalFallback(question);
                 if(fallback){fallback.style.display='block';fallback.textContent='تعذر بدء الاتصال السحابي؛ تم التحويل إلى الوضع المحلي. '+local;}
@@ -15392,7 +15410,7 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
         if(!resolvedUser) throw new Error('لم يتمكن Firebase من إنشاء جلسة مجهولة. تحقق من إعدادات Authentication والاتصال.');
         if(typeof resolvedUser.getIdToken!=='function') throw new Error('جلسة Firebase غير صالحة للحصول على رمز المصادقة.');
         try{
-          const token=await resolvedUser.getIdToken();
+          const token=await resolvedUser.getIdToken(true);
           if(!token) throw new Error('Firebase أعاد رمز مصادقة فارغًا.');
           return token;
         }catch(e){throw new Error('تعذر إصدار رمز جلسة Firebase: '+(e.code||e.message||e));}
@@ -16190,5 +16208,6 @@ html[lang="ar"] .quick-product-btn, html[lang="ar"] .pill-select-btn {
     transition:none!important;
   }
 </style>
+<script src="./core/ai-hybrid-engine.js"></script>
 </body>
 </html>
