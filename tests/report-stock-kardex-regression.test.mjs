@@ -34,3 +34,21 @@ test('product kardex gathers complete history before splitting opening and perio
   assert.match(block, /let balance=before\.reduce/);
   assert.match(block, /const current=all\.filter/);
 });
+
+
+test('generic sales reports use the canonical approved-invoice gate',()=>{
+ const genericStart=html.indexOf('const renderGenericReport = title => {');
+ const genericEnd=html.indexOf('const rangeMeta=getReportRange()',genericStart);
+ assert.ok(genericStart>=0&&genericEnd>genericStart,'generic report renderer must exist');
+ const generic=html.slice(genericStart,genericEnd);
+ assert.match(generic,/const salesInvoices=allInvoices\.filter\(anasIsApprovedReportInvoice\)/);
+});
+
+test('product kardex excludes cancelled, reversed, draft and unposted invoices through the canonical gate',()=>{
+ const start=html.indexOf("title === 'تقرير بحركة منتج' || title === 'حركة منتج'");
+ const end=html.indexOf("} else if(title === 'جرد مخزني')",start);
+ assert.ok(start>=0&&end>start,'product movement report branch must exist');
+ const source=html.slice(start,end);
+ assert.match(source,/AppData\.invoices\|\|\[\]\)\.filter\(anasIsApprovedReportInvoice\)/);
+ assert.doesNotMatch(source,/status==='cancelled'\|\|p\.status==='CANCELLED'/);
+});

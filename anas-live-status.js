@@ -464,20 +464,56 @@
   function filterReportRowsInRange(rows,range){return(Array.isArray(rows)?rows:[]).filter(row=>reportRowInRange(row,range));}
   function buildStoreMovementMetrics(data,range){
     const state=data&&typeof data==='object'?data:{},arr=key=>Array.isArray(state[key])?state[key]:[];
-    const val=(row,keys)=>{for(const key of keys){const n=Number(row&&row[key]);if(Number.isFinite(n))return n;}return 0;};
-    const sales=filterReportRowsInRange(arr('invoices'),range).filter(row=>!(row.cancelled||row.isCancelled||row.reversed||/cancel|void/i.test(String(row.status||''))));
+    const approved=typeof g.anasIsApprovedReportInvoice==='function'?g.anasIsApprovedReportInvoice:row=>{
+      if(!row||typeof row!=='object'||Array.isArray(row))return false;
+      const status=String(row.status||'').trim().toUpperCase();
+      return row.cancelled!==true&&row.isCancelled!==true&&row.reversed!==true&&row.approved!==false&&row.isApproved!==false&&row.posted!==false&&
+        !['CANCELLED','CANCELED','VOID','VOIDED','DRAFT','PENDING','AWAITING_APPROVAL','UNCONFIRMED','REJECTED','REVERSED','DELETED','PENDING_APPROVAL','UNAPPROVED'].includes(status);
+    };
+    const amountCents=(row,keys)=>{
+      for(const key of keys){
+        if(!row||!Object.prototype.hasOwnProperty.call(row,key)||row[key]===undefined||row[key]===null||row[key]==='')continue;
+        if(typeof g.anasProfitMoneyToCents==='function'){
+          const parsed=g.anasProfitMoneyToCents(row[key]);
+          return typeof parsed==='bigint'?parsed:null;
+        }
+        if(typeof row[key]!=='number'&&typeof row[key]!=='string')return null;
+        const match=/^(-?)(\\d+)(?:\\.(\\d{1,2}))?$/.exec(String(row[key]).trim().replace(',','.'));
+        if(!match)return null;
+        const value=BigInt(match[2])*100n+BigInt((match[3]||'').padEnd(2,'0'));
+        return match[1]==='-'?-value:value;
+      }
+      return undefined;
+    };
+    const sumCents=(rows,keys,{missingAsZero=false,positiveOnly=false}={})=>{
+      let total=0n;
+      for(const row of rows){
+        const amount=amountCents(row,keys);
+        if(amount===undefined){if(missingAsZero)continue;return null;}
+        if(amount===null)return null;
+        total+=positiveOnly&&amount<0n?0n:amount;
+        if(total>BigInt(Number.MAX_SAFE_INTEGER)||total<BigInt(Number.MIN_SAFE_INTEGER))return null;
+      }
+      return total;
+    };
+    const currency=cents=>cents===null?NaN:Number(cents)/100;
+    const sales=filterReportRowsInRange(arr('invoices'),range).filter(approved);
     const purchases=filterReportRowsInRange(arr('purchases'),range),expenses=filterReportRowsInRange(arr('expenses'),range);
     const returns=filterReportRowsInRange(arr('returns'),range).filter(row=>row&&row.status==='POSTED'&&row.originalInvoiceType==='sales_invoice');
-    const returned=returns.reduce((sum,row)=>sum+val(row,['total','returnTotal','refundAmount','amount']),0);
-    const cash=sales.reduce((sum,row)=>sum+val(row,['cashPaid','cash','paid','paidAmount']),0);
-    const credit=sales.reduce((sum,row)=>sum+Math.max(0,val(row,['debt','remaining','remainingAmount','due'])),0);
-    const expenseTotal=expenses.reduce((sum,row)=>sum+val(row,['amount','total','value']),0);
+    const salesCents=sumCents(sales,['total','grandTotal','amount']);
+    const returnCents=sumCents(returns,['total','returnTotal','refundAmount','amount']);
+    const cashCents=sumCents(sales,['cashPaid','cash','paid','paidAmount'],{missingAsZero:true});
+    const creditCents=sumCents(sales,['debt','remaining','remainingAmount','due'],{missingAsZero:true,positiveOnly:true});
+    const purchaseCents=sumCents(purchases,['total','grandTotal','amount']);
+    const expenseCents=sumCents(expenses,['amt','amount','total','value']);
+    const netSalesCents=salesCents===null||returnCents===null?null:salesCents-returnCents;
+    const explicitBalance=state.caisseBalance??state.cashBalance??state.cashboxBalance??state.cash;
+    const balanceCents=explicitBalance!==undefined
+      ? amountCents({value:explicitBalance},['value'])
+      : (cashCents===null||expenseCents===null?null:cashCents-expenseCents);
     return{sales,purchases,expenses,metrics:[
-      ['صافي المبيعات',sales.reduce((sum,row)=>sum+val(row,['total','grandTotal','amount']),0)-returned],
-      ['النقد',cash],['الآجل',credit],
-      ['المشتريات',purchases.reduce((sum,row)=>sum+val(row,['total','grandTotal','amount']),0)],
-      ['المصروفات',expenseTotal],
-      ['رصيد الصندوق',Number(state.caisseBalance??state.cashBalance??state.cashboxBalance??state.cash??(cash-expenseTotal))||0]
+      ['صافي المبيعات',currency(netSalesCents)],['المحصّل',currency(cashCents)],['الآجل',currency(creditCents)],
+      ['المشتريات',currency(purchaseCents)],['المصروفات',currency(expenseCents)],['رصيد الصندوق',currency(balanceCents)]
     ]};
   }
   g.anasFilterReportRowsByRange=filterReportRowsInRange;
@@ -669,14 +705,14 @@
     const data=g.AppData||{},range=typeof g.getReportRange==='function'?g.getReportRange():{from:'',to:''};
     const summary=buildStoreMovementMetrics(data,range);
     const {sales,purchases,expenses,metrics}=summary;
-    const val=(r,keys)=>{for(const k of keys){const n=Number(r&&r[k]);if(Number.isFinite(n))return n;}return 0;};
-    const fmt=n=>(Number(n)||0).toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' د.ج';
+    const val=(r,keys)=>{for(const k of keys){if(!r||!Object.prototype.hasOwnProperty.call(r,k)||r[k]===undefined||r[k]===null||r[k]==='')continue;const n=Number(r[k]);return Number.isFinite(n)?n:null;}return null;};
+    const fmt=n=>Number.isFinite(n)?n.toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' د.ج':'غير صالح';
     const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     const title=g.document.getElementById('customReportTitle'),content=g.document.getElementById('customReportContent'),modal=g.document.getElementById('customReportModal');
     if(!title||!content||!modal)return false;
-    const max=Math.max(1,...metrics.map(m=>Math.abs(m[1])));
-    const chart=chartMode?'<svg viewBox="0 0 640 220" role="img" aria-label="مخطط حركة المتجر" style="width:100%;height:auto"><line x1="18" y1="178" x2="622" y2="178" stroke="#94a3b8"/>'+metrics.map((m,i)=>{const h=Math.max(3,Math.abs(m[1])/max*132),x=32+i*99;return '<rect x="'+x+'" y="'+(176-h)+'" width="54" height="'+h+'" rx="5" fill="#1d4ed8"/><text x="'+(x+27)+'" y="202" text-anchor="middle" font-size="10" fill="currentColor">'+esc(m[0])+'</text>';}).join('')+'</svg>':'';
-    const invoices=sales.map(r=>[r.id||r.invoiceId||'',reportRecordDate(r)||'',val(r,['total','grandTotal','amount']),val(r,['paid','paidAmount','cashPaid']),Math.max(0,val(r,['debt','remaining','remainingAmount','due']))]);
+    const max=Math.max(1,...metrics.filter(m=>Number.isFinite(m[1])).map(m=>Math.abs(m[1])));
+    const chart=chartMode?'<svg viewBox="0 0 640 220" role="img" aria-label="مخطط حركة المتجر" style="width:100%;height:auto"><line x1="18" y1="178" x2="622" y2="178" stroke="#94a3b8"/>'+metrics.map((m,i)=>{const valid=Number.isFinite(m[1]),h=valid?Math.max(3,Math.abs(m[1])/max*132):3,x=32+i*99;return '<rect x="'+x+'" y="'+(176-h)+'" width="54" height="'+h+'" rx="5" fill="'+(valid?'#1d4ed8':'#dc2626')+'"/><text x="'+(x+27)+'" y="202" text-anchor="middle" font-size="10" fill="currentColor">'+esc(valid?m[0]:m[0]+' (غير صالح)')+'</text>';}).join('')+'</svg>':'';
+    const invoices=sales.map(r=>{const total=val(r,['total','grandTotal','amount']),paid=val(r,['paid','paidAmount','cashPaid']),due=val(r,['debt','remaining','remainingAmount','due']);return[r.id||r.invoiceId||'',reportRecordDate(r)||'',total===null?'غير صالح':total,paid===null?'غير صالح':paid,due===null?'غير صالح':Math.max(0,due)];});
     const table='<div style="overflow:auto"><table style="width:100%;min-width:520px;border-collapse:collapse"><thead><tr>'+['رقم الفاتورة','التاريخ','الإجمالي','المدفوع','المتبقي'].map(x=>'<th style="padding:8px;background:#e2e8f0;color:#0f172a">'+x+'</th>').join('')+'</tr></thead><tbody>'+invoices.map(row=>'<tr>'+row.map(x=>'<td style="padding:7px;border-bottom:1px solid #cbd5e1">'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
     title.textContent=chartMode?'حركة المتجر - رسم بياني':'حركة المتجر';
     content.innerHTML='<div class="anas-store-movement-report"><div class="anas-store-movement-kpis">'+metrics.map(m=>'<div class="anas-store-kpi"><span>'+m[0]+'</span><strong>'+fmt(m[1])+'</strong></div>').join('')+'</div>'+chart+table+'<div class="anas-store-report-actions"><button type="button" data-store-print>طباعة التقرير</button><button type="button" data-store-csv>تصدير CSV</button></div></div>';

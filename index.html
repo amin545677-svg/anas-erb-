@@ -10071,7 +10071,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             };
             const renderGenericReport = title => {
                 const allInvoices=genericInRange(genericArray('invoices'));
-                const salesInvoices=allInvoices.filter(i=>!(i.cancelled||i.isCancelled||['cancelled','canceled','void','voided'].includes(String(i.status||'').toLowerCase())));
+                const salesInvoices=allInvoices.filter(anasIsApprovedReportInvoice);
                 const purchaseRows=genericInRange(genericArray('purchases'));
                 const clientMovements=genericInRange(genericArray('clientMovements'));
                 const supplierMovements=genericInRange(genericArray('supplierMovements'));
@@ -10369,7 +10369,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                 (AppData.stockMovements||[]).forEach(m=>addMove(m,m.type||m.movementType||'حركة مخزون',m.direction==='out'||m.type==='out'||m.type==='damage'?-1:1));
                 (AppData.inventoryMovements||[]).forEach(m=>addMove(m,m.type||'حركة مخزون',m.direction==='out'||m.direction==='debit'?-1:1));
                 (AppData.purchases||[]).forEach(p=>(p.items||p.products||[]).forEach(it=>addMove({...it,date:p.date||p.createdAt,invoiceId:p.id,productId:it.productId??it.id},'فاتورة شراء',1)));
-                (AppData.invoices||[]).filter(p=>!(p.cancelled||p.isCancelled||p.status==='cancelled'||p.status==='CANCELLED')).forEach(p=>(p.items||[]).forEach(it=>addMove({...it,date:p.date||p.createdAt,invoiceId:p.id,productId:it.productId??it.id},'مبيعات POS',-1)));
+                (AppData.invoices||[]).filter(anasIsApprovedReportInvoice).forEach(p=>(p.items||[]).forEach(it=>addMove({...it,date:p.date||p.createdAt,invoiceId:p.id,productId:it.productId??it.id},'مبيعات POS',-1)));
                 (AppData.returns||[]).filter(r=>r.status==='POSTED').forEach(r=>(r.items||[]).forEach(it=>addMove({...it,date:r.createdAt,referenceId:r.returnId,productId:it.productId},r.returnType==='SALE_RETURN'?'مرتجع مبيعات':'مرتجع مشتريات',r.returnType==='SALE_RETURN'?1:-1,'quantityMicroUnits')));
                 (AppData.warehouseTransfers||AppData.transfers||[]).forEach(t=>(t.items||[]).forEach(it=>addMove({...it,date:t.date||t.createdAt,referenceId:t.id,productId:it.productId},t.direction==='out'?'تحويل صادر':'تحويل وارد',t.direction==='out'?-1:1)));
                 (AppData.stockAdjustments||AppData.damagedStock||[]).forEach(m=>addMove(m,m.type||'تالف/تسوية',m.direction==='in'?1:-1));

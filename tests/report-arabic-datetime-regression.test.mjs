@@ -136,3 +136,52 @@ test('sales detail, dashboard statistics and Z report use approved invoice scope
  assert.match(z,/getReportApprovedInvoices/);
  assert.match(stats,/reportSumCurrency/);
 });
+
+
+test('store movement report counts only approved invoices and sums money in exact centimes',()=>{
+ const runtime=fs.readFileSync('anas-live-status.js','utf8');
+ const start=runtime.indexOf('function buildStoreMovementMetrics(data,range){');
+ const end=runtime.indexOf('\\n  g.anasFilterReportRowsByRange',start);
+ assert.ok(start>=0&&end>start,'store movement metric builder must exist');
+ const source=runtime.slice(start,end);
+ const approved=row=>{const status=String(row.status||'').toUpperCase();return row.cancelled!==true&&row.isCancelled!==true&&row.reversed!==true&&row.approved!==false&&row.isApproved!==false&&row.posted!==false&&!['CANCELLED','CANCELED','VOID','VOIDED','DRAFT','PENDING','AWAITING_APPROVAL','UNCONFIRMED','REJECTED','REVERSED','DELETED','PENDING_APPROVAL','UNAPPROVED'].includes(status);};
+ const context={g:{anasIsApprovedReportInvoice:approved,anasProfitMoneyToCents:value=>{
+  if(typeof value!=='number'&&typeof value!=='string')return null;
+  const m=/^(-?)(\\d+)(?:\\.(\\d{1,2}))?$/.exec(String(value).trim().replace(',','.'));
+  if(!m)return null;const cents=BigInt(m[2])*100n+BigInt((m[3]||'').padEnd(2,'0'));return m[1]==='-'?-cents:cents;
+ }},filterReportRowsInRange:rows=>rows};
+ vm.createContext(context);vm.runInContext(source,context);
+ const data={
+  invoices:[
+   {id:'A',total:'0.10',paid:'0.10',remaining:'0.00'},
+   {id:'B',total:'0.20',paid:'0.10',remaining:'0.10'},
+   {id:'C',total:'90.00',paid:'90.00',remaining:'0.00',status:'CANCELLED'},
+   {id:'D',total:'80.00',paid:'0.00',remaining:'80.00',status:'DRAFT'}
+  ],
+  returns:[{status:'POSTED',originalInvoiceType:'sales_invoice',total:'0.05'}],
+  purchases:[{total:'0.30'}],expenses:[{amt:'0.10'}],caisseBalance:'0.20'
+ };
+ const result=context.buildStoreMovementMetrics(data,{});
+ assert.deepEqual(result.sales.map(x=>x.id),['A','B']);
+ assert.equal(result.metrics[0][1],0.25);
+ assert.equal(result.metrics[1][1],0.20);
+ assert.equal(result.metrics[2][1],0.10);
+ assert.equal(result.metrics[3][1],0.30);
+ assert.equal(result.metrics[4][1],0.10);
+ assert.equal(result.metrics[5][1],0.20);
+});
+
+test('store movement report fails closed on malformed money instead of showing zero',()=>{
+ const runtime=fs.readFileSync('anas-live-status.js','utf8');
+ const start=runtime.indexOf('function buildStoreMovementMetrics(data,range){');
+ const end=runtime.indexOf('\\n  g.anasFilterReportRowsByRange',start);
+ const source=runtime.slice(start,end);
+ const context={g:{anasIsApprovedReportInvoice:()=>true,anasProfitMoneyToCents:value=>{
+  const m=/^(-?)(\\d+)(?:\\.(\\d{1,2}))?$/.exec(String(value).trim().replace(',','.'));
+  if(!m)return null;const cents=BigInt(m[2])*100n+BigInt((m[3]||'').padEnd(2,'0'));return m[1]==='-'?-cents:cents;
+ }},filterReportRowsInRange:rows=>rows};
+ vm.createContext(context);vm.runInContext(source,context);
+ const result=context.buildStoreMovementMetrics({invoices:[{total:'bad',paid:'bad',remaining:'bad'}],purchases:[],expenses:[],returns:[]},{});
+ assert.ok(Number.isNaN(result.metrics[0][1]));
+ assert.ok(Number.isNaN(result.metrics[1][1]));
+});
