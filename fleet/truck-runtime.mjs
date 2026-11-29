@@ -69,7 +69,31 @@ const plate=panel.querySelector("#fleetPlate").value.trim(),driver=panel.querySe
  if(!t)throw Error("افتح جولة شاحنة أولاً");
  if(name==="add"){const id=p1Value(),q=panel.querySelector("#fleetQty").value;if(!id)throw Error("اختر منتجاً");const units=toQuantityUnits(q);if(units<=0n)throw Error("الكمية يجب أن تكون موجبة");const old=draft.find(x=>x.productId===id);if(old)old.quantity=fromQuantityUnits(toQuantityUnits(old.quantity)+units);else draft.push({productId:id,quantity:fromQuantityUnits(units)});render();return;}
  if(name==="load"){if(!draft.length)throw Error("أضف صنفاً للتحميل");const next=loadTrip(s,t.id,draft,key("TRUCK-LOAD"),a).state;await persist(next);draft=[];message("تم تحويل الحمولة من المستودع إلى مخزن الشاحنة.");return;}
- if(name==="transfer"){const target=panel.querySelector("#fleetTransferTarget").value;if(!target)throw Error("لا توجد شاحنة أخرى نشطة لاستقبال التحويل");const next=transferBetweenTrucks(s,t.id,target,p2Value(),panel.querySelector("#fleetTransferQty").value,key("TRUCK-TRANSFER"),a).state;await persist(next);message("تم تحويل المخزون بين الشاحنتين وتوثيق الحركة في العهدتين.");return;}
+ if(name==="transfer"){
+  const target=panel.querySelector("#fleetTransferTarget").value;
+  if(!target)throw Error("لا توجد شاحنة أخرى نشطة لاستقبال التحويل");
+  const productId=p2Value(),quantity=panel.querySelector("#fleetTransferQty").value,operationKey=key("TRUCK-TRANSFER");
+  const next=transferBetweenTrucks(s,t.id,target,productId,quantity,operationKey,a).state;
+  const movement=next.movements.findLast(x=>x.type==="TRUCK_TO_TRUCK_TRANSFER"&&x.idempotencyKey===operationKey);
+  if(!movement)throw Error("تعذر إنشاء سجل تحويل الشاحنتين");
+  const sourceTrip=s.trips.find(x=>x.id===t.id),destinationTrip=s.trips.find(x=>x.id===target);
+  const from=String(sourceTrip.warehouseName||("شاحنة "+sourceTrip.truckId)),to=String(destinationTrip.warehouseName||("شاحنة "+destinationTrip.truckId));
+  const transferId=String(movement.id),qty=fromQuantityUnits(movement.quantityUnits),date=new Date().toISOString();
+  const before=structuredClone(d);
+  try{
+   if(!Array.isArray(d.warehouseTransfers))d.warehouseTransfers=[];
+   if(!Array.isArray(d.stockMovements))d.stockMovements=[];
+   if(d.warehouseTransfers.some(x=>String(x.id)===transferId))throw Error("سند التحويل موجود مسبقاً");
+   d.warehouseTransfers.push({id:transferId,productId,quantity:qty,from,to,date,createdBy:a.id,referenceType:"warehouse_transfer"});
+   d.stockMovements.push(
+    {id:transferId+"-OUT",productId,qty:"-"+qty,type:"WAREHOUSE_TRANSFER_OUT",referenceType:"warehouse_transfer",referenceId:transferId,warehouse:from,fromWarehouse:from,toWarehouse:to,date,createdBy:a.id},
+    {id:transferId+"-IN",productId,qty,type:"WAREHOUSE_TRANSFER_IN",referenceType:"warehouse_transfer",referenceId:transferId,warehouse:to,fromWarehouse:from,toWarehouse:to,date,createdBy:a.id}
+   );
+   await persist(next);
+  }catch(error){restoreFleetAppData(d,before);try{render();}catch(_){}throw error;}
+  message("تم تحويل المخزون بين الشاحنتين وتسجيل سند التحويل وحركتي الخروج والدخول.");
+  return;
+ }
  if(name==="pos"){if(t.status!=="ACTIVE")throw Error("اعتمد تحميل الشاحنة قبل البيع الميداني");const previousAppData=structuredClone(d);try{d.currentUser.secondaryWarehouse=t.warehouseName||("شاحنة "+t.truckId);if(W.saveDB()!==true||await W.saveDBDurably()!==true)throw Error("تعذر حفظ مخزن البيع الميداني");}catch(error){restoreFleetAppData(d,previousAppData);try{render();}catch(_){}throw error;}W.openView?.("pos");return;}
  if(name==="customer-return"){const next=recordCustomerReturn(s,t.id,{productId:p2Value(),quantity:panel.querySelector("#fleetReturnQty").value,invoiceId:panel.querySelector("#fleetInvoice").value.trim(),reason:panel.querySelector("#fleetReason").value.trim()},key("TRUCK-RETURN"),a).state;await persist(next);message("تم اعتماد مرتجع الزبون في عهدة الشاحنة.");return;}
  if(name==="return-main"){const next=returnToMainWarehouse(s,t.id,p2Value(),panel.querySelector("#fleetReturnQty").value,key("TRUCK-RETURN-MAIN"),a).state;await persist(next);message("تم إرجاع الكمية إلى المستودع الرئيسي.");return;}

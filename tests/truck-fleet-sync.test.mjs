@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {createFleetState,openTrip,loadTrip,recordTruckSale,recordCustomerReturn,recordFieldExpense,settleTrip} from "../fleet/truck-settlement-engine.mjs";
+import {createFleetState,openTrip,loadTrip,recordTruckSale,recordCustomerReturn,recordFieldExpense,transferBetweenTrucks,settleTrip} from "../fleet/truck-settlement-engine.mjs";
+import {createRequire} from "node:module";
+const require=createRequire(import.meta.url);
+const {auditWarehouseTransfers}=require("../warehouse-transfer-audit.js");
 import {mergeFleetAuditTrail} from "../fleet/fleet-audit-bridge.mjs";
 import {createMutationEnvelope} from "../sync/mutation_capture.mjs";
 import {reconcilePendingMutations} from "../sync/mutation_reconciliation.mjs";
@@ -86,6 +89,39 @@ test("disjoint fleet changes from separate trucks merge without losing either tr
  assert.deepEqual(result.snapshot.anasFleetState.trucks.map(row=>row.id).sort(),["T1","T2"]);
  assert.equal(result.snapshot.warehouses.length,2);
  assert.equal(result.snapshot.anasFleetState.trips.find(row=>row.id==="REMOTE-TRIP").driverId,"driver-2");
+});
+
+test("truck transfer writes matching immutable warehouse transfer and two stock-movement legs, then syncs both truck balances",()=>{
+ const base=createFleetState({
+  products:[{id:"P1",name:"Tea",mainStock:"250.000"}],
+  trucks:[{id:"T1",warehouseName:"Truck 1",stockUnits:{P1:5000n}},{id:"T2",warehouseName:"Truck 2",stockUnits:{P1:1000n}}],
+  trips:[
+   {id:"TRIP-A",truckId:"T1",driverId:"driver-1",status:"ACTIVE",openingUnits:{},loadedUnits:{P1:5000n},customerReturnUnits:{},soldUnits:{},returnedToMainUnits:{},damagedUnits:{},cashSalesMinor:0n,oldDebtPaymentsMinor:0n,fieldExpensesMinor:0n},
+   {id:"TRIP-B",truckId:"T2",driverId:"driver-2",status:"ACTIVE",openingUnits:{},loadedUnits:{P1:1000n},customerReturnUnits:{},soldUnits:{},returnedToMainUnits:{},damagedUnits:{},cashSalesMinor:0n,oldDebtPaymentsMinor:0n,fieldExpensesMinor:0n}
+  ],movements:[],auditTrail:[],appliedOperations:[]
+ });
+ const next=transferBetweenTrucks(base,"TRIP-A","TRIP-B","P1","2.000","transfer-sync-1",{id:"driver-1"}).state;
+ const id="TRUCK-XFER-transfer-sync-1";
+ const transfer={id,productId:"P1",quantity:"2.000",from:"Truck 1",to:"Truck 2",date:"2026-11-21T10:00:00.000Z",createdBy:"driver-1",referenceType:"warehouse_transfer"};
+ const movements=[
+  {id:id+"-OUT",productId:"P1",qty:"-2.000",type:"WAREHOUSE_TRANSFER_OUT",referenceType:"warehouse_transfer",referenceId:id,warehouse:"Truck 1",fromWarehouse:"Truck 1",toWarehouse:"Truck 2"},
+  {id:id+"-IN",productId:"P1",qty:"2.000",type:"WAREHOUSE_TRANSFER_IN",referenceType:"warehouse_transfer",referenceId:id,warehouse:"Truck 2",fromWarehouse:"Truck 1",toWarehouse:"Truck 2"}
+ ];
+ assert.equal(auditWarehouseTransfers([transfer],movements).ok,true);
+ const collectionDeltas={warehouseTransfers:{before:[],after:[transfer]},stockMovements:{before:[],after:movements}};
+ const operation=op(base,next,"truck-transfer-sync","driver-1",{collectionDeltas});
+ const snapshot={...cloud(),products:[{id:"P1",stock:"250.000",warehouseStock:{"Truck 1":"5.000","Truck 2":"1.000"}}],
+  warehouses:[
+   {id:"W1",name:"Truck 1",type:"mobile",status:"active",assigned_user_id:"driver-1"},
+   {id:"W2",name:"Truck 2",type:"mobile",status:"active",assigned_user_id:"driver-2"}
+  ],anasFleetState:encode(base),warehouseTransfers:[],stockMovements:[],appliedOpIds:[]};
+ const result=reconcilePendingMutations(snapshot,[{...operation,status:"PENDING",localSeq:1}]);
+ assert.deepEqual(result.review,[]);
+ assert.equal(result.snapshot.products[0].warehouseStock["Truck 1"],"3.000");
+ assert.equal(result.snapshot.products[0].warehouseStock["Truck 2"],"3.000");
+ assert.equal(result.snapshot.warehouseTransfers.length,1);
+ assert.equal(result.snapshot.stockMovements.length,2);
+ assert.equal(auditWarehouseTransfers(result.snapshot.warehouseTransfers,result.snapshot.stockMovements).ok,true);
 });
 
 test("concurrent fleet changes are quarantined with both cloud and local snapshots for 409 review",()=>{
