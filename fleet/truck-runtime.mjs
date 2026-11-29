@@ -78,6 +78,7 @@ const plate=panel.querySelector("#fleetPlate").value.trim(),driver=panel.querySe
   if(!movement)throw Error("تعذر إنشاء سجل تحويل الشاحنتين");
   const sourceTrip=s.trips.find(x=>x.id===t.id),destinationTrip=s.trips.find(x=>x.id===target);
   const from=String(sourceTrip.warehouseName||("شاحنة "+sourceTrip.truckId)),to=String(destinationTrip.warehouseName||("شاحنة "+destinationTrip.truckId));
+  if(from===to)throw Error("لا يمكن التحويل بين مخزنين يحملان الاسم نفسه؛ صحح أسماء الشاحنتين أولاً");
   const transferId=String(movement.id),qty=fromQuantityUnits(movement.quantityUnits),date=new Date().toISOString();
   const before=structuredClone(d);
   try{
@@ -89,6 +90,10 @@ const plate=panel.querySelector("#fleetPlate").value.trim(),driver=panel.querySe
     {id:transferId+"-OUT",productId,qty:"-"+qty,type:"WAREHOUSE_TRANSFER_OUT",referenceType:"warehouse_transfer",referenceId:transferId,warehouse:from,fromWarehouse:from,toWarehouse:to,date,createdBy:a.id},
     {id:transferId+"-IN",productId,qty,type:"WAREHOUSE_TRANSFER_IN",referenceType:"warehouse_transfer",referenceId:transferId,warehouse:to,fromWarehouse:from,toWarehouse:to,date,createdBy:a.id}
    );
+   if(typeof W.anasAuditWarehouseTransfers==="function"){
+    const audit=W.anasAuditWarehouseTransfers(d.warehouseTransfers,d.stockMovements);
+    if(!audit.ok)throw Error("رفض تدقيق سند تحويل الشاحنتين: "+String(audit.issues?.[0]?.message||"بيانات التحويل غير متطابقة"));
+   }
    await persist(next);
   }catch(error){restoreFleetAppData(d,before);try{render();}catch(_){}throw error;}
   message("تم تحويل المخزون بين الشاحنتين وتسجيل سند التحويل وحركتي الخروج والدخول.");
