@@ -12855,8 +12855,21 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const style=document.getElementById('anasAiAnswerStyle')?.value||'concise';
             const fallback=document.getElementById('anasAiOfflineFallback');
             const question=(input?.value||'').trim(); if(!question){alert('اكتب سؤالك أولاً.');return;}
-            const localResult=window.ANASHybridAI&&typeof window.ANASHybridAI.answer==='function'
-                ?window.ANASHybridAI.answer(question,window.AppData||AppData):{handled:false};
+            const localEngine=window.ANASHybridAI;
+            if(!localEngine||typeof localEngine.answer!=='function'){
+                const message='توقف آمن: محرك الأمان المحلي غير جاهز؛ لم يُرسل السؤال إلى أي خدمة سحابية. أعد تحميل التطبيق وتحقق من ملفات النسخة المحلية.';
+                if(fallback){fallback.style.display='block';fallback.textContent=message;}
+                anasAiAppendMessage('ai',message);
+                return;
+            }
+            let localResult;
+            try{localResult=localEngine.answer(question,window.AppData||AppData);}
+            catch(localError){
+                const message='توقف آمن: تعذر فحص الطلب محلياً؛ لم يُرسل السؤال إلى أي خدمة سحابية. '+String(localError&&localError.message||localError);
+                if(fallback){fallback.style.display='block';fallback.textContent=message;}
+                anasAiAppendMessage('ai',message);
+                return;
+            }
             if(localResult&&localResult.handled){
                 anasAiAppendMessage('user',question);input.value='';
                 anasAiAppendMessage('ai',localResult.text);

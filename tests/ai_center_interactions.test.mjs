@@ -221,3 +221,17 @@ test('AI Center quick authentication is available without making the local assis
     'resolvedUser.isAnonymous'
   ]) assert.ok(html.includes(value), 'Missing AI quick-auth contract: ' + value);
 });
+test('cloud AI fails closed when the local safety engine is unavailable or throws', () => {
+  const start = html.indexOf('async function askAnasBusinessAI()');
+  const end = html.indexOf('// Load the vendored SheetJS', start);
+  assert.ok(start >= 0 && end > start, 'chat request path must be independently inspectable');
+  const source = html.slice(start, end);
+  const guard = source.indexOf("if(!localEngine||typeof localEngine.answer!=='function')");
+  const catchGuard = source.indexOf('catch(localError)');
+  const cloudPath = source.indexOf('anasNormalizeAiGatewayUrl(localStorage.getItem');
+  const tokenPath = source.indexOf('window.anasGetAuthenticatedAiIdToken(12000)');
+  assert.ok(guard >= 0 && guard < cloudPath, 'missing local engine must stop before cloud URL handling');
+  assert.ok(catchGuard > guard && catchGuard < cloudPath, 'local engine exceptions must stop before cloud URL handling');
+  assert.ok(tokenPath > catchGuard, 'Firebase token acquisition must remain after both fail-closed guards');
+  assert.match(source, /لم يُرسل السؤال إلى أي خدمة سحابية/);
+});

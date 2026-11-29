@@ -41,3 +41,41 @@ test('missing cash and profit values stay unavailable rather than being invented
   assert.equal(result.profitCount,0);
   assert.equal(result.cash,null);
 });
+
+test('warehouse-specific questions return every product balance for the named Isuzu NPR truck',()=>{
+  const data={warehouses:['المخزن الرئيسي','شاحنة Isuzu NPR','الشاحنة الثانية'],products:[
+    {name:'زيت',stock:10,warehouseStock:{'شاحنة Isuzu NPR':4,'الشاحنة الثانية':2}},
+    {name:'مرشح',stock:3,warehouseStock:{'شاحنة Isuzu NPR':0,'الشاحنة الثانية':7}}
+  ]};
+  const result=engine.answer('أعطني مخزون شاحنة Isuzu NPR',data);
+  assert.equal(result.handled,true);
+  assert.match(result.text,/زيت: شاحنة Isuzu NPR = 4 وحدة/);
+  assert.match(result.text,/مرشح: شاحنة Isuzu NPR = 0 وحدة/);
+  assert.doesNotMatch(result.text,/الشاحنة الثانية/);
+});
+
+test('second-truck query resolves the second mobile warehouse and does not mix stock locations',()=>{
+  const data={warehouses:['المخزن الرئيسي','شاحنة Isuzu NPR','الشاحنة الثانية'],products:[
+    {name:'زيت',stock:10,warehouseStock:{'شاحنة Isuzu NPR':4,'الشاحنة الثانية':2}}
+  ]};
+  const result=engine.answer('كم مخزون الشاحنة الثانية؟',data);
+  assert.equal(result.handled,true);
+  assert.match(result.text,/الشاحنة الثانية = 2 وحدة/);
+  assert.doesNotMatch(result.text,/شاحنة Isuzu NPR/);
+});
+
+test('cancelled and reversed invoices are excluded from local daily sales and profit',()=>{
+  const now=new Date(),key=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+  const result=engine.insights({invoices:[
+    {date:key,total:100,profit:20},
+    {date:key,total:50,profit:10,cancelled:true},
+    {date:key,total:50,profit:10,isCancelled:true},
+    {date:key,total:50,profit:10,reversed:true},
+    {date:key,total:50,profit:10,status:'reversed'},
+    {date:key,total:50,profit:10,status:'voided'}
+  ]});
+  assert.equal(result.todayRows.length,1);
+  assert.equal(result.sales,10000);
+  assert.equal(result.profit,2000);
+  assert.equal(result.profitCount,1);
+});

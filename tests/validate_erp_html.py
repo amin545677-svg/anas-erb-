@@ -1560,7 +1560,7 @@ const context = {
     createTextNode(value) { const n=makeNode('#text'); n.textContent=String(value); return n; }
   },
   localStorage: { getItem(key) { return key === 'anasErpAiGatewayUrlV1' ? 'https://synthetic.invalid/ai' : null; } },
-  window: { firebase: { auth() { return { currentUser: { async getIdToken() { return 'synthetic-firebase-id-token'; } } }; } }, async anasGetAuthenticatedAiIdToken() { tokenCalls++; return 'synthetic-firebase-id-token'; } },
+  window: { firebase: { auth() { return { currentUser: { async getIdToken() { return 'synthetic-firebase-id-token'; } } }; } }, ANASHybridAI: { answer() { return { handled: false }; } }, async anasGetAuthenticatedAiIdToken() { tokenCalls++; return 'synthetic-firebase-id-token'; } },
   navigator: { onLine: true },
   console: { log(...args){consoleCalls.push(args)}, warn(...args){consoleCalls.push(args)}, error(...args){consoleCalls.push(args)} },
   alert() {},
