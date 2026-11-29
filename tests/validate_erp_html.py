@@ -132,7 +132,7 @@ def main():
         'id="view-ai-excel-hub" class="page-view"',
         'مركز الذكاء الاصطناعي | ANAS AI',
         'id="anasAiHubConnectionStatus" role="status" aria-live="polite"',
-        "function anasSetAiPrompt(promptText)",
+        "function anasSetAiPrompt(promptText, autoRun = false)",
         "function anasRefreshAiHubStatus()",
         "async function anasLoadSheetJs()",
         '<script src="./vendor/xlsx/xlsx.full.min.js"></script>',
@@ -1545,7 +1545,7 @@ const elements = {
   anasAiChatLog: makeNode('div')
 };
 elements.anasAiAnswerStyle.value = 'concise';
-const calls = [], requestHeaders = [], consoleCalls = [];
+const calls = [], requestHeaders = [], consoleCalls = []; let tokenCalls = 0;
 const context = {
   AppData: {
     products: [{name:'SYNTHETIC_PRIVATE_PRODUCT',stock:7,buyPrice:2}],
@@ -1560,7 +1560,7 @@ const context = {
     createTextNode(value) { const n=makeNode('#text'); n.textContent=String(value); return n; }
   },
   localStorage: { getItem(key) { return key === 'anasErpAiGatewayUrlV1' ? 'https://synthetic.invalid/ai' : null; } },
-  window: { firebase: { auth() { return { currentUser: { async getIdToken() { return 'synthetic-firebase-id-token'; } } }; } } },
+  window: { firebase: { auth() { return { currentUser: { async getIdToken() { return 'synthetic-firebase-id-token'; } } }; } }, async anasGetAuthenticatedAiIdToken() { tokenCalls++; return 'synthetic-firebase-id-token'; } },
   navigator: { onLine: true },
   console: { log(...args){consoleCalls.push(args)}, warn(...args){consoleCalls.push(args)}, error(...args){consoleCalls.push(args)} },
   alert() {},
@@ -1587,7 +1587,13 @@ vm.runInContext(__INVENTORY_AGGREGATE_FN__ + '\n' + __SNAPSHOT_FN__ + '\n' + __A
   elements.anasAiQuestion.value = 'سؤال اصطناعي مع مشاركة';
   elements.anasAiShareContext.checked = true;
   await context.askAnasBusinessAI();
-  if (calls.length !== 2) throw new Error('expected two intercepted AI requests');
+  if (calls.length !== 2 || tokenCalls !== 2) throw new Error('expected two intercepted AI requests with valid synthetic account tokens');
+  // Simulate a write-intent classification while the cloud token helper is available.
+  // The local confirmation response must stop the request before token acquisition or fetch.
+  context.window.ANASHybridAI = { answer() { return { handled: true, requiresConfirmation: true, text: 'manual confirmation required' }; } };
+  elements.anasAiQuestion.value = 'أريد أن أضيف منتجاً';
+  await context.askAnasBusinessAI();
+  if (calls.length !== 2 || tokenCalls !== 2) throw new Error('write-intent request bypassed the confirmation gate and reached the cloud');
   if (requestHeaders.some(headers => headers.Authorization !== 'Bearer synthetic-firebase-id-token')) {
     throw new Error('AI request did not include the synthetic Firebase bearer token');
   }

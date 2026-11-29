@@ -12069,6 +12069,19 @@ function anasGetAiHubKpiMetrics(tabKey) {
                             <div><span class="anas-ai-eyebrow">CONVERSATIONAL AI</span><h4>Anas AI — المساعد التجاري</h4></div>
                             <button type="button" class="anas-ai-text-button" onclick="openView('settings')">إعداد الاتصال</button>
                         </div>
+                        <section id="anasAiQuickAuthPanel" class="anas-ai-panel-card" aria-label="تسجيل الدخول لتفعيل التحليل السحابي" style="margin-bottom:12px">
+                            <div id="anasAiQuickAuthStatus" role="status" aria-live="polite" style="font-size:12px;line-height:1.7;margin-bottom:8px">المحرك المحلي يعمل دون تسجيل دخول. سجّل الدخول لتفعيل التحليل السحابي المتقدم.</div>
+                            <div id="anasAiQuickAuthFields">
+                                <label for="anasAiQuickEmail" style="display:block;font-size:12px;font-weight:700;margin:6px 0">البريد الإلكتروني</label>
+                                <input id="anasAiQuickEmail" type="email" autocomplete="username" inputmode="email" class="field-input" placeholder="name@example.com">
+                                <label for="anasAiQuickPassword" style="display:block;font-size:12px;font-weight:700;margin:8px 0 6px">كلمة المرور</label>
+                                <input id="anasAiQuickPassword" type="password" autocomplete="current-password" class="field-input" placeholder="كلمة مرور حسابك">
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px">
+                                    <button type="button" class="anas-ai-secondary-button" onclick="anasAiQuickEmailLoginFromCenter()">تسجيل الدخول بالبريد</button>
+                                    <button type="button" class="anas-ai-secondary-button" onclick="anasFirebaseGoogleLogin()">المتابعة باستخدام Google</button>
+                                </div>
+                            </div>
+                        </section>
                         <div class="anas-ai-chat-card">
                             <div id="anasAiChatLog" role="log" aria-live="polite"><div class="anas-ai-empty-state">ابدأ بسؤال عن المبيعات أو المخزون أو المشتريات أو الحسابات.</div></div>
                             <textarea id="anasAiQuestion" rows="3" placeholder="اكتب سؤالك التجاري هنا…" aria-label="سؤالك إلى Anas AI"></textarea>
@@ -12164,6 +12177,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     if(status)status.textContent='❌ تعذر تجهيز مكتبة Excel المحلية: '+String(error?.message||error);
                 });
             }
+            anasAiUpdateAuthPanel();
             anasRenderAiHubKpis();
             cont.querySelectorAll('#anasAiQuestion').forEach(field => {
                 field.addEventListener('focus', () => {
@@ -12442,21 +12456,51 @@ function anasGetAiHubKpiMetrics(tabKey) {
             }
             log.appendChild(item); log.scrollTop=log.scrollHeight;
         }
+        function anasAiUpdateAuthPanel(){
+            const panel=document.getElementById('anasAiQuickAuthPanel');
+            if(!panel)return;
+            const status=document.getElementById('anasAiQuickAuthStatus');
+            const fields=document.getElementById('anasAiQuickAuthFields');
+            let state=null;
+            try{state=typeof window.anasAiGetAuthState==='function'?window.anasAiGetAuthState():null;}catch(_){}
+            const signedIn=!!(state&&state.signedIn);
+            if(status)status.textContent=signedIn
+                ?'✅ الجلسة السحابية نشطة'+(state.email?' — '+state.email:'')+'. يمكنك استخدام التحليل المتقدم.'
+                :(state&&state.isAnonymous?'جلسة Firebase الحالية مجهولة ولا تفعّل التحليل السحابي؛ سجّل الدخول بالبريد أو Google.':'المحرك المحلي يعمل دون تسجيل دخول. سجّل الدخول لتفعيل التحليل السحابي المتقدم.');
+            if(fields)fields.hidden=signedIn;
+        }
+        async function anasAiQuickEmailLoginFromCenter(){
+            const email=document.getElementById('anasAiQuickEmail');
+            const password=document.getElementById('anasAiQuickPassword');
+            const ok=typeof window.anasAiQuickEmailLogin==='function'
+                ?await window.anasAiQuickEmailLogin(email&&email.value,password&&password.value):false;
+            if(password)password.value='';
+            anasAiUpdateAuthPanel();
+            if(!ok&&typeof navigator!=='undefined'&&!navigator.onLine){
+                const fallback=document.getElementById('anasAiOfflineFallback');
+                if(fallback){fallback.hidden=false;fallback.textContent='لا يوجد إنترنت؛ الاستعلامات المحلية من AppData مستمرة دون تسجيل دخول.';}
+            }
+        }
         function anasSetAiPrompt(promptText, autoRun = false){
             const panel=document.getElementById('view-ai-excel-hub');
             if(panel&&!panel.classList.contains('active')&&typeof openView==='function')openView('ai-excel-hub');
+            if(typeof anasAiShowWorkspaceTab==='function')anasAiShowWorkspaceTab('assistant');
+            let attempts=0;
             const applyPrompt=()=>{
                 const input=document.getElementById('anasAiQuestion');
                 if(!input)return false;
                 input.value=String(promptText||'');
                 input.dispatchEvent(new Event('input',{bubbles:true}));
-                if(typeof anasAiShowWorkspaceTab==='function')anasAiShowWorkspaceTab('assistant');
                 input.focus({preventScroll:true});
-                input.scrollIntoView({behavior:'smooth',block:'center'});
-                if(autoRun&&typeof askAnasBusinessAI==='function')askAnasBusinessAI();
+                try{input.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'});}catch(_){}
+                if(autoRun&&typeof askAnasBusinessAI==='function')void askAnasBusinessAI();
                 return true;
             };
-            if(!applyPrompt())requestAnimationFrame(()=>{if(!applyPrompt())setTimeout(applyPrompt,80);});
+            const retry=()=>{
+                if(applyPrompt()||attempts++>=8)return;
+                requestAnimationFrame(()=>setTimeout(retry,40));
+            };
+            retry();
         }
         function anasPrepareNaturalLanguageDraft(){
             const input=document.getElementById('anasAiQuestion'),target=document.getElementById('anasAiNaturalDraft');
@@ -12788,7 +12832,20 @@ function anasGetAiHubKpiMetrics(tabKey) {
             if(/دين|ديون|عميل|ذمم|debt/.test(q))tips.push('افتح ذمم العملاء لمراجعة الأرصدة المسجلة محليًا قبل التواصل أو التحصيل.');
             if(/مبيع|مبيعات|فاتورة|sale/.test(q))tips.push('افتح تقارير المبيعات وحدد الفترة المطلوبة؛ لا تعتبر إجمالي المبيعات ربحًا صافيًا.');
             if(/ملف|excel|csv|pdf|إكسل/.test(q))tips.push('يمكنك فتح أداة الملفات للمعاينة محليًا أولًا، ولا ترسل الملف إلى الذكاء الاصطناعي إلا بعد مراجعة محتواه والموافقة.');
-            return tips.length?'🟠 المساعد السحابي غير متاح دون اتصال. بدائل محلية:\n• '+tips.join('\n• '):'🟠 المساعد السحابي يحتاج إلى اتصال بالإنترنت. يمكنك استخدام البحث والتقارير والفحص المحلي داخل ANAS ERP، ثم إعادة المحاولة عند عودة الاتصال.';
+            const insights=window.ANASHybridAI&&typeof window.ANASHybridAI.insights==='function'
+                ?window.ANASHybridAI.insights(window.AppData||AppData):null;
+            const money=window.ANASHybridAI&&typeof window.ANASHybridAI.formatMoney==='function'
+                ?window.ANASHybridAI.formatMoney:(value=>String(value)+' سنتيم');
+            const summary=insights?[
+                'ملخص محلي من AppData:',
+                '• إجمالي ديون العملاء: '+money(insights.totalDebt),
+                '• نواقص المخزون: '+insights.lowStock.length+' صنف',
+                '• فواتير اليوم: '+insights.todayRows.length,
+                '• مبيعات اليوم: '+money(insights.sales),
+                '• صافي الربح المسجل: '+(insights.profitCount?money(insights.profit):'غير متاح؛ لا يوجد ربح صالح مسجل'),
+                '• رصيد الصندوق: '+(insights.cash===null?'غير متاح':money(insights.cash))
+            ].join('\n'):'تعذر قراءة مؤشرات AppData المحلية.';
+            return '🟠 المساعد السحابي غير متاح حالياً. لم تُرسل بيانات إلى الخادم.\n'+summary+(tips.length?'\n\nخطوات محلية مقترحة:\n• '+tips.join('\n• '):'');
         }
         async function askAnasBusinessAI(){
             const input=document.getElementById('anasAiQuestion'),btn=document.getElementById('anasAiAskBtn');
@@ -12838,9 +12895,9 @@ function anasGetAiHubKpiMetrics(tabKey) {
             if(btn){btn.disabled=true;btn.textContent='⏳ جارٍ التحليل…';}
             let firebaseIdToken="";
             try{
-                if(typeof window.anasGetFirebaseIdToken!=='function')
-                    throw new Error('مكوّن مصادقة Firebase غير جاهز؛ أعد تحميل التطبيق.');
-                firebaseIdToken=await window.anasGetFirebaseIdToken(12000);
+                if(typeof window.anasGetAuthenticatedAiIdToken!=='function')
+                    throw new Error('مكوّن مصادقة Firebase غير جاهز؛ سجّل الدخول بالبريد أو Google لتفعيل التحليل السحابي.');
+                firebaseIdToken=await window.anasGetAuthenticatedAiIdToken(12000);
                 if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');
             }catch(err){
                 const local=anasAiLocalFallback(question);
@@ -15374,6 +15431,28 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
     if(window.firebase){
       const app=window.firebase.apps.length?window.firebase.app():window.firebase.initializeApp(firebaseConfig);
       auth=window.firebase.auth(app);
+      // AI cloud requests require a real email/Google account; do not silently create anonymous sessions.
+      // Other ERP snapshot/sync paths keep their existing anonymous-capable token helper below.
+      window.anasGetAuthenticatedAiIdToken=async function(timeoutMs=8000){
+        if(!auth)throw new Error('Firebase Auth غير مهيأ؛ تحقق من تحميل مكتبات Firebase.');
+        await firebasePersistenceReady;
+        let resolvedUser=auth.currentUser||null;
+        if(!resolvedUser){
+          resolvedUser=await new Promise((resolve,reject)=>{
+            let settled=false,unsubscribe=()=>{},timer=null;
+            const finish=(fn,value)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);try{unsubscribe();}catch(_){}fn(value);};
+            timer=setTimeout(()=>finish(reject,new Error('انتهت مهلة استعادة جلسة تسجيل الدخول.')),Math.max(1000,Math.min(Number(timeoutMs)||8000,15000)));
+            try{unsubscribe=auth.onAuthStateChanged(u=>finish(resolve,u||null),e=>finish(reject,new Error('تعذر استعادة جلسة Firebase: '+(e.code||e.message||e))));}
+            catch(e){finish(reject,new Error('تعذر قراءة حالة Firebase Auth: '+(e.code||e.message||e)));}
+          });
+        }
+        if(!resolvedUser||resolvedUser.isAnonymous)
+          throw new Error('التحليل السحابي يتطلب تسجيل الدخول بالبريد الإلكتروني أو Google. استمر في استخدام المحرك المحلي أو سجّل الدخول من لوحة المركز.');
+        if(typeof resolvedUser.getIdToken!=='function')throw new Error('جلسة Firebase غير صالحة للحصول على رمز المصادقة.');
+        const token=await resolvedUser.getIdToken(true);
+        if(!token)throw new Error('Firebase أعاد رمز مصادقة فارغًا.');
+        return token;
+      };
       // Resolve the persisted Firebase session before guarded AI requests.
       // currentUser can be null briefly while Firebase restores LOCAL persistence.
       window.anasGetFirebaseIdToken=async function(timeoutMs=8000){
@@ -15421,6 +15500,7 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
         auth.onAuthStateChanged(u=>{
           user=u||null;
           status(u?('تم تسجيل الدخول: '+(u.email||u.uid)+' — الجلسة نشطة على هذا الجهاز.'):'لا توجد جلسة دخول نشطة إلى Firebase.');
+          try{if(typeof window.anasAiUpdateAuthPanel==='function')window.anasAiUpdateAuthPanel();}catch(panelError){console.warn('ANAS AI auth panel refresh:',panelError);}
           // A saved Worker URL is checked automatically; this checks reachability only, never uploads/restores data.
           if(saved&&!window.__anasWorkerAutoHealthChecked){
             window.__anasWorkerAutoHealthChecked=true;
@@ -15458,6 +15538,33 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
       urlInput().addEventListener('blur',persistWorkerUrl);
     }
   }catch(e){console.error(e);status('تعذر تهيئة Firebase: '+(e.message||e));}
+  window.anasAiGetAuthState=function(){
+    const current=auth&&auth.currentUser||null;
+    return {signedIn:!!current&&!current.isAnonymous,isAnonymous:!!(current&&current.isAnonymous),email:current&&current.email||''};
+  };
+  window.anasAiQuickEmailLogin=async function(email,password){
+    try{
+      if(!auth)throw new Error('مكتبات Firebase غير متاحة.');
+      if(!navigator.onLine)throw new Error('تسجيل الدخول يحتاج إلى اتصال بالإنترنت؛ سيظل المحرك المحلي متاحاً.');
+      const normalizedEmail=String(email||'').trim();
+      const secret=String(password||'');
+      if(!normalizedEmail||!secret)throw new Error('أدخل البريد الإلكتروني وكلمة المرور.');
+      await auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
+      const credential=await auth.signInWithEmailAndPassword(normalizedEmail,secret);
+      const signedInUser=credential&&credential.user||auth.currentUser;
+      if(!signedInUser)throw new Error('لم تُستعد جلسة Firebase بعد تسجيل الدخول.');
+      await signedInUser.getIdToken(true);
+      status('تم تسجيل الدخول بنجاح؛ التحليل السحابي متاح الآن.',true);
+      if(typeof window.anasAiUpdateAuthPanel==='function')window.anasAiUpdateAuthPanel();
+      return true;
+    }catch(error){
+      const code=String(error&&error.code||'');
+      const message=String(error&&error.message||error||'تعذر تسجيل الدخول.');
+      status('تعذر تسجيل الدخول من مركز الذكاء الاصطناعي: '+(code?code+' — ':'')+message);
+      console.warn('ANAS AI quick email login failed:',code,error);
+      return false;
+    }
+  };
   window.anasFirebaseLogin=async function(){try{if(!auth)throw Error('مكتبات Firebase غير متاحة');const email=(document.getElementById('anasFirebaseEmail').value||'').trim();const password=document.getElementById('anasFirebasePassword').value||'';if(!email||!password)throw Error('أدخل البريد الإلكتروني وكلمة المرور لحساب Firebase Authentication');await auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);await auth.signInWithEmailAndPassword(email,password);document.getElementById('anasFirebasePassword').value='';status('تم تسجيل الدخول بنجاح. سيحتفظ هذا الجهاز بالجلسة حتى تسجيل الخروج أو انتهاء صلاحيتها.',true);}catch(e){const code=String(e&&e.code||'');const raw=String(e&&e.message||e||'');const invalidKey=/api-key-not-valid|invalid-api-key|API_KEY_INVALID|keyInvalid/i.test(code+' '+raw);const message=invalidKey?'مفتاح Firebase Web API غير صالح أو لا يخص مشروع Staging. يجب تصحيح FIREBASE_STAGING_WEB_API_KEY من إعدادات المشروع anas-erp-staging-a25e1 ثم إعادة بناء ونشر الحزمة.':(code||raw||'خطأ غير معروف');status('تعذر تسجيل الدخول: '+message);console.error('ANAS Firebase email sign-in failed:',code,e);}};
   // Read-only diagnostic: never signs in, uploads, restores, or changes Firebase settings.
   window.anasDiagnoseCloudLink=function(){
@@ -15505,16 +15612,23 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
       if(!navigator.onLine) throw Error('الجهاز غير متصل بالإنترنت. يلزم الاتصال لإكمال تسجيل الدخول.');
       await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       const provider=new firebase.auth.GoogleAuthProvider();
-      // Let Google reuse its existing browser session when possible; Firebase LOCAL persistence restores the app session on startup.
-      status('جارٍ تحويلك إلى Google لتسجيل الدخول…');
-      // Redirect is more reliable on mobile browsers and avoids popup-blocker failures.
-      await auth.signInWithRedirect(provider);
+      // Prefer the in-context popup on Android Chrome. Redirect is used only for the explicit popup-blocked error.
+      status('جارٍ فتح نافذة Google لتسجيل الدخول…');
+      try{
+        await auth.signInWithPopup(provider);
+        status('تم تسجيل الدخول باستخدام Google بنجاح.',true);
+        if(typeof window.anasAiUpdateAuthPanel==='function')window.anasAiUpdateAuthPanel();
+      }catch(popupError){
+        if(String(popupError&&popupError.code||'')!=='auth/popup-blocked')throw popupError;
+        status('حظر المتصفح النافذة المنبثقة؛ سيتم استخدام التحويل الآمن إلى Google…');
+        await auth.signInWithRedirect(provider);
+      }
     }catch(e){
       const code=String(e && e.code || '(بدون رمز)');
       const message=String(e && e.message || e || '(لا توجد رسالة)');
       const msg=explain(code, message);
       const diagnostic=document.getElementById('anasFirebaseAuthDiagnostic');
-      if(diagnostic){diagnostic.hidden=false;diagnostic.textContent='فشل signInWithRedirect | error.code: '+code+' | error.message: '+message;}
+      if(diagnostic){diagnostic.hidden=false;diagnostic.textContent='فشل تسجيل Google (Popup/Redirect fallback) | error.code: '+code+' | error.message: '+message;}
       console.error('ANAS ERP Google sign-in:', code, message, e);
       status('تعذر تسجيل الدخول عبر Google: '+msg);
       alert('تعذر تسجيل الدخول عبر Google\\n'+msg+(code?'\\nرمز الخطأ: '+code:''));

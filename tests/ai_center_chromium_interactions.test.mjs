@@ -139,6 +139,11 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   // Navigate through the real workspace control before interacting with it.
   await page.locator('#aiHubTabContent [data-ai-workspace-tab="assistant"]').click();
   await page.locator('#aiHubTabContent [data-ai-workspace-panel="assistant"]').waitFor({ state: 'visible' });
+  await page.locator('#anasAiQuickAuthPanel').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#anasAiQuickEmail').isVisible(), true,
+    'the assistant must expose an inline email field when Firebase has no session');
+  assert.equal(await page.locator('#anasAiQuickPassword').getAttribute('type'), 'password',
+    'the inline Firebase password must remain masked');
   await page.locator('#anasAiQuestion').fill('بيع 3 أريشا للعميل عمر شريفي بسعر 250');
   await page.evaluate(() => anasPrepareNaturalLanguageDraft());
   const parsedDraft = await page.evaluate(() => ({
@@ -165,6 +170,13 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
     const log = document.querySelector('#anasAiChatLog');
     return !!log && /وضع محلي|تحليل محلي|المخزون/.test(log.textContent || '');
   });
+  await page.locator('#anasAiQuestion').fill('اشرح تحليل التدفقات النقدية');
+  await page.locator('#anasAiAskBtn').click();
+  await page.waitForFunction(() => /ملخص محلي من AppData/.test(
+    document.querySelector('#anasAiChatLog')?.textContent || ''
+  ), { timeout: 5000 });
+  assert.match(await page.locator('#anasAiChatLog').innerText(), /إجمالي ديون العملاء/);
+  assert.match(await page.locator('#anasAiChatLog').innerText(), /مبيعات اليوم/);
 
   // PDF upload is owned by the Documents workspace; open it before selecting a file.
   await page.locator('#aiHubTabContent [data-ai-workspace-tab="documents"]').click();

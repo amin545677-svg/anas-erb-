@@ -195,3 +195,29 @@ test('AI Center workspace navigation changes panels without rebuilding or losing
   assert.match(source, /setAttribute\('aria-pressed'/);
   assert.doesNotMatch(source, /innerHTML|replaceChildren|renderAiHub/);
 });
+
+test('write-intent gate executes before explicit Firebase account token acquisition', () => {
+  const start = html.indexOf('async function askAnasBusinessAI()');
+  const end = html.indexOf('// Load the vendored SheetJS', start);
+  assert.ok(start >= 0 && end > start, 'chat request path must be independently inspectable');
+  const source = html.slice(start, end);
+  const localGate = source.indexOf('window.ANASHybridAI.answer(question');
+  const cloudToken = source.indexOf('window.anasGetAuthenticatedAiIdToken(12000)');
+  assert.ok(localGate >= 0 && cloudToken > localGate, 'local gate must run before any cloud token request');
+  assert.ok(source.includes('localResult.requiresConfirmation'));
+  assert.ok(!source.includes('window.anasGetFirebaseIdToken'), 'AI must not create an anonymous cloud session');
+  assert.ok(html.includes('ANASHybridAI.formatMoney'));
+  assert.ok(html.includes('ملخص محلي من AppData'));
+});
+test('AI Center quick authentication is available without making the local assistant depend on it', () => {
+  for (const value of [
+    'id="anasAiQuickAuthPanel"',
+    'id="anasAiQuickEmail"',
+    'id="anasAiQuickPassword"',
+    'window.anasAiQuickEmailLogin=async function(email,password)',
+    'window.anasAiGetAuthState=function()',
+    'window.anasAiUpdateAuthPanel',
+    'window.anasGetAuthenticatedAiIdToken=async function(timeoutMs=8000)',
+    'resolvedUser.isAnonymous'
+  ]) assert.ok(html.includes(value), 'Missing AI quick-auth contract: ' + value);
+});
