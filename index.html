@@ -10019,7 +10019,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             const esc = value => anasEscapeHTML(String(value ?? ''));
             const reportNumber = value => (typeof value === 'number' || typeof value === 'string') && value !== null && value !== undefined && value !== '' && !(typeof value === 'string' && value.trim() === '') && Number.isFinite(Number(value)) ? Number(value) : null;
             const reportDisplay = value => { const n=reportNumber(value); return n===null?'غير صالح':n; };
-            const reportInvoices=typeof getReportInvoices==='function' ? getReportInvoices() : (Array.isArray(AppData.invoices)?AppData.invoices:[]);
+            const reportInvoices=typeof getReportApprovedInvoices==='function' ? getReportApprovedInvoices() : (typeof getReportInvoices==='function' ? getReportInvoices() : (Array.isArray(AppData.invoices)?AppData.invoices:[]));
             const reportPurchases=typeof getReportPurchases==='function' ? getReportPurchases() : (Array.isArray(AppData.purchases)?AppData.purchases:[]);
             document.getElementById('customReportTitle').innerText = title;
             const content = document.getElementById('customReportContent');
@@ -14195,17 +14195,18 @@ function anasGetAiHubKpiMetrics(tabKey) {
 
         function printZReport() {
             if(typeof applyReportDateRange==='function' && !applyReportDateRange()) return;
-            const reportInvoices = typeof getReportInvoices==='function' ? getReportInvoices() : AppData.invoices;
+            const reportInvoices = typeof getReportApprovedInvoices==='function' ? getReportApprovedInvoices() : (typeof getReportInvoices==='function' ? getReportInvoices() : AppData.invoices);
             const totSales = anasGetZReportTotal(reportInvoices, 'total');
             const totPaid = anasGetZReportTotal(reportInvoices, 'paid');
             const totRem = anasGetZReportTotal(reportInvoices, 'remaining');
             const reportRange = getReportRange();
-            const cashClosingDay = String(reportRange.to || new Date().toISOString().slice(0, 10));
+            const localToday = reportLocalDateValue(new Date());
+            const cashClosingDay = String(reportRange.to || localToday);
             let cashDailyClosing = null;
             try {
                 cashDailyClosing = typeof window.anasBuildCashDailyClosing === 'function'
                     ? window.anasBuildCashDailyClosing(AppData.cashMovements || [], cashClosingDay,
-                        cashClosingDay === new Date().toISOString().slice(0, 10) ? AppData.caisseBalance : null)
+                        cashClosingDay === localToday ? AppData.caisseBalance : null)
                     : null;
             } catch (cashClosingError) {
                 cashDailyClosing = { error: String(cashClosingError && cashClosingError.message || cashClosingError) };
@@ -14275,18 +14276,18 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 return;
             }
             const money=v=>Number.isFinite(v)?v.toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' د.ج':'غير صالح';
-            const sales=(typeof getReportInvoices==='function'?getReportInvoices():(AppData.invoices||[]));
+            const sales=(typeof getReportApprovedInvoices==='function'?getReportApprovedInvoices():(typeof getReportInvoices==='function'?getReportInvoices():(AppData.invoices||[])));
             const buys=(typeof getReportPurchases==='function'?getReportPurchases():(AppData.purchases||[]));
             const expenses=(AppData.expenses||[]).filter(e=>typeof reportItemInRange==='function'?reportItemInRange(e,['date','createdAt','created_at','timestamp','expenseDate','expense_date','dateCreated','created']):true);
-            const sum=(arr,key)=>arr.reduce((n,x)=>n+(Number(x&&x[key])||0),0);
+            const sum=(arr,keys,missingAsZero=false)=>reportSumCurrency(arr,keys,{missingAsZero});
             let stockValueCents=0;
             for(const p of (AppData.products||[])){const units=anasPurchaseToQtyUnits(p.stock??0),cost=units>0?anasPurchaseToCents(p.buyPrice):0,c=anasPurchaseStockValueCents(units,cost);if(!Number.isSafeInteger(c)||!Number.isSafeInteger(stockValueCents+c)){stockValueCents=NaN;break;}stockValueCents+=c;}
             const stockValue=Number.isSafeInteger(stockValueCents)?anasPurchaseCentsToCurrency(stockValueCents):NaN;
-            const customerDebt=(AppData.customers||[]).reduce((n,c)=>n+(Number(c.debt)||0),0);
+            const customerDebt=sum(AppData.customers||[],['debt'],true);
             const supplierDebtCents=(AppData.suppliers||[]).reduce((n,c)=>{const x=anasPurchaseToCents(c.balance??0);return Number.isSafeInteger(x)&&x>=0&&Number.isSafeInteger(n+x)?n+x:NaN;},0);
             const supplierDebt=Number.isSafeInteger(supplierDebtCents)?anasPurchaseCentsToCurrency(supplierDebtCents):NaN;
-            const salesTotal=sum(sales,'total'), purchaseCents=anasPurchaseAggregateCents(buys), purchaseTotal=Number.isSafeInteger(purchaseCents)?anasPurchaseCentsToCurrency(purchaseCents):NaN, expenseTotal=sum(expenses,'amt');
-            const profit=sales.reduce((n,inv)=>n+(Number(inv.profit)||0),0);
+            const salesTotal=sum(sales,['total']), purchaseCents=anasPurchaseAggregateCents(buys), purchaseTotal=Number.isSafeInteger(purchaseCents)?anasPurchaseCentsToCurrency(purchaseCents):NaN, expenseTotal=sum(expenses,['amt','amount']);
+            const profit=sum(sales,['profit'],true);
             const cards=[
                 ['🛒','إجمالي المبيعات',money(salesTotal)],['📦','إجمالي المشتريات',money(purchaseTotal)],
                 ['💰','الأرباح المسجلة',money(profit)],['🧾','المصروفات',money(expenseTotal)],
@@ -14378,6 +14379,39 @@ function anasGetAiHubKpiMetrics(tabKey) {
         }
         function getReportInvoices(){return (AppData.invoices||[]).filter(i=>reportItemInRange(i));}
         function getReportPurchases(){return (AppData.purchases||[]).filter(i=>reportItemInRange(i));}
+
+        function anasIsApprovedReportInvoice(invoice) {
+            if (typeof anasProfitInvoiceIsApproved === 'function') return anasProfitInvoiceIsApproved(invoice);
+            if (!invoice || typeof invoice !== 'object' || Array.isArray(invoice)) return false;
+            const status=String(invoice.status||'').trim().toUpperCase();
+            return invoice.cancelled!==true && invoice.isCancelled!==true && invoice.reversed!==true &&
+                invoice.approved!==false && invoice.isApproved!==false && invoice.posted!==false &&
+                !['CANCELLED','CANCELED','VOID','VOIDED','DRAFT','PENDING','AWAITING_APPROVAL','UNCONFIRMED','REJECTED','REVERSED','DELETED','PENDING_APPROVAL','UNAPPROVED'].includes(status);
+        }
+        function getReportApprovedInvoices() {
+            return getReportInvoices().filter(anasIsApprovedReportInvoice);
+        }
+        function reportSumCurrency(rows, keys, {missingAsZero=false}={}) {
+            if (!Array.isArray(rows)) return NaN;
+            const candidates=Array.isArray(keys)?keys:[keys];
+            let total=0n;
+            for (const row of rows) {
+                if (!row || typeof row !== 'object' || Array.isArray(row)) return NaN;
+                const key=candidates.find(k=>Object.prototype.hasOwnProperty.call(row,k)&&row[k]!==undefined&&row[k]!==null&&row[k]!=='');
+                if (key===undefined) {
+                    if (missingAsZero) continue;
+                    return NaN;
+                }
+                const cents=typeof anasProfitMoneyToCents==='function'
+                    ? anasProfitMoneyToCents(row[key])
+                    : (typeof anasToCents==='function' && Number.isSafeInteger(anasToCents(row[key])) ? BigInt(anasToCents(row[key])) : null);
+                if (cents===null || typeof cents!=='bigint') return NaN;
+                total+=cents;
+                if (total>BigInt(Number.MAX_SAFE_INTEGER)||total<BigInt(Number.MIN_SAFE_INTEGER)) return NaN;
+            }
+            return Number(total)/100;
+        }
+
         function applyReportDateRange(){
             const {from,to}=getReportRange();
             const status=document.getElementById('reportDateRangeStatus');

@@ -65,3 +65,74 @@ test('sales report includes all five Arabic date/time invoice shapes and falls t
  assert.equal(matched.length,6,'all five Arabic/alternate date shapes plus invalid-first-field fallback must be included');
  assert.deepEqual(matched.map(x=>x.id),invoices.map(x=>x.id));
 });
+
+
+test('approved sales reports exclude cancelled, voided, draft and unposted invoices',()=>{
+ const helperStart=html.indexOf('function anasIsApprovedReportInvoice(');
+ const helperEnd=html.indexOf('function applyReportDateRange()',helperStart);
+ assert.ok(helperStart>=0&&helperEnd>helperStart,'approved report invoice helpers must exist');
+ const context={
+  getReportInvoices:()=>[
+   {id:'OK',total:'10.00'},
+   {id:'CANCEL',total:'90.00',status:'CANCELLED'},
+   {id:'VOID',total:'80.00',status:'VOIDED'},
+   {id:'DRAFT',total:'70.00',status:'DRAFT'},
+   {id:'PENDING',total:'60.00',status:'PENDING'},
+   {id:'UNPOSTED',total:'50.00',posted:false}
+  ],
+  anasProfitInvoiceIsApproved:invoice=>{
+   const status=String(invoice.status||'').toUpperCase();
+   return invoice.cancelled!==true&&invoice.isCancelled!==true&&invoice.reversed!==true&&invoice.approved!==false&&invoice.isApproved!==false&&invoice.posted!==false&&!['CANCELLED','CANCELED','VOID','VOIDED','DRAFT','PENDING','AWAITING_APPROVAL','UNCONFIRMED','REJECTED','REVERSED','DELETED','PENDING_APPROVAL','UNAPPROVED'].includes(status);
+  },
+  anasProfitMoneyToCents:value=>{
+   if(typeof value!=='number'&&typeof value!=='string')return null;
+   const m=/^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(value).trim());
+   if(!m)return null;const n=BigInt(m[2])*100n+BigInt((m[3]||'').padEnd(2,'0'));return m[1]==='-'?-n:n;
+  }
+ };
+ vm.createContext(context);vm.runInContext(html.slice(helperStart,helperEnd),context);
+ const approved=context.getReportApprovedInvoices();
+ assert.deepEqual(approved.map(x=>x.id),['OK']);
+ assert.equal(context.reportSumCurrency(approved,['total']),10);
+ assert.ok(Number.isNaN(context.reportSumCurrency([{total:'10.00'},{total:'bad'}],['total'])));
+ assert.equal(context.reportSumCurrency([{total:'0.10'},{total:0.2},{total:'100.01'}],['total']),100.31);
+});
+
+test('Z report uses Algeria-local calendar day rather than UTC date at local midnight',()=>{
+ const start=html.indexOf('function printZReport() {');
+ const end=html.indexOf('\n        function ',start+20);
+ assert.ok(start>=0&&end>start,'Z report function must exist');
+ const captured={};
+ class FixedLocalDate extends Date {
+  constructor(...args){if(args.length)super(...args);else super('2026-11-29T23:30:00.000Z');}
+  getFullYear(){return 2026;} getMonth(){return 10;} getDate(){return 30;}
+  toISOString(){return '2026-11-29T23:30:00.000Z';}
+ }
+ const area={innerHTML:''};
+ const context={
+  Date:FixedLocalDate,AppData:{cashMovements:[],caisseBalance:1234,appName:'ANAS ERP'},
+  applyReportDateRange:()=>true,getReportApprovedInvoices:()=>[{total:10,paid:10,remaining:0}],
+  getReportRange:()=>({from:'',to:''}),
+  reportLocalDateValue:d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),
+  anasGetZReportTotal:()=>10,anasFormatZReportTotal:v=>String(v),
+  anasFormatZReportCashBalance:v=>String(v),anasEscapeHTML:v=>String(v),
+  document:{getElementById:id=>id==='receiptPrintArea'?area:null},
+  window:{anasBuildCashDailyClosing:(movements,day,balance)=>{captured.day=day;captured.balance=balance;return{matches:true};},print:()=>{}}
+ };
+ vm.createContext(context);vm.runInContext(html.slice(start,end),context);context.printZReport();
+ assert.equal(captured.day,'2026-11-30');
+ assert.equal(captured.balance,1234);
+});
+
+test('sales detail, dashboard statistics and Z report use approved invoice scope',()=>{
+ const detailStart=html.indexOf('function showReportDetails(');
+ const detail=html.slice(detailStart,detailStart+1800);
+ const statsStart=html.indexOf('function renderAllStatistics()');
+ const stats=html.slice(statsStart,statsStart+2400);
+ const zStart=html.indexOf('function printZReport()');
+ const z=html.slice(zStart,zStart+900);
+ assert.match(detail,/getReportApprovedInvoices/);
+ assert.match(stats,/getReportApprovedInvoices/);
+ assert.match(z,/getReportApprovedInvoices/);
+ assert.match(stats,/reportSumCurrency/);
+});
