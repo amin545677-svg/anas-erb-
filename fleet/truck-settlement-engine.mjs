@@ -23,8 +23,8 @@ function mapBig(v){const o={};for(const [k,n] of Object.entries(v||{}))o[k]=BigI
 function add(m,id,n){const k=String(id);m[k]=(m[k]||0n)+n;if(m[k]<0n)throw new Error("NEGATIVE_STOCK:"+k);}
 function round(n,d){return(n+d/2n)/d;}
 function expected(trip){
- const ids=new Set(["openingUnits","loadedUnits","customerReturnUnits","soldUnits","returnedToMainUnits","damagedUnits"].flatMap(k=>Object.keys(trip[k]||{})));
- const out={};for(const id of ids){out[id]=(trip.openingUnits[id]||0n)+(trip.loadedUnits[id]||0n)+(trip.customerReturnUnits[id]||0n)-(trip.soldUnits[id]||0n)-(trip.returnedToMainUnits[id]||0n)-(trip.damagedUnits[id]||0n);if(out[id]<0n)throw new Error("NEGATIVE_TRIP_EQUATION:"+id);}return out;
+ const ids=new Set(["openingUnits","loadedUnits","customerReturnUnits","transferredInUnits","transferredOutUnits","soldUnits","returnedToMainUnits","damagedUnits"].flatMap(k=>Object.keys(trip[k]||{})));
+ const out={};for(const id of ids){out[id]=(trip.openingUnits[id]||0n)+(trip.loadedUnits[id]||0n)+(trip.customerReturnUnits[id]||0n)+(trip.transferredInUnits?.[id]||0n)-(trip.transferredOutUnits?.[id]||0n)-(trip.soldUnits[id]||0n)-(trip.returnedToMainUnits[id]||0n)-(trip.damagedUnits[id]||0n);if(out[id]<0n)throw new Error("NEGATIVE_TRIP_EQUATION:"+id);}return out;
 }
 function live(state,trip){const truck=exact(state.trucks,trip.truckId,"TRUCK"),e=expected(trip),ids=new Set([...Object.keys(e),...Object.keys(truck.stockUnits||{})]);for(const id of ids)if((truck.stockUnits[id]||0n)!==(e[id]||0n))throw new Error("TRUCK_STOCK_EQUATION_MISMATCH:"+id);}
 function once(state,key,fn){if(typeof key!=="string"||!key.trim())throw new Error("IDEMPOTENCY_KEY_REQUIRED");const old=state.appliedOperations.find(x=>x.key===key);if(old)return{state:cp(state),result:cp(old.result),duplicate:true};const next=cp(state),result=fn(next);next.appliedOperations.push({key,result:cp(result)});return{state:next,result,duplicate:false};}
@@ -48,7 +48,7 @@ export function openTrip(input,{tripId,truckId,driverId,driverName="",openedAt}=
   if(n.trips.some(t=>String(t.truckId)===String(truckId)&&!["CLOSED","CANCELLED"].includes(t.status)))throw new Error("TRUCK_ALREADY_HAS_OPEN_TRIP");
   const openingUnits=mapBig(truck.stockUnits);
   if(Object.values(openingUnits).some(x=>x!==0n))throw new Error("TRUCK_NOT_EMPTY_RECONCILE_PREVIOUS_CUSTODY");
-  n.trips.push({id:String(tripId),truckId:String(truckId),driverId:String(driverId),driverName:String(driverName),status:"OPEN",openedAt:openedAt||new Date().toISOString(),openingUnits,loadedUnits:{},customerReturnUnits:{},soldUnits:{},returnedToMainUnits:{},damagedUnits:{},sales:[],customerReturns:[],cashSalesMinor:0n,oldDebtPaymentsMinor:0n,fieldExpensesMinor:0n,debtPayments:[],expenses:[]});
+  n.trips.push({id:String(tripId),truckId:String(truckId),driverId:String(driverId),driverName:String(driverName),status:"OPEN",openedAt:openedAt||new Date().toISOString(),openingUnits,loadedUnits:{},customerReturnUnits:{},transferredInUnits:{},transferredOutUnits:{},soldUnits:{},returnedToMainUnits:{},damagedUnits:{},sales:[],customerReturns:[],cashSalesMinor:0n,oldDebtPaymentsMinor:0n,fieldExpensesMinor:0n,debtPayments:[],expenses:[]});
   n.auditTrail.push({type:"TRIP_OPENED",tripId:String(tripId),driverId:String(driverId),at:openedAt||new Date().toISOString()});
   return{tripId:String(tripId),status:"OPEN"};
  });
@@ -62,6 +62,31 @@ export function loadTrip(input,tripId,items,key,actor={}){
   t.status="ACTIVE";t.updatedAt=new Date().toISOString();live(n,t);return{tripId:t.id,status:t.status,loadedItems:prepared.length};
  });
 }
+export function transferBetweenTrucks(input,sourceTripId,destinationTripId,productId,quantity,key,actor={}) {
+ const s=createFleetState(input);return once(s,key,n=>{
+  const source=tripOf(n,sourceTripId),destination=tripOf(n,destinationTripId);
+  active(source);active(destination);
+  if(source.id===destination.id||source.truckId===destination.truckId)throw new Error("TRUCK_TRANSFER_REQUIRES_TWO_DISTINCT_TRUCKS");
+  if(!actor.id||(String(actor.id)!==String(source.driverId)&&actor.canApproveVariance!==true))throw new Error("TRUCK_TRANSFER_PERMISSION_REQUIRED");
+  const id=String(productId??""),q=toQuantityUnits(quantity);
+  if(!id||q<=0n)throw new Error("TRUCK_TRANSFER_PRODUCT_AND_POSITIVE_QUANTITY_REQUIRED");
+  exact(n.products,id,"PRODUCT");
+  const from=exact(n.trucks,source.truckId,"TRUCK"),to=exact(n.trucks,destination.truckId,"TRUCK");
+  if((from.stockUnits[id]||0n)<q)throw new Error("INSUFFICIENT_SOURCE_TRUCK_STOCK:"+id);
+  from.stockUnits[id]-=q;add(to.stockUnits,id,q);
+  add(source.transferredOutUnits||(source.transferredOutUnits={}),id,q);
+  add(destination.transferredInUnits||(destination.transferredInUnits={}),id,q);
+  const transferId="TRUCK-XFER-"+key;
+  const row={id:transferId,productId:id,quantityUnits:q,sourceTripId:source.id,destinationTripId:destination.id,sourceTruckId:from.id,destinationTruckId:to.id,actorId:String(actor.id),createdAt:new Date().toISOString()};
+  source.transfersOut=[...(source.transfersOut||[]),row];
+  destination.transfersIn=[...(destination.transfersIn||[]),row];
+  movement(n,{type:"TRUCK_TO_TRUCK_TRANSFER",...row,idempotencyKey:key});
+  n.auditTrail.push({type:"TRUCK_TO_TRUCK_TRANSFER",...row,idempotencyKey:key});
+  live(n,source);live(n,destination);
+  return{transferId,sourceTripId:source.id,destinationTripId:destination.id,productId:id,quantityUnits:q};
+ });
+}
+
 export function recordTruckSale(input,tripId,sale,key,actor={}){
  const s=createFleetState(input);return once(s,key,n=>{
   const t=tripOf(n,tripId);active(t);const truck=exact(n.trucks,t.truckId,"TRUCK"),id=String(sale?.productId??"");if(!id)throw new Error("SALE_PRODUCT_REQUIRED");
