@@ -91,7 +91,9 @@ const plate=panel.querySelector("#fleetPlate").value.trim(),driver=panel.querySe
     {id:transferId+"-IN",productId,qty,type:"WAREHOUSE_TRANSFER_IN",referenceType:"warehouse_transfer",referenceId:transferId,warehouse:to,fromWarehouse:from,toWarehouse:to,date,createdBy:a.id}
    );
    if(typeof W.anasAuditWarehouseTransfers==="function"){
-    const audit=W.anasAuditWarehouseTransfers(d.warehouseTransfers,d.stockMovements);
+    const currentTransfer=d.warehouseTransfers.find(x=>String(x.id)===transferId);
+    const currentLegs=d.stockMovements.filter(x=>String(x.referenceId)===transferId);
+    const audit=W.anasAuditWarehouseTransfers([currentTransfer],currentLegs);
     if(!audit.ok)throw Error("رفض تدقيق سند تحويل الشاحنتين: "+String(audit.issues?.[0]?.message||"بيانات التحويل غير متطابقة"));
    }
    await persist(next);
