@@ -478,7 +478,7 @@
           return typeof parsed==='bigint'?parsed:null;
         }
         if(typeof row[key]!=='number'&&typeof row[key]!=='string')return null;
-        const match=/^(-?)(\\d+)(?:\\.(\\d{1,2}))?$/.exec(String(row[key]).trim().replace(',','.'));
+        const match=/^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(row[key]).trim().replace(',','.'));
         if(!match)return null;
         const value=BigInt(match[2])*100n+BigInt((match[3]||'').padEnd(2,'0'));
         return match[1]==='-'?-value:value;

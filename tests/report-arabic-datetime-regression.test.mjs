@@ -141,13 +141,13 @@ test('sales detail, dashboard statistics and Z report use approved invoice scope
 test('store movement report counts only approved invoices and sums money in exact centimes',()=>{
  const runtime=fs.readFileSync('anas-live-status.js','utf8');
  const start=runtime.indexOf('function buildStoreMovementMetrics(data,range){');
- const end=runtime.indexOf('\\n  g.anasFilterReportRowsByRange',start);
+ const end=runtime.indexOf('\n  g.anasFilterReportRowsByRange',start);
  assert.ok(start>=0&&end>start,'store movement metric builder must exist');
  const source=runtime.slice(start,end);
  const approved=row=>{const status=String(row.status||'').toUpperCase();return row.cancelled!==true&&row.isCancelled!==true&&row.reversed!==true&&row.approved!==false&&row.isApproved!==false&&row.posted!==false&&!['CANCELLED','CANCELED','VOID','VOIDED','DRAFT','PENDING','AWAITING_APPROVAL','UNCONFIRMED','REJECTED','REVERSED','DELETED','PENDING_APPROVAL','UNAPPROVED'].includes(status);};
  const context={g:{anasIsApprovedReportInvoice:approved,anasProfitMoneyToCents:value=>{
   if(typeof value!=='number'&&typeof value!=='string')return null;
-  const m=/^(-?)(\\d+)(?:\\.(\\d{1,2}))?$/.exec(String(value).trim().replace(',','.'));
+  const m=/^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(value).trim().replace(',','.'));
   if(!m)return null;const cents=BigInt(m[2])*100n+BigInt((m[3]||'').padEnd(2,'0'));return m[1]==='-'?-cents:cents;
  }},filterReportRowsInRange:rows=>rows};
  vm.createContext(context);vm.runInContext(source,context);
@@ -174,10 +174,10 @@ test('store movement report counts only approved invoices and sums money in exac
 test('store movement report fails closed on malformed money instead of showing zero',()=>{
  const runtime=fs.readFileSync('anas-live-status.js','utf8');
  const start=runtime.indexOf('function buildStoreMovementMetrics(data,range){');
- const end=runtime.indexOf('\\n  g.anasFilterReportRowsByRange',start);
+ const end=runtime.indexOf('\n  g.anasFilterReportRowsByRange',start);
  const source=runtime.slice(start,end);
  const context={g:{anasIsApprovedReportInvoice:()=>true,anasProfitMoneyToCents:value=>{
-  const m=/^(-?)(\\d+)(?:\\.(\\d{1,2}))?$/.exec(String(value).trim().replace(',','.'));
+  const m=/^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(value).trim().replace(',','.'));
   if(!m)return null;const cents=BigInt(m[2])*100n+BigInt((m[3]||'').padEnd(2,'0'));return m[1]==='-'?-cents:cents;
  }},filterReportRowsInRange:rows=>rows};
  vm.createContext(context);vm.runInContext(source,context);
