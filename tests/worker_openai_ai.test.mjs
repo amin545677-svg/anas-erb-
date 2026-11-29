@@ -609,3 +609,11 @@ test("AI Center exposes live web search and XLSX download controls, and download
   assert.equal((generator.match(/anchor\.click\(\)/g) || []).length, 1);
   assert.match(appHtml, /anasLoadSheetJs\(\)\.then\(\(\)=>\{/);
 });
+
+
+test("AI workbook download is an explicit user-tapped link for mobile browser reliability", () => {
+  assert.match(appHtml, /function anasAiAppendWorkbookDownload\(file\)/);
+  assert.match(appHtml, /link\.download=file\.filename/);
+  assert.match(appHtml, /link\.textContent='⬇️ تنزيل ملف Excel:/);
+  assert.doesNotMatch(appHtml, /await anasDownloadAiWorkbook\(data\.workbook\);\s*answer=.*تنزيله بنجاح/);
+});

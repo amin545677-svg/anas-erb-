@@ -12851,9 +12851,10 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     if(data.error)throw new Error(data.error);
                     if(outputFormat==='xlsx'){
                         if(!data.workbook)throw new Error(data.error||'لم يُرجع الخادم ملف Excel منظماً.');
-                        await anasDownloadAiWorkbook(data.workbook);
-                        answer=String(data.text||'تم إنشاء ملف Excel وتنزيله بنجاح.');
-                        anasAiAppendMessage('ai',answer+'\n📎 تم تنزيل ملف Excel على جهازك.');
+                        const download=await anasDownloadAiWorkbook(data.workbook);
+                        answer=String(data.text||'تم تجهيز ملف Excel.');
+                        anasAiAppendMessage('ai',answer);
+                        anasAiAppendWorkbookDownload(download);
                     }else{
                         answer=String(data.text||data.answer||'لم يصل نص من المساعد.');
                         anasAiAppendMessage('ai',answer);
@@ -12934,11 +12935,23 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
             const url=URL.createObjectURL(blob);
             const title=String(data.title||'ANAS_ERP_AI_Report').replace(/[\\/:*?"<>|]+/g,'_').trim().slice(0,80)||'ANAS_ERP_AI_Report';
-            const anchor=document.createElement('a');anchor.href=url;anchor.download=title+'.xlsx';
-            document.body.appendChild(anchor);anchor.click();anchor.remove();
-            setTimeout(()=>URL.revokeObjectURL(url),1500);
-            return true;
+            setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
+            return {url,filename:title+'.xlsx'};
         }
+
+        function anasAiAppendWorkbookDownload(file){
+            if(!file||typeof file.url!=='string'||typeof file.filename!=='string')throw new Error('رابط ملف Excel غير صالح.');
+            const log=document.getElementById('anasAiChatLog');if(!log)return;
+            const item=document.createElement('div');
+            item.style.cssText='padding:10px;margin:7px 0;border:1px solid var(--mp-border,#cbd5e1);border-radius:10px;background:var(--mp-card,#fff);';
+            const link=document.createElement('a');
+            link.href=file.url;link.download=file.filename;link.textContent='⬇️ تنزيل ملف Excel: '+file.filename;
+            link.setAttribute('aria-label','تنزيل ملف Excel '+file.filename);
+            link.style.cssText='display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border-radius:9px;background:#166534;color:#fff;text-decoration:none;font-weight:800;overflow-wrap:anywhere;';
+            link.addEventListener('click',()=>setTimeout(()=>URL.revokeObjectURL(file.url),30000),{once:true});
+            item.appendChild(link);log.appendChild(item);log.scrollTop=log.scrollHeight;
+        }
+
 
         function anasResolveImportExtension(file){
             const name=String(file?.name||'').normalize('NFKC').trim().toLowerCase();
