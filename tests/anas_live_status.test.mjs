@@ -9,7 +9,7 @@ function harness(snapshot, appData) {
   let nextTimerId = 0;
   const bar = { dataset: { buildVersion: 'r39' } }, networkBadge = { textContent: '' }, durabilityBadge = { textContent: '' };
   const versionBadge = { textContent: 'r39' };
-  const buildStamp = { textContent: 'Build SHA: abcdef0 | SW: r40 | Env: Staging' };
+  const buildStamp = { textContent: 'Build SHA: abcdef0 | SW: r42 | Env: Staging' };
   const document = {
     getElementById(id) { return id === 'anas-live-status-bar' ? bar : id === 'anas-status-network-badge' ? networkBadge : id === 'anas-status-durability-badge' ? durabilityBadge : id === 'anas-status-version-badge' ? versionBadge : id === 'anasBuildStamp' ? buildStamp : null; },
     addEventListener(type, fn) { const list = docListeners.get(type) || []; list.push(fn); docListeners.set(type, list); },
@@ -53,12 +53,20 @@ test('committed is never shown when the durable snapshot differs from AppData', 
   assert.equal(h.durabilityBadge.textContent, '⚠ توجد تغييرات غير محفوظة');
 });
 
-test('runtime status bar takes the exact r40 and commit identity from the About-app build stamp', () => {
+test('runtime status bar takes the exact r42 and commit identity from the About-app build stamp', () => {
   const h = harness({ value: { revision: 1 } }, { revision: 1 });
   assert.equal(h.bar.dataset.buildIdentityState, 'verified');
-  assert.equal(h.bar.dataset.buildVersion, 'r40');
+  assert.equal(h.bar.dataset.buildVersion, 'r42');
   assert.equal(h.bar.dataset.buildSha, 'abcdef0');
-  assert.equal(h.versionBadge.textContent, 'SW: r40 | Build SHA: abcdef0');
+  assert.equal(h.versionBadge.textContent, 'SW: r42 | Build SHA: abcdef0');
+});
+
+test('runtime status bar rejects the previous r40 worker identity after the r42 staging upgrade', () => {
+  const h = harness({ value: { revision: 1 } }, { revision: 1 });
+  h.buildStamp.textContent = 'Build SHA: abcdef0 | SW: r40 | Env: Staging';
+  h.document.dispatchEvent({ type: 'DOMContentLoaded' });
+  assert.equal(h.bar.dataset.buildIdentityState, 'unverified');
+  assert.equal(h.versionBadge.textContent, '⚠ إصدار غير متحقق');
 });
 
 test('runtime status bar fails closed when the About-app build stamp is malformed', () => {
