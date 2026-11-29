@@ -74,7 +74,7 @@ const plate=panel.querySelector("#fleetPlate").value.trim(),driver=panel.querySe
   if(!target)throw Error("لا توجد شاحنة أخرى نشطة لاستقبال التحويل");
   const productId=p2Value(),quantity=panel.querySelector("#fleetTransferQty").value,operationKey=key("TRUCK-TRANSFER");
   const next=transferBetweenTrucks(s,t.id,target,productId,quantity,operationKey,a).state;
-  const movement=next.movements.findLast(x=>x.type==="TRUCK_TO_TRUCK_TRANSFER"&&x.idempotencyKey===operationKey);
+  const movement=next.movements.slice().reverse().find(x=>x.type==="TRUCK_TO_TRUCK_TRANSFER"&&x.idempotencyKey===operationKey);
   if(!movement)throw Error("تعذر إنشاء سجل تحويل الشاحنتين");
   const sourceTrip=s.trips.find(x=>x.id===t.id),destinationTrip=s.trips.find(x=>x.id===target);
   const from=String(sourceTrip.warehouseName||("شاحنة "+sourceTrip.truckId)),to=String(destinationTrip.warehouseName||("شاحنة "+destinationTrip.truckId));
