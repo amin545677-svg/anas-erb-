@@ -96,8 +96,8 @@ test("truck transfer writes matching immutable warehouse transfer and two stock-
   products:[{id:"P1",name:"Tea",mainStock:"250.000"}],
   trucks:[{id:"T1",warehouseName:"Truck 1",stockUnits:{P1:5000n}},{id:"T2",warehouseName:"Truck 2",stockUnits:{P1:1000n}}],
   trips:[
-   {id:"TRIP-A",truckId:"T1",driverId:"driver-1",status:"ACTIVE",openingUnits:{},loadedUnits:{P1:5000n},customerReturnUnits:{},soldUnits:{},returnedToMainUnits:{},damagedUnits:{},cashSalesMinor:0n,oldDebtPaymentsMinor:0n,fieldExpensesMinor:0n},
-   {id:"TRIP-B",truckId:"T2",driverId:"driver-2",status:"ACTIVE",openingUnits:{},loadedUnits:{P1:1000n},customerReturnUnits:{},soldUnits:{},returnedToMainUnits:{},damagedUnits:{},cashSalesMinor:0n,oldDebtPaymentsMinor:0n,fieldExpensesMinor:0n}
+   {id:"TRIP-A",truckId:"T1",warehouseName:"Truck 1",driverId:"driver-1",status:"ACTIVE",openingUnits:{},loadedUnits:{P1:5000n},customerReturnUnits:{},soldUnits:{},returnedToMainUnits:{},damagedUnits:{},cashSalesMinor:0n,oldDebtPaymentsMinor:0n,fieldExpensesMinor:0n},
+   {id:"TRIP-B",truckId:"T2",warehouseName:"Truck 2",driverId:"driver-2",status:"ACTIVE",openingUnits:{},loadedUnits:{P1:1000n},customerReturnUnits:{},soldUnits:{},returnedToMainUnits:{},damagedUnits:{},cashSalesMinor:0n,oldDebtPaymentsMinor:0n,fieldExpensesMinor:0n}
   ],movements:[],auditTrail:[],appliedOperations:[]
  });
  const next=transferBetweenTrucks(base,"TRIP-A","TRIP-B","P1","2.000","transfer-sync-1",{id:"driver-1"}).state;
@@ -112,7 +112,7 @@ test("truck transfer writes matching immutable warehouse transfer and two stock-
  const operation=op(base,next,"truck-transfer-sync","driver-1",{collectionDeltas});
  const snapshot={...cloud(),products:[{id:"P1",stock:"250.000",warehouseStock:{"Truck 1":"5.000","Truck 2":"1.000"}}],
   warehouses:[
-   {id:"W1",name:"Truck 1",type:"mobile",status:"active",assigned_user_id:"driver-1"},
+   {id:"wh-mobile-123",name:"Truck 1",type:"mobile",status:"active",assigned_user_id:"driver-1"},
    {id:"W2",name:"Truck 2",type:"mobile",status:"active",assigned_user_id:"driver-2"}
   ],anasFleetState:encode(base),warehouseTransfers:[],stockMovements:[],appliedOpIds:[]};
  const result=reconcilePendingMutations(snapshot,[{...operation,status:"PENDING",localSeq:1}]);
