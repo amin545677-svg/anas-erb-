@@ -89,7 +89,7 @@ test('staging console deployment waits for the exact successful Gate and require
   assert.ok(authPreflightScript.includes('OIDC fallback'));
   assert.ok(authPreflightScript.includes("fs.appendFileSync(githubOutput, 'auth_mode=json\\n')"));
   assert.ok(authPreflightScript.includes("fs.appendFileSync(githubOutput, 'auth_mode=oidc\\n')"));
-  assert.ok(deployWorkflow.includes('DEPLOY_SERVICE_ACCOUNT_INPUT: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT || secrets.FIREBASE_STAGING_SERVICE_ACCOUNT_V2 }}'));
+  assert.ok(deployWorkflow.includes('DEPLOY_SERVICE_ACCOUNT_INPUT: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT || secrets.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_STAGING_SERVICE_ACCOUNT_V2 }}'));
   assert.ok(functionsWorkflow.includes(serviceAccountCredential));
   const bootstrapFallback = 'secrets.FIREBASE_STAGING_SERVICE_ACCOUNT || secrets.FIREBASE_STAGING_BOOTSTRAP_SERVICE_ACCOUNT';
   assert.ok(!deployWorkflow.includes(bootstrapFallback), 'console deploy must not reuse the bootstrap credential');
