@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import {
   decodeServiceAccountInput,
   prepareCredential,
@@ -95,4 +96,13 @@ test('writes normalized credential to the GitHub environment without logging its
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+const stagingConsoleWorkflow = readFileSync(new URL('../.github/workflows/deploy-reverse-ledger-console-staging.yml', import.meta.url), 'utf8');
+
+test('staging deploy accepts canonical, JSON-suffixed and V2 service-account secret names', () => {
+  assert.match(
+    stagingConsoleWorkflow,
+    /DEPLOY_SERVICE_ACCOUNT_INPUT:\s*\$\{\{\s*secrets\.FIREBASE_STAGING_SERVICE_ACCOUNT\s*\|\|\s*secrets\.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON\s*\|\|\s*secrets\.FIREBASE_STAGING_SERVICE_ACCOUNT_V2\s*\}\}/
+  );
 });
