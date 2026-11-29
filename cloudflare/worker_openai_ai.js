@@ -256,6 +256,12 @@ export default {
         rateLimit.status === 429 ? { "Retry-After": "60" } : {});
     }
 
+    const webSearch = body.webSearch === true;
+    const outputFormat = body.outputFormat === "xlsx" ? "xlsx" : "text";
+    if (outputFormat === "xlsx" && body.stream === true) {
+      return json({ error: "Excel generation requires a complete response. Disable streaming and retry." }, 400, origin);
+    }
+
     const instructions = [
       "أنت مساعد ANAS ERP التجاري، وتجيب بالعربية الواضحة ما لم يطلب المستخدم لغة أخرى.",
       "حلّل بيانات النشاط المرفقة فقط عندما تكون موجودة. لا تخترع أرقاماً أو منتجات أو عملاء أو أرصدة أو نتائج.",
@@ -264,7 +270,9 @@ export default {
       "أنت للقراءة والتحليل فقط: لا تدّعِ أنك عدّلت أو حفظت أو نفّذت عمليات داخل التطبيق.",
       "نبّه المستخدم إلى البيانات الناقصة والافتراضات، واستخدم الدينار الجزائري DZD عندما تكون العملة مذكورة في البيانات.",
       "إذا أشار dataQuality.hasIncompleteFinancialData إلى true أو احتوت dataQuality.incompleteMetrics على عناصر، فصرّح بأن المجاميع جزئية، واستخدم metricCoverage لبيان السجلات الصحيحة والمستبعدة لكل مؤشر. لا تعرض المجموع الجزئي كإجمالي كامل.",
-      "إذا كانت قيمة cashBalanceDZD تساوي null أو كانت تغطية هذا المؤشر غير مكتملة، فقل إن رصيد الصندوق غير متاح أو غير قابل للتحقق؛ لا تستبدل القيمة المفقودة بصفر ولا تستنتجها من المبيعات أو المصروفات."
+      "إذا كانت قيمة cashBalanceDZD تساوي null أو كانت تغطية هذا المؤشر غير مكتملة، فقل إن رصيد الصندوق غير متاح أو غير قابل للتحقق؛ لا تستبدل القيمة المفقودة بصفر ولا تستنتجها من المبيعات أو المصروفات.",
+      ...(webSearch ? ["استخدم البحث المباشر على الويب قبل الإجابة. اعتمد على مصادر عامة موثوقة ومتنوعة، وفضّل المواقع الرسمية والوثائق الأصلية. لا تدّعِ أنك راجعت موقعاً لم تفتحه أداة البحث. اذكر تاريخ المعلومات وروابط المصادر، وميّز بين الحقائق والاستنتاجات."] : []),
+      ...(outputFormat === "xlsx" ? ["أخرج كائن JSON صالحاً فقط بلا Markdown أو أسوار كود، وفق البنية: {title:string,sheetName:string,headers:string[],rows:(string|number|boolean|null)[][]}. أنشئ جدولاً عملياً جاهزاً لـ Excel، بعناوين عربية واضحة وصفوف متسقة. لا تخترع بيانات؛ إذا كانت معلومات المستخدم غير كافية فضع أعمدة/صفوفاً توضح النقص والافتراضات. لا تضع صيغ Excel أو HTML أو كائنات داخل الخلايا."] : [])
     ].join("\n");
 
     const userInput = businessText
@@ -273,20 +281,33 @@ export default {
 
     let upstream;
     try {
+      const openAiPayload = {
+        model: env.OPENAI_MODEL || DEFAULT_MODEL,
+        instructions,
+        input: userInput,
+        max_output_tokens: outputFormat === "xlsx" ? 5000 : (webSearch ? 1800 : 1000),
+        store: false,
+        stream: body.stream === true
+      };
+      if (webSearch) {
+        openAiPayload.tools = [{
+          type: "web_search",
+          search_context_size: "high",
+          user_location: { type: "approximate", country: "DZ" }
+        }];
+        openAiPayload.tool_choice = "required";
+        openAiPayload.include = ["web_search_call.action.sources"];
+      }
+      if (outputFormat === "xlsx") {
+        openAiPayload.text = { format: { type: "json_object" } };
+      }
       upstream = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
         headers: {
           "Authorization": "Bearer " + env.OPENAI_API_KEY,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({
-          model: env.OPENAI_MODEL || DEFAULT_MODEL,
-          instructions,
-          input: userInput,
-          max_output_tokens: 1000,
-          store: false,
-          stream: body.stream === true
-        })
+        body: JSON.stringify(openAiPayload)
       });
     } catch (_) {
       return json({ error: "Could not reach the OpenAI API. Check Worker network access and configuration." }, 502, origin);
@@ -374,17 +395,78 @@ export default {
     }
 
     let answer = "";
+    const sourceMap = new Map();
     if (Array.isArray(result.output)) {
       for (const item of result.output) {
         if (!item || item.type !== "message" || !Array.isArray(item.content)) continue;
         for (const part of item.content) {
-          if (part && part.type === "output_text" && typeof part.text === "string") answer += part.text;
+          if (!part || part.type !== "output_text" || typeof part.text !== "string") continue;
+          answer += part.text;
+          if (Array.isArray(part.annotations)) {
+            for (const annotation of part.annotations) {
+              if (annotation && annotation.type === "url_citation" && typeof annotation.url === "string" &&
+                  /^https:\/\//i.test(annotation.url)) {
+                sourceMap.set(annotation.url, {
+                  title: cleanText(annotation.title || annotation.url, 240),
+                  url: annotation.url
+                });
+              }
+            }
+          }
         }
       }
     }
     answer = answer.trim();
     if (!answer) return json({ error: "The AI service returned no text. Please try again." }, 502, origin);
 
-    return json({ ok: true, text: answer, model: env.OPENAI_MODEL || DEFAULT_MODEL }, 200, origin);
+    const sources = Array.from(sourceMap.values()).slice(0, 50);
+    if (outputFormat === "xlsx") {
+      let workbook;
+      try {
+        const jsonText = answer.replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/i, "").trim();
+        workbook = JSON.parse(jsonText);
+      } catch (_) {
+        return json({ error: "تعذر تحويل إجابة الذكاء الاصطناعي إلى جدول Excel صالح. أعد الطلب بصياغة أبسط." }, 502, origin);
+      }
+      if (!workbook || typeof workbook !== "object" || Array.isArray(workbook) ||
+          !Array.isArray(workbook.headers) || !Array.isArray(workbook.rows) ||
+          workbook.headers.length < 1 || workbook.headers.length > 40 ||
+          workbook.rows.length > 2000) {
+        return json({ error: "بنية ملف Excel الناتج غير صالحة أو تتجاوز الحدود الآمنة." }, 502, origin);
+      }
+      const headers = workbook.headers.map(value => cleanText(value, 120));
+      if (headers.some(value => !value)) return json({ error: "يحتوي ملف Excel على عنوان عمود فارغ." }, 502, origin);
+      const rows = [];
+      for (const row of workbook.rows) {
+        if (!Array.isArray(row) || row.length > headers.length) {
+          return json({ error: "يوجد صف غير متوافق مع أعمدة ملف Excel الناتج." }, 502, origin);
+        }
+        rows.push(headers.map((_, index) => {
+          const value = row[index] ?? "";
+          if (typeof value === "string") return value.slice(0, 4000);
+          if (typeof value === "number" && Number.isFinite(value)) return value;
+          if (typeof value === "boolean") return value;
+          return "";
+        }));
+      }
+      const title = cleanText(workbook.title || "ANAS_ERP_AI_Report", 100) || "ANAS_ERP_AI_Report";
+      const sheetName = cleanText(workbook.sheetName || "التقرير", 31).replace(/[\\/?*\[\]:]/g, " ").trim() || "التقرير";
+      return json({
+        ok: true,
+        text: "تم تجهيز ملف Excel: " + title + " — عدد الصفوف: " + rows.length,
+        workbook: { title, sheetName, headers, rows, sources },
+        model: env.OPENAI_MODEL || DEFAULT_MODEL
+      }, 200, origin);
+    }
+
+    if (webSearch && sources.length) {
+      answer += "\n\nالمصادر التي استُخدمت:\n" + sources.slice(0, 15)
+        .map((source, index) => (index + 1) + ". " + source.title + "\n" + source.url)
+        .join("\n");
+    } else if (webSearch) {
+      answer += "\n\nملاحظة: لم تُرجع أداة البحث روابط مصادر قابلة للعرض في هذه الإجابة.";
+    }
+
+    return json({ ok: true, text: answer, sources, model: env.OPENAI_MODEL || DEFAULT_MODEL }, 200, origin);
   }
 };

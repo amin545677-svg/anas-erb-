@@ -506,3 +506,106 @@ test("anonymous requests fail closed when their dedicated limiter is missing", a
     assert.equal(openAiCalls, 0);
   } finally { globalThis.fetch = oldFetch; }
 });
+
+
+test("web research requests require the live Responses API web_search tool and return cited sources", async () => {
+  const oldFetch = globalThis.fetch;
+  let sentPayload = null;
+  installFetch(async (url, init) => {
+    sentPayload = JSON.parse(init.body);
+    return new Response(JSON.stringify({
+      output: [{
+        type: "message",
+        content: [{
+          type: "output_text",
+          text: "نتيجة بحث موثقة.",
+          annotations: [{ type: "url_citation", title: "المصدر الرسمي", url: "https://example.com/source" }]
+        }]
+      }]
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  });
+  try {
+    const response = await worker.fetch(request("/", {
+      method: "POST", origin: allowedOrigin,
+      body: { message: "ابحث في الإنترنت", webSearch: true }
+    }), testEnv());
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(sentPayload.tools[0].type, "web_search");
+    assert.equal(sentPayload.tool_choice, "required");
+    assert.equal(sentPayload.include.includes("web_search_call.action.sources"), true);
+    assert.equal(sentPayload.tools[0].user_location.country, "DZ");
+    assert.match(data.text, /المصادر التي استُخدمت/);
+    assert.match(data.text, /https:\/\/example\.com\/source/);
+    assert.equal(data.sources[0].title, "المصدر الرسمي");
+  } finally { globalThis.fetch = oldFetch; }
+});
+
+test("AI workbook requests use JSON mode and return a validated XLSX payload with source sheet data", async () => {
+  const oldFetch = globalThis.fetch;
+  let sentPayload = null;
+  installFetch(async (url, init) => {
+    sentPayload = JSON.parse(init.body);
+    return new Response(JSON.stringify({
+      output: [{
+        type: "message",
+        content: [{
+          type: "output_text",
+          text: JSON.stringify({
+            title: "مقارنة الموردين",
+            sheetName: "المقارنة",
+            headers: ["المورد", "السعر"],
+            rows: [["مورد أ", 120], ["مورد ب", 135]]
+          }),
+          annotations: [{ type: "url_citation", title: "مرجع", url: "https://example.com/prices" }]
+        }]
+      }]
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  });
+  try {
+    const response = await worker.fetch(request("/", {
+      method: "POST", origin: allowedOrigin,
+      body: { message: "أنشئ مقارنة أسعار", webSearch: true, outputFormat: "xlsx" }
+    }), testEnv());
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(sentPayload.text.format.type, "json_object");
+    assert.equal(sentPayload.tool_choice, "required");
+    assert.equal(data.workbook.title, "مقارنة الموردين");
+    assert.deepEqual(data.workbook.headers, ["المورد", "السعر"]);
+    assert.deepEqual(data.workbook.rows[0], ["مورد أ", 120]);
+    assert.equal(data.workbook.sources[0].url, "https://example.com/prices");
+  } finally { globalThis.fetch = oldFetch; }
+});
+
+test("AI workbook mode rejects malformed model JSON and unsafe oversized tables", async () => {
+  const oldFetch = globalThis.fetch;
+  installFetch(async () => new Response(JSON.stringify({
+    output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({ headers: [], rows: [] }) }] }]
+  }), { status: 200, headers: { "Content-Type": "application/json" } }));
+  try {
+    const response = await worker.fetch(request("/", {
+      method: "POST", origin: allowedOrigin,
+      body: { message: "ملف", outputFormat: "xlsx", webSearch: false }
+    }), testEnv());
+    assert.equal(response.status, 502);
+    assert.match((await response.json()).error, /بنية ملف Excel/);
+  } finally { globalThis.fetch = oldFetch; }
+});
+
+test("AI Center exposes live web search and XLSX download controls, and downloads all templates as one workbook", () => {
+  assert.match(appHtml, /id="anasAiWebSearch" type="checkbox" checked/);
+  assert.match(appHtml, /id="anasAiOutputFormat"/);
+  assert.match(appHtml, /value="xlsx">إنشاء ملف Excel قابل للتحميل/);
+  assert.match(appHtml, /payload=\{type:'chat',[^}]*webSearch,outputFormat\}/);
+  assert.match(appHtml, /async function anasDownloadAiWorkbook\(data\)/);
+  assert.match(appHtml, /await anasDownloadAiWorkbook\(data\.workbook\)/);
+  const start = appHtml.indexOf("async function triggerAiGeneration(section)");
+  const end = appHtml.indexOf("\n        function exportExcel(type)", start);
+  assert.ok(start >= 0 && end > start);
+  const generator = appHtml.slice(start, end);
+  assert.match(generator, /invoices:/);
+  assert.match(generator, /section === 'all' \? Object\.keys\(templates\)/);
+  assert.equal((generator.match(/anchor\.click\(\)/g) || []).length, 1);
+  assert.match(appHtml, /anasLoadSheetJs\(\)\.then\(\(\)=>\{/);
+});

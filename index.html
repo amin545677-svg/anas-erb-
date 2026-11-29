@@ -12077,6 +12077,16 @@ function anasGetAiHubKpiMetrics(tabKey) {
                                         <option value="concise">مختصرة</option><option value="detailed">مفصلة</option><option value="bullets">نقاط واضحة</option><option value="table">جدول عند ملاءمته</option>
                                     </select>
                                 </label>
+                                <label>صيغة النتيجة
+                                    <select id="anasAiOutputFormat">
+                                        <option value="text">إجابة نصية</option>
+                                        <option value="xlsx">إنشاء ملف Excel قابل للتحميل</option>
+                                    </select>
+                                </label>
+                                <label class="anas-ai-consent">
+                                    <input id="anasAiWebSearch" type="checkbox" checked>
+                                    <span><strong>البحث المباشر في الإنترنت</strong><small>بحث بمصادر عامة وروابط يمكن فتحها، مع بيان المصادر المستخدمة.</small></span>
+                                </label>
                                 <label class="anas-ai-consent">
                                     <input id="anasAiShareContext" type="checkbox">
                                     <span><strong>أوافق على مشاركة ملخص بيانات النشاط</strong><small>أعداد ومجاميع تشغيلية فقط، دون أسماء العملاء أو المنتجات أو أرصدة الأفراد.</small></span>
@@ -12140,6 +12150,19 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     </section>
                 </div>
             `;
+            const generateButton=cont.querySelector('[data-anas-ai-action="generate"]');
+            if(generateButton){
+                const originalLabel=generateButton.textContent;
+                generateButton.disabled=true;
+                generateButton.textContent='⏳ تجهيز مكتبة Excel…';
+                anasLoadSheetJs().then(()=>{
+                    if(generateButton.isConnected){generateButton.disabled=false;generateButton.textContent=originalLabel;}
+                }).catch(error=>{
+                    if(generateButton.isConnected){generateButton.disabled=false;generateButton.textContent=originalLabel;}
+                    const status=cont.querySelector('#smartAiExcelStatus');
+                    if(status)status.textContent='❌ تعذر تجهيز مكتبة Excel المحلية: '+String(error?.message||error);
+                });
+            }
             anasRenderAiHubKpis();
             cont.querySelectorAll('#anasAiQuestion').forEach(field => {
                 field.addEventListener('focus', () => {
@@ -12155,35 +12178,43 @@ function anasGetAiHubKpiMetrics(tabKey) {
 
         async function triggerAiGeneration(section) {
             const templates = {
-                products: {file:'قالب_المنتجات.xlsx', headers:['الرقم','اسم المنتج','الوحدة','العبوة','سعر الشراء','سعر 1','سعر 2','سعر 3','المخزون','الباركود','التصنيف','الحد الأدنى','المورد']},
-                customers: {file:'قالب_العملاء.xlsx', headers:['الرقم','اسم العميل','الهاتف','العنوان','RC','NIF','NIS','Art','الموقع','الدين','تاريخ الدين']},
-                suppliers: {file:'قالب_الموردين.xlsx', headers:['الرقم','اسم المورد','الهاتف','العنوان','البريد الإلكتروني','NIF','NIS','RC']}
+                products: {file:'قالب_المنتجات.xlsx', sheet:'المنتجات', headers:['الرقم','اسم المنتج','الوحدة','العبوة','سعر الشراء','سعر 1','سعر 2','سعر 3','المخزون','الباركود','التصنيف','الحد الأدنى','المورد']},
+                customers: {file:'قالب_العملاء.xlsx', sheet:'العملاء', headers:['الرقم','اسم العميل','الهاتف','العنوان','RC','NIF','NIS','Art','الموقع','الدين','تاريخ الدين']},
+                suppliers: {file:'قالب_الموردين.xlsx', sheet:'الموردين', headers:['الرقم','اسم المورد','الهاتف','العنوان','البريد الإلكتروني','NIF','NIS','RC']},
+                invoices: {file:'قالب_الفواتير.xlsx', sheet:'الفواتير', headers:['رقم الفاتورة','التاريخ','الزبون','الإجمالي','المدفوع','المتبقي']}
             };
-            const types = section === 'all' ? ['products','customers','suppliers'] : [section];
+            const types = section === 'all' ? Object.keys(templates) : [section];
             if (!types.length || types.some(type => !templates[type])) {
-                alert('نوع القالب غير معروف. اختر المنتجات أو الزبائن أو الموردين.');
+                alert('نوع القالب غير معروف. اختر المنتجات أو الزبائن أو الموردين أو الفواتير.');
                 return false;
             }
             try {
                 const xlsxLib = await anasLoadSheetJs();
+                const workbook = xlsxLib.utils.book_new();
                 for (const type of types) {
                     const template = templates[type];
-                    const workbook = xlsxLib.utils.book_new();
                     const worksheet = xlsxLib.utils.aoa_to_sheet([template.headers]);
-                    xlsxLib.utils.book_append_sheet(workbook, worksheet, type);
-                    const bytes = xlsxLib.write(workbook, {bookType:'xlsx', type:'array', compression:true});
-                    const fileBlob = new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-                    const url = URL.createObjectURL(fileBlob);
-                    const anchor = document.createElement('a');
-                    anchor.href = url; anchor.download = template.file;
-                    document.body.appendChild(anchor); anchor.click(); anchor.remove();
-                    setTimeout(() => URL.revokeObjectURL(url), 1500);
+                    xlsxLib.utils.book_append_sheet(workbook, worksheet, template.sheet);
                 }
-                alert('تم إنشاء وتنزيل قوالب Excel محلياً دون اتصال. لا تغيّر أسماء الأعمدة العربية قبل الاستيراد.');
+                const bytes = xlsxLib.write(workbook, {bookType:'xlsx', type:'array', compression:true});
+                const fileBlob = new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+                const url = URL.createObjectURL(fileBlob);
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = section === 'all' ? 'ANAS_ERP_Templates.xlsx' : templates[section].file;
+                document.body.appendChild(anchor);
+                anchor.click();
+                anchor.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1500);
+                alert(section === 'all'
+                    ? 'تم تنزيل ملف Excel واحد يحتوي على 4 أوراق: المنتجات والعملاء والموردين والفواتير.'
+                    : 'تم تنزيل قالب Excel: ' + templates[section].sheet + '.');
                 return true;
             } catch (error) {
                 console.error('Offline XLSX template generation failed', error);
-                alert('تعذر إنشاء قالب Excel محلياً: ' + (error?.message || 'خطأ غير معروف'));
+                const status=document.getElementById('smartAiExcelStatus');
+                if(status)status.textContent='❌ تعذر إنشاء ملف Excel: '+String(error?.message||'خطأ غير معروف');
+                alert('تعذر إنشاء ملف Excel محلياً: ' + (error?.message || 'خطأ غير معروف'));
                 return false;
             }
         }
@@ -12389,7 +12420,26 @@ function anasGetAiHubKpiMetrics(tabKey) {
         function anasAiAppendMessage(role,text){
             const log=document.getElementById('anasAiChatLog'); if(!log)return;
             const item=document.createElement('div'); item.style.cssText='padding:9px 10px;margin:7px 0;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;'+(role==='user'?'background:rgba(37,99,235,.10);':'background:rgba(124,58,237,.10);');
-            const label=document.createElement('strong'); label.textContent=role==='user'?'أنت: ':'Anas AI: '; item.appendChild(label); item.appendChild(document.createTextNode(text)); log.appendChild(item); log.scrollTop=log.scrollHeight;
+            const label=document.createElement('strong'); label.textContent=role==='user'?'أنت: ':'Anas AI: '; item.appendChild(label);
+            const content=String(text??'');
+            if(role==='user'){item.appendChild(document.createTextNode(content));}
+            else{
+                const parts=content.split(/(https:\/\/[^\s<>"']+)/g);
+                for(const part of parts){
+                    if(!/^https:\/\//i.test(part)){item.appendChild(document.createTextNode(part));continue;}
+                    let href=part,tail='';
+                    while(/[.,;:!?،؛)\]]$/.test(href)){tail=href.slice(-1)+tail;href=href.slice(0,-1);}
+                    try{
+                        const parsed=new URL(href);
+                        if(parsed.protocol!=='https:')throw new Error('unsafe URL');
+                        const link=document.createElement('a');link.href=parsed.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=href;
+                        link.style.cssText='color:var(--mp-blue,#2563eb);text-decoration:underline;overflow-wrap:anywhere;';
+                        item.appendChild(link);
+                        if(tail)item.appendChild(document.createTextNode(tail));
+                    }catch(_){item.appendChild(document.createTextNode(part));}
+                }
+            }
+            log.appendChild(item); log.scrollTop=log.scrollHeight;
         }
         function anasSetAiPrompt(promptText){
             const input=document.getElementById('anasAiQuestion');
@@ -12733,6 +12783,8 @@ function anasGetAiHubKpiMetrics(tabKey) {
         async function askAnasBusinessAI(){
             const input=document.getElementById('anasAiQuestion'),btn=document.getElementById('anasAiAskBtn');
             const shareContext=!!document.getElementById('anasAiShareContext')?.checked;
+            const webSearch=!!document.getElementById('anasAiWebSearch')?.checked;
+            const outputFormat=document.getElementById('anasAiOutputFormat')?.value||'text';
             const style=document.getElementById('anasAiAnswerStyle')?.value||'concise';
             const fallback=document.getElementById('anasAiOfflineFallback');
             const question=(input?.value||'').trim(); if(!question){alert('اكتب سؤالك أولاً.');return;}
@@ -12752,10 +12804,10 @@ function anasGetAiHubKpiMetrics(tabKey) {
               bullets:'اعرض الإجابة في نقاط واضحة قابلة للتنفيذ.',
               table:'استخدم جدولًا نصيًا عند ملاءمته، وإلا استخدم نقاطًا منظمة.'
             };
-            const payload={type:'chat',message:question+'\n\nنمط الإجابة المطلوب: '+styleInstructions[style],language:'ar'};
+            const payload={type:'chat',message:question+'\n\nنمط الإجابة المطلوب: '+styleInstructions[style],language:'ar',webSearch,outputFormat};
             if(shareContext)payload.businessData=businessData;
-            const cacheKey=JSON.stringify([question,style,shareContext?businessData:null]);
-            if(anasAiAnswerCache.has(cacheKey)){
+            const cacheKey=JSON.stringify([question,style,shareContext?businessData:null,webSearch,outputFormat]);
+            if(!webSearch&&outputFormat==='text'&&anasAiAnswerCache.has(cacheKey)){
                 anasAiAppendMessage('user',question);
                 anasAiAppendMessage('ai','📌 إجابة من الذاكرة المؤقتة لهذه الجلسة:\n'+anasAiAnswerCache.get(cacheKey));
                 input.value='';
@@ -12797,11 +12849,20 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 }else{
                     const raw=await resp.text();let data;try{data=JSON.parse(raw)}catch(_){data={text:raw}};
                     if(data.error)throw new Error(data.error);
-                    answer=String(data.text||data.answer||'لم يصل نص من المساعد.');
-                    anasAiAppendMessage('ai',answer);
+                    if(outputFormat==='xlsx'){
+                        if(!data.workbook)throw new Error(data.error||'لم يُرجع الخادم ملف Excel منظماً.');
+                        await anasDownloadAiWorkbook(data.workbook);
+                        answer=String(data.text||'تم إنشاء ملف Excel وتنزيله بنجاح.');
+                        anasAiAppendMessage('ai',answer+'\n📎 تم تنزيل ملف Excel على جهازك.');
+                    }else{
+                        answer=String(data.text||data.answer||'لم يصل نص من المساعد.');
+                        anasAiAppendMessage('ai',answer);
+                    }
                 }
-                anasAiAnswerCache.set(cacheKey,answer);
-                while(anasAiAnswerCache.size>20)anasAiAnswerCache.delete(anasAiAnswerCache.keys().next().value);
+                if(!webSearch&&outputFormat==='text'){
+                    anasAiAnswerCache.set(cacheKey,answer);
+                    while(anasAiAnswerCache.size>20)anasAiAnswerCache.delete(anasAiAnswerCache.keys().next().value);
+                }
             }catch(err){
                 const rawMessage=String(err&&err.message||err||'');const message=err.name==='AbortError'?'انتهت مهلة الاتصال.':(!navigator.onLine?'انقطع الاتصال بالإنترنت.':(/Failed to fetch|NetworkError|Load failed/i.test(rawMessage)?'تعذر الاتصال ببوابة الذكاء الاصطناعي. تحقق من CORS وقائمة ALLOWED_ORIGINS في Cloudflare Worker ومن حالة نشر العامل.':(rawMessage||'حدث خطأ غير متوقع أثناء طلب المساعدة.')));
                 const local=anasAiLocalFallback(question);
@@ -12839,6 +12900,44 @@ function anasGetAiHubKpiMetrics(tabKey) {
             });
             try { return await anasSheetJsLoadPromise; }
             finally { anasSheetJsLoadPromise = null; }
+        }
+
+        async function anasDownloadAiWorkbook(data){
+            if(!data||!Array.isArray(data.headers)||!Array.isArray(data.rows)||!data.headers.length||data.headers.length>40||data.rows.length>2000)
+                throw new Error('بيانات ملف Excel غير مكتملة أو تتجاوز الحدود الآمنة.');
+            const xlsxLib=await anasLoadSheetJs();
+            const headers=data.headers.map(value=>String(value??'').slice(0,120));
+            if(headers.some(value=>!value.trim()))throw new Error('يوجد عنوان عمود فارغ في ملف Excel.');
+            const safeCell=value=>{
+                if(value==null)return '';
+                if(typeof value==='number'&&Number.isFinite(value))return value;
+                if(typeof value==='boolean')return value;
+                if(typeof value==='string'){
+                    const text=value.slice(0,4000);
+                    return /^[\s\u0000-\u001f]*[=+@-]/.test(text)?"'"+text:text;
+                }
+                return '';
+            };
+            const rows=data.rows.map(row=>{
+                if(!Array.isArray(row)||row.length>headers.length)throw new Error('يوجد صف لا يتوافق مع أعمدة ملف Excel.');
+                return headers.map((_,index)=>safeCell(row[index]));
+            });
+            const workbook=xlsxLib.utils.book_new();
+            const sheetName=String(data.sheetName||'التقرير').replace(/[\\/?*\[\]:]/g,' ').slice(0,31)||'التقرير';
+            xlsxLib.utils.book_append_sheet(workbook,xlsxLib.utils.aoa_to_sheet([headers,...rows]),sheetName);
+            const sources=Array.isArray(data.sources)?data.sources.filter(source=>source&&typeof source.url==='string'&&/^https:\/\//i.test(source.url)).slice(0,100):[];
+            if(sources.length){
+                const sourceRows=[['المصدر','الرابط'],...sources.map(source=>[String(source.title||source.url).slice(0,240),source.url])];
+                xlsxLib.utils.book_append_sheet(workbook,xlsxLib.utils.aoa_to_sheet(sourceRows),'المصادر');
+            }
+            const bytes=xlsxLib.write(workbook,{bookType:'xlsx',type:'array',compression:true});
+            const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+            const url=URL.createObjectURL(blob);
+            const title=String(data.title||'ANAS_ERP_AI_Report').replace(/[\\/:*?"<>|]+/g,'_').trim().slice(0,80)||'ANAS_ERP_AI_Report';
+            const anchor=document.createElement('a');anchor.href=url;anchor.download=title+'.xlsx';
+            document.body.appendChild(anchor);anchor.click();anchor.remove();
+            setTimeout(()=>URL.revokeObjectURL(url),1500);
+            return true;
         }
 
         function anasResolveImportExtension(file){
