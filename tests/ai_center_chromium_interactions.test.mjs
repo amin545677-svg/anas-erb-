@@ -368,7 +368,7 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#aiHubTabContent [data-anas-ai-action="generate"]').click();
   const download = await downloadPromise;
-  assert.match(download.suggestedFilename(), /قالب_.*\.xlsx/);
+  assert.equal(download.suggestedFilename(), 'ANAS_ERP_Templates.xlsx', 'the all-templates action must download one combined workbook');
 
   // 4) Invoice OCR: clicking the action must open the actual OCR modal.
   await page.locator('#aiHubTabContent [data-anas-ai-action="ocr"]').click();
