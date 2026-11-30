@@ -729,10 +729,10 @@
     if(!key)return null;
     const raw=String(row[key]).trim().replace(',','.');
     if(key==='quantityMicroUnits'){
-      if(!/^[+-]?\\d+$/.test(raw))return null;
+      if(!/^[+-]?\d+$/.test(raw))return null;
       try{return BigInt(raw);}catch(_){return null;}
     }
-    const match=/^([+-]?)(\\d+)(?:\\.(\\d{1,6}))?$/.exec(raw);
+    const match=/^([+-]?)(\d+)(?:\.(\d{1,6}))?$/.exec(raw);
     if(!match)return null;
     try{
       const units=BigInt(match[2])*1000000n+BigInt((match[3]||'').padEnd(6,'0'));
