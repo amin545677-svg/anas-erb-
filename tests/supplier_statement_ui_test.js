@@ -194,7 +194,7 @@ console.log('Supplier statement UI tests passed');
   assert.equal(firstCard.children.length, 1, 'initially rendered supplier cards must receive a statement action without a global renderer');
   assert.equal(firstCard.children[0].attributes['data-supplier-statement'], 'true');
   assert.equal(observer.target, container);
-  assert.deepEqual(observer.options, { childList: true, subtree: true });
+  assert.equal(JSON.stringify(observer.options), JSON.stringify({ childList: true, subtree: true }), 'observer options must enable child-list and subtree monitoring');
 
   const rerenderedCard = new FakeElement('article');
   rerenderedCard.setAttribute('data-supplier-id', 'S-1');
