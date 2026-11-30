@@ -74,6 +74,9 @@ function decorateSupplierStatementActions(){
  Array.from(container.children).forEach(card=>{
   const supplierId=card&&typeof card.getAttribute==='function'?card.getAttribute('data-supplier-id'):null;
   if(supplierId==null||supplierId===''||card.querySelector('[data-supplier-statement]'))return;
+  // Replace the legacy inline action rather than rendering a duplicate.
+  const legacyAction=Array.from(card.children||[]).find(child=>String(child&&child.textContent||'').replace(/^📄\s*/,'').trim()==='كشف الحساب الكامل');
+  if(legacyAction&&typeof legacyAction.remove==='function')legacyAction.remove();
   const button=document.createElement('button');
   button.type='button';button.className='btn-pos-hasib';button.textContent='📄 كشف الحساب الكامل';
   button.setAttribute('data-supplier-statement','true');
