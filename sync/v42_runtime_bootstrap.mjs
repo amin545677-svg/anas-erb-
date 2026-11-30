@@ -93,12 +93,24 @@ function waitForStorageReady(global) {
   });
 }
 
-function workerBaseUrl(global) {
+export function resolveV42WorkerBaseUrl(global) {
   let saved = "";
   try { saved = String(global.localStorage.getItem("ANAS_ERP_WORKER_URL") || "").trim(); }
   catch (_) {}
   const input = global.document?.getElementById("anasWorkerUrl");
-  return saved || String(input?.value || "").trim() || STAGING_WORKER;
+  const configured = saved || String(input?.value || "").trim() || STAGING_WORKER;
+  let parsed;
+  try { parsed = new URL(configured); }
+  catch { throw new Error("V42_WORKER_URL_INVALID"); }
+  const trusted = new URL(STAGING_WORKER);
+  // Firebase ID tokens are bearer credentials: never send one to an arbitrary
+  // HTTPS host supplied by editable local storage or the settings UI.
+  if (parsed.protocol !== "https:" || parsed.origin !== trusted.origin ||
+      (parsed.pathname !== "/" && parsed.pathname !== "") ||
+      parsed.search || parsed.hash || parsed.username || parsed.password) {
+    throw new Error("V42_WORKER_ORIGIN_NOT_ALLOWLISTED");
+  }
+  return trusted.origin;
 }
 
 function mapV42Mutation({ entity, kind }) {
@@ -159,7 +171,7 @@ export async function installANASV42Runtime(global = window) {
   const resilient = global.ANASResilientStorage;
   const storage = makeStorageAdapter(resilient);
   const transport = createFirebaseSnapshotTransport({
-    baseUrl: workerBaseUrl(global),
+    baseUrl: resolveV42WorkerBaseUrl(global),
     getIdToken: async () => {
       if (typeof global.anasGetFirebaseIdToken !== "function") {
         throw new Error("FIREBASE_AUTH_SESSION_HELPER_UNAVAILABLE");
