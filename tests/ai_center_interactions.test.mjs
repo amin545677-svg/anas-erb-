@@ -289,3 +289,23 @@ test('AI event stream surfaces worker errors even after receiving a text delta',
   await assert.rejects(readStream(response), /upstream failed/);
   assert.equal(cancelled, true);
 });
+
+test('AI business snapshot marks missing supplier balances as incomplete instead of zero', () => {
+  const start = html.indexOf('function anasBuildBusinessSnapshot(){');
+  const end = html.indexOf('\n        function anasAiAppendMessage', start);
+  assert.ok(start >= 0 && end > start, 'business snapshot helper must remain independently testable');
+  const helper = html.slice(start, end);
+  const context = {
+    AppData: { suppliers: [{ name: 'مورد مكتمل', balance: 1250 }, { name: 'مورد بلا رصيد مسجل' }] },
+    anasInventoryCostAggregateCents: () => ({ totalCentimes: 0, validRecords: 0, invalidRecords: 0 }),
+    anasPurchaseCentsToCurrency: value => value / 100,
+    anasPurchaseToCents: value => typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 100) : NaN,
+    anasPurchaseLineTotalForRecordCents: () => 0
+  };
+  const buildSnapshot = vm.runInNewContext(helper + '\nanasBuildBusinessSnapshot', context);
+  const snapshot = buildSnapshot();
+  assert.equal(snapshot.totals.supplierDebtsDZD, null);
+  assert.equal(snapshot.dataQuality.supplierDebtsDZD.validRecords, 1);
+  assert.equal(snapshot.dataQuality.supplierDebtsDZD.invalidRecords, 1);
+  assert.equal(snapshot.dataQuality.hasIncompleteFinancialData, true);
+});
