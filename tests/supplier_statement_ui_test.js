@@ -59,10 +59,11 @@ function harness({ suppliers, supplierMovements }) {
   assert.match(text, /الرصيد الافتتاحي/);
   assert.match(text, /المشتريات/);
   assert.match(text, /التسديدات/);
+  assert.match(text, /حالة المطابقة: مطابق/, 'the user must see a visible matched status, not only a hidden data attribute');
   assert.ok(text.indexOf('PUR-1') < text.indexOf('PUR-2') && text.indexOf('PUR-2') < text.indexOf('PAY-1'), 'movements should be chronological');
   assert.ok(text.includes('<img src=x onerror=alert(1)>'), 'untrusted note must be rendered as literal text');
   assert.equal(dialog.children[0].children[1].textContent, 'إغلاق');
-  console.log('PASS: full supplier statement shows every movement, exact summary buckets, and chronological order');
+  console.log('PASS: full supplier statement shows every movement, visible reconciliation status, exact summary buckets, and chronological order');
 }
 
 {
@@ -101,6 +102,18 @@ assert.doesNotMatch(source, /forEach\(\(card,index\)=>\{const supplier=AppData\.
  assert.equal(mismatch.valid.reconciliation,false);assert.equal(mismatch.varianceCentimes,-1);
  const duplicate=buildSupplierStatement('S2',[{id:'S2',name:'مورد',balance:'22.46'}],[...rows,{...rows[0]}]);
  assert.equal(duplicate.valid.ledger,false);assert.equal(duplicate.valid.reconciliation,false);
+}
+
+{
+ const rows=[
+  {id:'B',supplierId:'S3',type:'purchase',amount:'0.10',date:'2026-01-01'},
+  {id:'A',supplierId:'S3',type:'purchase',amount:'0.20',date:'2026-01-01'}
+ ];
+ const result=buildSupplierStatement('S3',[{id:'S3',name:'مورد',balance:'0.30'}],rows);
+ assert.deepEqual(result.rows.map(row=>row.id),['A','B'],'same-date movements must have deterministic ordering');
+ const oversized=buildSupplierStatement('S3',[{id:'S3',name:'مورد',balance:'999999999999999999999999'}],[]);
+ assert.equal(oversized.balanceCentimes,null,'oversized currency strings must be rejected before BigInt conversion');
+ assert.equal(oversized.valid.reconciliation,false);
 }
 
 console.log('Supplier statement UI tests passed');
