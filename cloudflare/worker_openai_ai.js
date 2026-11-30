@@ -327,43 +327,47 @@ export default {
       const encoder = new TextEncoder();
       const decoder = new TextDecoder();
       let carry = "";
+      let terminalSent = false;
+      const send = (controller, payload) => controller.enqueue(
+        encoder.encode("data: " + (payload === "[DONE]" ? payload : JSON.stringify(payload)) + "\n\n")
+      );
+      const finish = controller => {
+        if (!terminalSent) { terminalSent = true; send(controller, "[DONE]"); }
+      };
+      const consumeEvent = (eventText, controller) => {
+        const data = eventText.split(/\r?\n/)
+          .filter(line => line.startsWith("data:"))
+          .map(line => line.slice(5).replace(/^ /, ""));
+        if (!data.length) return;
+        const rawEvent = data.join("\n").trim();
+        if (!rawEvent) return;
+        if (rawEvent === "[DONE]") { finish(controller); return; }
+        let event;
+        try { event = JSON.parse(rawEvent); } catch (_) { return; }
+        if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
+          send(controller, { delta: event.delta });
+        } else if (event.type === "error" || event.type === "response.failed") {
+          const message = event.error && event.error.message || event.response && event.response.error && event.response.error.message || "The AI stream failed.";
+          send(controller, { error: cleanText(message, 400) });
+          finish(controller);
+        } else if (event.type === "response.completed") {
+          finish(controller);
+        }
+      };
       const stream = upstream.body.pipeThrough(new TransformStream({
         transform(chunk, controller) {
           carry += decoder.decode(chunk, { stream: true });
-          const events = carry.split("\n\n");
+          const events = carry.split(/\r?\n\r?\n/);
           carry = events.pop() || "";
-          for (const eventText of events) {
-            const dataLine = eventText.split("\n").find(line => line.startsWith("data:"));
-            if (!dataLine) continue;
-            const rawEvent = dataLine.slice(5).trim();
-            if (!rawEvent || rawEvent === "[DONE]") continue;
-            let event;
-            try { event = JSON.parse(rawEvent); } catch (_) { continue; }
-            if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
-              controller.enqueue(encoder.encode("data: " + JSON.stringify({ delta: event.delta }) + "\n\n"));
-            } else if (event.type === "error" || event.type === "response.failed") {
-              const message = event.error && event.error.message || event.response && event.response.error && event.response.error.message || "The AI stream failed.";
-              controller.enqueue(encoder.encode("data: " + JSON.stringify({ error: cleanText(message, 400) }) + "\n\n"));
-            } else if (event.type === "response.completed") {
-              controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-            }
-          }
+          for (const eventText of events) consumeEvent(eventText, controller);
         },
         flush(controller) {
           carry += decoder.decode();
-          if (carry.trim()) {
-            const dataLine = carry.split("\n").find(line => line.startsWith("data:"));
-            if (dataLine) {
-              const rawEvent = dataLine.slice(5).trim();
-              try {
-                const event = JSON.parse(rawEvent);
-                if (event.type === "response.output_text.delta" && typeof event.delta === "string")
-                  controller.enqueue(encoder.encode("data: " + JSON.stringify({ delta: event.delta }) + "\n\n"));
-                if (event.type === "response.completed") controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-              } catch (_) {}
-            }
+          if (carry.trim()) consumeEvent(carry, controller);
+          if (!terminalSent) {
+            send(controller, { error: "The AI stream ended before completion. Retry the request." });
+            finish(controller);
           }
-          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
         }
       }));
       return new Response(stream, { status: 200, headers: {
