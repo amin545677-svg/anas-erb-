@@ -201,3 +201,19 @@ console.log('Supplier statement UI tests passed');
   assert.equal(rerenderedCard.children[0].attributes['data-supplier-statement'], 'true');
   console.log('PASS: supplier statement actions install and survive scoped renderer updates through MutationObserver');
 }
+
+{
+  const h = harness({ suppliers: [{ id: 'S-1', name: 'مورد ببيانات ناقصة', balance: '10.00' }], supplierMovements: [
+    { id: 'OPEN', supplierId: 'S-1', type: 'opening_balance', amount: '5.00' },
+    { id: 'PUR-VALID', supplierId: 'S-1', type: 'purchase', amount: '5.00' },
+    { id: 'PUR-INVALID', supplierId: 'S-1', type: 'purchase', amount: '-3.00' }
+  ] });
+  h.ctx.openStatement('S-1');
+  const dialog = h.body.children[0];
+  assert.match(dialog.textContent, /حالة المطابقة: غير مكتملة/);
+  assert.match(dialog.textContent, /مبالغ غير صالحة/);
+  assert.match(dialog.textContent, /المشتريات: غير مكتمل/);
+  assert.match(dialog.textContent, /الرصيد المحسوب: غير مكتمل/);
+  assert.equal(dialog.children[0].children[2].attributes['data-supplier-reconciliation'], 'incomplete');
+  console.log('PASS: supplier statement explicitly marks invalid movement totals as incomplete instead of presenting partial totals as final');
+}
