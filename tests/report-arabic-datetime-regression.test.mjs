@@ -185,3 +185,37 @@ test('store movement report fails closed on malformed money instead of showing z
  assert.ok(Number.isNaN(result.metrics[0][1]));
  assert.ok(Number.isNaN(result.metrics[1][1]));
 });
+
+test('store movement invoice table uses the same cash-paid precedence and centime parser as its KPI',()=>{
+ const runtime=fs.readFileSync('anas-live-status.js','utf8');
+ const builderStart=runtime.indexOf('function buildStoreMovementMetrics(data,range){');
+ const builderEnd=runtime.indexOf('\\n  g.anasFilterReportRowsByRange',builderStart);
+ const renderStart=runtime.indexOf('function renderStoreMovementReport(chartMode){');
+ const renderEnd=runtime.indexOf('\\n  function hookShowReportDetails()',renderStart);
+ assert.ok(builderStart>=0&&builderEnd>builderStart&&renderStart>=0&&renderEnd>renderStart,'store report metric and renderer functions must exist');
+ const source=runtime.slice(builderStart,builderEnd)+'\\n'+runtime.slice(renderStart,renderEnd);
+ const nodes={
+  title:{textContent:''},
+  content:{innerHTML:'',querySelector:()=>({addEventListener(){}})},
+  modal:{classList:{add(){}}}
+ };
+ const g={
+  AppData:{invoices:[{id:'INV-CASH-MISMATCH',date:'2026-02-01',total:100,paid:100,cashPaid:50,remaining:50}],purchases:[],expenses:[],returns:[],caisseBalance:50},
+  applyReportDateRange:()=>true,getReportRange:()=>({from:'',to:''}),
+  anasIsApprovedReportInvoice:()=>true,
+  anasProfitMoneyToCents:value=>{
+   if(typeof value!=='number'&&typeof value!=='string')return null;
+   const m=/^(-?)(\\d+)(?:\\.(\\d{1,2}))?$/.exec(String(value).trim().replace(',','.'));
+   if(!m)return null;
+   const cents=BigInt(m[2])*100n+BigInt((m[3]||'').padEnd(2,'0'));
+   return m[1]==='-'?-cents:cents;
+  },
+  document:{getElementById:id=>({customReportTitle:nodes.title,customReportContent:nodes.content,customReportModal:nodes.modal})[id]||null},
+  open:()=>null
+ };
+ const context={g,BigInt,Number,String,Object,Array,Math,Date,Map,Set,reportRecordDate:row=>row.date||null,filterReportRowsInRange:rows=>rows};
+ vm.createContext(context);vm.runInContext(source,context);
+ assert.equal(vm.runInContext('renderStoreMovementReport(false)',context),true);
+ assert.match(nodes.content.innerHTML,/<tr><td>INV-CASH-MISMATCH<\\/td><td>2026-02-01<\\/td><td>100<\\/td><td>50<\\/td><td>50<\\/td><\\/tr>/,
+  'invoice detail must display the same cashPaid field used by the collected KPI, not the later paid snapshot');
+});
