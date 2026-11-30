@@ -93,3 +93,18 @@ test('runtime supplier report subtracts return_credit and preserves exact openin
  assert.match(result.rows.at(-1)[5],/^70,00 د\.ج$/);
  assert.equal(result.invalidRows,0);
 });
+
+test('kardex falls back per product and does not deduplicate legacy invoice lines by product id',()=>{
+ const result=reportWindow.anasBuildProductKardexRows({
+  products:[{id:'P1',name:'منتج 1'},{id:'P2',name:'منتج 2'}],
+  stockMovements:[{id:'SM-PART',productId:'P1',qty:-2,type:'SALE_OUT',referenceType:'sales_invoice',referenceId:'INV-PART',date:'2026-02-01'}],
+  invoices:[
+   {id:'INV-PART',date:'2026-02-01',items:[{id:'P1',productId:'P1',qty:2},{id:'P2',productId:'P2',qty:3}]},
+   {id:'INV-OLD-1',date:'2026-02-02',items:[{id:'P1',productId:'P1',qty:1}]},
+   {id:'INV-OLD-2',date:'2026-02-03',items:[{id:'P1',productId:'P1',qty:4}]}
+  ]
+ },{from:'',to:''});
+ assert.deepEqual(Array.from(result.movements,row=>[row.pid,String(row.delta)]),[
+  ['P1','-2000000'],['P2','-3000000'],['P1','-1000000'],['P1','-4000000']
+ ]);
+});

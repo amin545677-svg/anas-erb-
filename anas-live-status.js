@@ -757,25 +757,31 @@
   function buildProductKardexRows(data,range){
     const state=data&&typeof data==='object'?data:{},arr=key=>Array.isArray(state[key])?state[key]:[];
     const products=arr('products'),stockRows=arr('stockMovements'),inventoryRows=arr('inventoryMovements');
-    const canonical=[...stockRows,...inventoryRows],movements=[],seenIds=new Set(),linkedRefs=new Set();
+    const canonical=[...stockRows,...inventoryRows],movements=[],seenIds=new Set(),linkedProducts=new Set();
     const refKey=(type,id)=>String(type||'').trim().toLowerCase()+'|'+String(id??'');
-    for(const row of canonical)if(row&&row.referenceType&&row.referenceId!=null)linkedRefs.add(refKey(row.referenceType,row.referenceId));
+    const productIdOf=row=>row&&(row.productId??row.product_id??row.itemId??row.idProduct??row.product?.id);
+    const linkedKey=(type,id,pid)=>refKey(type,id)+'|'+String(pid??'');
+    for(const row of canonical){
+      const pid=productIdOf(row);
+      if(row&&row.referenceType&&row.referenceId!=null&&pid!=null)linkedProducts.add(linkedKey(row.referenceType,row.referenceId,pid));
+    }
+    const hasCanonicalReference=(referenceId,pid)=>referenceId!=null&&pid!=null&&canonical.some(row=>
+      String((row&&row.referenceId)??'')===String(referenceId)&&String(productIdOf(row)??'')===String(pid));
     let invalidRows=0;
-    const addMove=(row,kind,explicitSign=null,fallbackDay=null)=>{
+    const addMove=(row,kind,explicitSign=null,fallbackDay=null,dedupeIdentity=null)=>{
       if(!row||typeof row!=='object'){invalidRows++;return;}
-      const pid=row.productId??row.product_id??row.itemId??row.idProduct??row.product?.id;
+      const pid=productIdOf(row);
       const day=reportRecordDate(row)||fallbackDay;
       const quantity=reportQuantityMicroUnits(row);
       if(pid==null||!day||quantity===null){invalidRows++;return;}
-      const identity=row.id??row.movementId;
-      if(identity!=null){const key=String(identity);if(seenIds.has(key))return;seenIds.add(key);}
+      if(dedupeIdentity!=null){const key=String(dedupeIdentity);if(seenIds.has(key))return;seenIds.add(key);}
       const sign=explicitSign===null?reportMovementDirection(row,quantity):explicitSign;
       const absolute=quantity<0n?-quantity:quantity;
       movements.push({pid:String(pid),date:day,kind,delta:BigInt(sign)*absolute,ref:row.invoiceId||row.referenceId||row.id||row.movementId||'—'});
     };
     canonical.forEach(row=>{
       const kind=row&&(row.type||row.movementType)||'حركة مخزون';
-      addMove(row,kind,null,null);
+      addMove(row,kind,null,null,row&&(row.movementId??row.id));
     });
     const approved=typeof g.anasIsApprovedReportInvoice==='function'?g.anasIsApprovedReportInvoice:row=>{
       if(!row||typeof row!=='object'||Array.isArray(row))return false;
@@ -784,35 +790,49 @@
         !['CANCELLED','CANCELED','VOID','VOIDED','DRAFT','PENDING','AWAITING_APPROVAL','UNCONFIRMED','REJECTED','REVERSED','DELETED','PENDING_APPROVAL','UNAPPROVED'].includes(status);
     };
     arr('purchases').filter(approved).forEach(p=>{
-      if(p.id!=null&&linkedRefs.has(refKey('purchase_invoice',p.id)))return;
       const parentDay=reportRecordDate(p),items=Array.isArray(p.items)&&p.items.length?p.items:(Array.isArray(p.products)?p.products:[]);
-      items.forEach(item=>addMove({...item,productId:item.productId??item.product_id??item.id},'فاتورة شراء',1,parentDay));
+      items.forEach(item=>{
+        const pid=item.productId??item.product_id??item.id;
+        if(p.id!=null&&pid!=null&&linkedProducts.has(linkedKey('purchase_invoice',p.id,pid)))return;
+        addMove({...item,productId:pid},'فاتورة شراء',1,parentDay);
+      });
     });
     arr('invoices').filter(approved).forEach(p=>{
-      if(p.id!=null&&linkedRefs.has(refKey('sales_invoice',p.id)))return;
       const parentDay=reportRecordDate(p),items=Array.isArray(p.items)?p.items:[];
-      items.forEach(item=>addMove({...item,productId:item.productId??item.product_id??item.id},'مبيعات POS',-1,parentDay));
+      items.forEach(item=>{
+        const pid=item.productId??item.product_id??item.id;
+        if(p.id!=null&&pid!=null&&linkedProducts.has(linkedKey('sales_invoice',p.id,pid)))return;
+        addMove({...item,productId:pid},'مبيعات POS',-1,parentDay);
+      });
     });
     arr('returns').filter(row=>{
-      if(!row||row.status!=='POSTED')return false;
+      if(!row||String(row.status||'').toUpperCase()!=='POSTED')return false;
       const type=String(row.returnType||'').toUpperCase();
       if(type==='SALE_RETURN')return !row.originalInvoiceType||row.originalInvoiceType==='sales_invoice';
       if(type==='PURCHASE_RETURN')return !row.originalInvoiceType||row.originalInvoiceType==='purchase_invoice';
       return false;
     }).forEach(row=>{
-      const returnId=row.returnId??row.id;
-      if(returnId!=null&&canonical.some(m=>String((m&&m.referenceId)??'')===String(returnId)))return;
-      const type=String(row.returnType).toUpperCase(),parentDay=reportRecordDate(row);
-      (Array.isArray(row.items)?row.items:[]).forEach(item=>addMove({...item,productId:item.productId??item.product_id??item.id},type==='SALE_RETURN'?'مرتجع مبيعات':'مرتجع مشتريات',type==='SALE_RETURN'?1:-1,parentDay));
+      const returnId=row.returnId??row.id,type=String(row.returnType).toUpperCase(),parentDay=reportRecordDate(row);
+      (Array.isArray(row.items)?row.items:[]).forEach(item=>{
+        const pid=item.productId??item.product_id??item.id;
+        if(hasCanonicalReference(returnId,pid))return;
+        addMove({...item,productId:pid},type==='SALE_RETURN'?'مرتجع مبيعات':'مرتجع مشتريات',type==='SALE_RETURN'?1:-1,parentDay);
+      });
     });
     const transferRows=arr('warehouseTransfers').length?arr('warehouseTransfers'):arr('transfers');
     transferRows.forEach(row=>{
-      const id=row&&row.id;if(id!=null&&canonical.some(m=>String((m&&m.referenceId)??'')===String(id)))return;
-      const parentDay=reportRecordDate(row),sign=String(row&&row.direction||'').toLowerCase()==='out'?-1:1;
-      (Array.isArray(row&&row.items)?row.items:[]).forEach(item=>addMove({...item,productId:item.productId??item.product_id??item.id},sign<0?'تحويل صادر':'تحويل وارد',sign,parentDay));
+      const id=row&&row.id,parentDay=reportRecordDate(row),sign=String(row&&row.direction||'').toLowerCase()==='out'?-1:1;
+      (Array.isArray(row&&row.items)?row.items:[]).forEach(item=>{
+        const pid=item.productId??item.product_id??item.id;
+        if(hasCanonicalReference(id,pid))return;
+        addMove({...item,productId:pid},sign<0?'تحويل صادر':'تحويل وارد',sign,parentDay);
+      });
     });
     const adjustmentRows=arr('stockAdjustments').length?arr('stockAdjustments'):arr('damagedStock');
-    adjustmentRows.forEach(row=>addMove(row,row.type||'تالف/تسوية',String(row.direction||'').toLowerCase()==='in'?1:-1));
+    adjustmentRows.forEach(row=>{
+      if(row&&row.id!=null&&canonical.some(m=>String(m&&m.id??'')===String(row.id)))return;
+      addMove(row,row.type||'تالف/تسوية',String(row.direction||'').toLowerCase()==='in'?1:-1);
+    });
     const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to),rows=[];
     for(const product of products){
       const all=movements.filter(m=>m.pid===String(product.id)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.ref).localeCompare(String(b.ref)));
