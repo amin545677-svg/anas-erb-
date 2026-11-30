@@ -102,7 +102,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   const port=server.address().port;
   browser=await chromium.launch({headless:true,args:["--no-proxy-server","--proxy-bypass-list=*"]});
   context=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:"allow",viewport:{width:1365,height:900},locale:"fr-DZ"});
-  await context.addInitScript(({key,data})=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(data));localStorage.setItem("ANAS_ERP_WORKER_URL","https://anas-erp-firebase-snapshot-staging.amin545677.workers.dev");window.__ANAS_ALLOW_V42_RUNTIME_ON_LOCALHOST__=true;},{key:DB_KEY,data:fixture()});
+  await context.addInitScript(({key,data})=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(data));localStorage.setItem("ANAS_ERP_WORKER_URL","https://anas-erp-firebase-snapshot-staging.amin545677.workers.dev");window.__ANAS_WORKER_STORAGE_TRACE__=[];const originalGet=Storage.prototype.getItem,originalSet=Storage.prototype.setItem;Storage.prototype.getItem=function(name){const value=originalGet.call(this,name);if(name==="ANAS_ERP_WORKER_URL")window.__ANAS_WORKER_STORAGE_TRACE__.push({op:"get",value,href:location.href});return value;};Storage.prototype.setItem=function(name,value){if(name==="ANAS_ERP_WORKER_URL")window.__ANAS_WORKER_STORAGE_TRACE__.push({op:"set",value:String(value),href:location.href});return originalSet.call(this,name,value);};window.__ANAS_ALLOW_V42_RUNTIME_ON_LOCALHOST__=true;},{key:DB_KEY,data:fixture()});
   page=await context.newPage();
   const localOrigin="http://127.0.0.1:"+port;
   page.on("pageerror",e=>errors.push(e.stack||e.message));
@@ -256,7 +256,11 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
    const conditionState=await page.evaluate(()=>({
     storageReady:window.ANASResilientStorage?.ready?.()===true,
     mutationSyncInstalled:window.ANASMutationSync?.status==="installed",
-    fleetPanelPresent:!!document.getElementById("anasFleetEnginePanel")
+    fleetPanelPresent:!!document.getElementById("anasFleetEnginePanel"),
+    workerStorageValue:(()=>{try{return localStorage.getItem("ANAS_ERP_WORKER_URL");}catch(error){return "READ_ERROR:"+String(error);}})(),
+    workerInputValue:document.getElementById("anasWorkerUrl")?.value??null,
+    hostname:location.hostname,
+    workerStorageTrace:window.__ANAS_WORKER_STORAGE_TRACE__||[]
    }));
    console.error("[truck-offline] runtimeReady bootstrap failed:",error?.stack||error);
    console.error("[truck-offline] runtime condition state:",JSON.stringify(conditionState));
