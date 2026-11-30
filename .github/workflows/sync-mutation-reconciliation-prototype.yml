@@ -27,7 +27,6 @@ on:
       - 'tests/firebase_snapshot_e2e_mock.test.mjs'
       - 'tests/v42_worker_origin_guard.test.mjs'
       - 'tests/v42_quarantine_summary.test.mjs'
-      - 'tests/v42_worker_origin_guard.test.mjs'
       - 'tests/browser_dom_sync_harness.test.mjs'
       - 'index.html'
       - '.github/workflows/sync-mutation-reconciliation-prototype.yml'
