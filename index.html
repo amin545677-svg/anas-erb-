@@ -12375,7 +12375,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 purchaseCents+=cents;purchaseValid++;
             });
             const purchase={total:purchaseCents/100,validRecords:purchaseValid,invalidRecords:purchaseInvalid};
-            const supplierRows=suppliers.map(s=>anasPurchaseToCents(s?.balance??0));
+            const supplierRows=suppliers.map(s=>anasPurchaseToCents(s?.balance));
             let supplierDebtCents=0,supplierDebtInvalid=0;
             supplierRows.forEach(cents=>{
                 if(!Number.isSafeInteger(cents)||cents<0||!Number.isSafeInteger(supplierDebtCents+cents)){supplierDebtInvalid++;return;}
