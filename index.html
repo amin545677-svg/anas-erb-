@@ -12398,7 +12398,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 recordedExpensesDZD:{validRecords:expense.validRecords,invalidRecords:expense.invalidRecords},
                 recordedTruckTripCostsDZD:{validRecords:tripExpense.validRecords,invalidRecords:tripExpense.invalidRecords},
                 cashBalanceDZD:{validRecords:cashBalance===null?0:1,invalidRecords:cashBalance===null?1:0},
-                supplierDebtsDZD:{validRecords:supplierDebtInvalid===0?suppliers.length:suppliers.length-supplierDebtInvalid,invalidRecords:supplierDebtInvalid}
+                supplierDebtsDZD:{validRecords:suppliers.length-supplierDebtInvalid,invalidRecords:supplierDebtInvalid,incomplete:supplierDebtInvalid>0}
             };
             const incompleteMetrics=Object.keys(quality).filter(key=>quality[key].invalidRecords>0);
             return {
@@ -12418,6 +12418,8 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 },
                 dataQuality:{
                     metricCoverage:quality,
+                    // Backward-compatible direct access for AI snapshot consumers.
+                    supplierDebtsDZD:quality.supplierDebtsDZD,
                     incompleteMetrics,
                     hasIncompleteFinancialData:incompleteMetrics.length>0
                 },
