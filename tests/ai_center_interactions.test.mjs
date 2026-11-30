@@ -243,12 +243,12 @@ test('cloud AI fails closed when the local safety engine is unavailable or throw
 
 test('AI event stream accepts fragmented CRLF and multiline SSE data, but only completes on DONE', async () => {
   const start = html.indexOf('async function anasAiReadEventStream(response,onDelta)');
-  const end = html.indexOf('\\n        // Ephemeral in-memory cache', start);
+  const end = html.indexOf('\n        // Ephemeral in-memory cache', start);
   assert.ok(start >= 0 && end > start, 'stream reader must remain independently testable');
   const helper = html.slice(start, end);
-  const readStream = vm.runInNewContext(helper + '\\nanasAiReadEventStream', { TextDecoder });
-  const payload = 'data: {"delta":"مرحبا "}\\r\\n\\r\\ndata: {"delta":\\n' +
-    'data: "بك"}\\r\\n\\r\\ndata: [DONE]\\r\\n\\r\\n';
+  const readStream = vm.runInNewContext(helper + '\nanasAiReadEventStream', { TextDecoder });
+  const payload = 'data: {"delta":"مرحبا "}\r\n\r\ndata: {"delta":\n' +
+    'data: "بك"}\r\n\r\ndata: [DONE]\r\n\r\n';
   const bytes = new TextEncoder().encode(payload);
   const chunks = [bytes.slice(0, 13), bytes.slice(13, 31), bytes.slice(31, 55), bytes.slice(55)];
   let index = 0;
@@ -264,9 +264,9 @@ test('AI event stream accepts fragmented CRLF and multiline SSE data, but only c
 
 test('AI event stream rejects a partial answer when the DONE marker is missing', async () => {
   const start = html.indexOf('async function anasAiReadEventStream(response,onDelta)');
-  const end = html.indexOf('\\n        // Ephemeral in-memory cache', start);
-  const readStream = vm.runInNewContext(html.slice(start, end) + '\\nanasAiReadEventStream', { TextDecoder });
-  const bytes = new TextEncoder().encode('data: {"delta":"إجابة مبتورة"}\\n\\n');
+  const end = html.indexOf('\n        // Ephemeral in-memory cache', start);
+  const readStream = vm.runInNewContext(html.slice(start, end) + '\nanasAiReadEventStream', { TextDecoder });
+  const bytes = new TextEncoder().encode('data: {"delta":"إجابة مبتورة"}\n\n');
   let index = 0, cancelled = false;
   const response = { body: { getReader: () => ({
     async read() { return index++ === 0 ? { done: false, value: bytes } : { done: true }; },
@@ -278,9 +278,9 @@ test('AI event stream rejects a partial answer when the DONE marker is missing',
 
 test('AI event stream surfaces worker errors even after receiving a text delta', async () => {
   const start = html.indexOf('async function anasAiReadEventStream(response,onDelta)');
-  const end = html.indexOf('\\n        // Ephemeral in-memory cache', start);
-  const readStream = vm.runInNewContext(html.slice(start, end) + '\\nanasAiReadEventStream', { TextDecoder });
-  const bytes = new TextEncoder().encode('data: {"delta":"جزء"}\\n\\ndata: {"error":"upstream failed"}\\n\\ndata: [DONE]\\n\\n');
+  const end = html.indexOf('\n        // Ephemeral in-memory cache', start);
+  const readStream = vm.runInNewContext(html.slice(start, end) + '\nanasAiReadEventStream', { TextDecoder });
+  const bytes = new TextEncoder().encode('data: {"delta":"جزء"}\n\ndata: {"error":"upstream failed"}\n\ndata: [DONE]\n\n');
   let index = 0, cancelled = false;
   const response = { body: { getReader: () => ({
     async read() { return index++ === 0 ? { done: false, value: bytes } : { done: true }; },
