@@ -801,13 +801,13 @@
       return false;
     }).forEach(row=>{
       const returnId=row.returnId??row.id;
-      if(returnId!=null&&canonical.some(m=>String(m&&m.referenceId??'')===String(returnId)))return;
+      if(returnId!=null&&canonical.some(m=>String((m&&m.referenceId)??'')===String(returnId)))return;
       const type=String(row.returnType).toUpperCase(),parentDay=reportRecordDate(row);
       (Array.isArray(row.items)?row.items:[]).forEach(item=>addMove({...item,productId:item.productId??item.product_id??item.id},type==='SALE_RETURN'?'مرتجع مبيعات':'مرتجع مشتريات',type==='SALE_RETURN'?1:-1,parentDay));
     });
     const transferRows=arr('warehouseTransfers').length?arr('warehouseTransfers'):arr('transfers');
     transferRows.forEach(row=>{
-      const id=row&&row.id;if(id!=null&&canonical.some(m=>String(m&&m.referenceId??'')===String(id)))return;
+      const id=row&&row.id;if(id!=null&&canonical.some(m=>String((m&&m.referenceId)??'')===String(id)))return;
       const parentDay=reportRecordDate(row),sign=String(row&&row.direction||'').toLowerCase()==='out'?-1:1;
       (Array.isArray(row&&row.items)?row.items:[]).forEach(item=>addMove({...item,productId:item.productId??item.product_id??item.id},sign<0?'تحويل صادر':'تحويل وارد',sign,parentDay));
     });
@@ -842,13 +842,13 @@
   }
   function buildSupplierStatementReportRows(data,range){
     const state=data&&typeof data==='object'?data:{},suppliers=Array.isArray(state.suppliers)?state.suppliers:[],movements=Array.isArray(state.supplierMovements)?state.supplierMovements:[];
-    const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to),ids=new Set([...suppliers.map(s=>String(s&&s.id??'')),...movements.map(m=>String(m&&m.supplierId??''))].filter(Boolean));
+    const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to),ids=new Set([...suppliers.map(s=>String((s&&s.id)??'')),...movements.map(m=>String((m&&m.supplierId)??''))].filter(Boolean));
     const rows=[];let invalidRows=0;
     const amountOf=row=>{
       if(Number.isSafeInteger(row.amountCentimes))return BigInt(row.amountCentimes);
-      if(typeof row.amountCentimes==='string'&&/^-?\\d+$/.test(row.amountCentimes.trim())){try{return BigInt(row.amountCentimes.trim());}catch(_){return null;}}
+      if(typeof row.amountCentimes==='string'&&/^-?[0-9]+$/.test(row.amountCentimes.trim())){try{return BigInt(row.amountCentimes.trim());}catch(_){return null;}}
       if(typeof g.anasProfitMoneyToCents==='function'){const cents=g.anasProfitMoneyToCents(row.amount);return typeof cents==='bigint'?cents:null;}
-      const raw=String(row.amount??'').trim().replace(',','.'),match=/^(-?)(\\d+)(?:\\.(\\d{1,2}))?$/.exec(raw);
+      const raw=String(row.amount??'').trim().replace(',','.'),match=/^(-?)([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(raw);
       if(!match)return null;try{const cents=BigInt(match[2])*100n+BigInt((match[3]||'').padEnd(2,'0'));return match[1]==='-'?-cents:cents;}catch(_){return null;}
     };
     const deltaOf=(row,amount)=>{
@@ -861,7 +861,7 @@
     };
     const fmt=value=>{const n=value<0n?-value:value;return(value<0n?'−':'')+(n/100n).toLocaleString('fr-DZ')+','+(n%100n).toString().padStart(2,'0')+' د.ج';};
     for(const id of ids){
-      const supplier=suppliers.find(s=>String(s&&s.id??'')===id),all=movements.filter(m=>String(m&&m.supplierId??'')===id);
+      const supplier=suppliers.find(s=>String((s&&s.id)??'')===id),all=movements.filter(m=>String((m&&m.supplierId)??'')===id);
       const seen=new Set(),dated=[];
       for(const row of all){
         const identity=row.id??row.movementId;
