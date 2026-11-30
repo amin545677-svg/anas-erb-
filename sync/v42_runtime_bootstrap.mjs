@@ -25,6 +25,26 @@ const STAGING_HOSTS = new Set([
 const LOCAL_TEST_HOSTS = new Set(["localhost", "127.0.0.1"]);
 const STAGING_WORKER = "https://anas-erp-firebase-snapshot-staging.amin545677.workers.dev";
 
+export function readV42QuarantineSummary(storage) {
+  if (!storage || typeof storage.getItem !== "function") {
+    throw new Error("V42_QUARANTINE_STORAGE_UNAVAILABLE");
+  }
+  const raw = storage.getItem(MUTATION_KEYS.quarantined);
+  if (raw == null || raw === "") return [];
+  let records;
+  try { records = typeof raw === "string" ? JSON.parse(raw) : raw; }
+  catch { throw new Error("V42_QUARANTINE_STORE_MALFORMED"); }
+  if (!Array.isArray(records)) throw new Error("V42_QUARANTINE_STORE_MALFORMED");
+  // Expose review metadata only; never leak full financial payloads through diagnostics.
+  return records.map(item => ({
+    opId: String(item?.opId ?? ""),
+    type: String(item?.operation?.type ?? item?.type ?? "unknown"),
+    reason: String(item?.reason ?? "UNSPECIFIED"),
+    status: String(item?.status ?? "QUARANTINED"),
+    quarantinedAt: String(item?.quarantinedAt ?? "")
+  }));
+}
+
 function makeStorageAdapter(resilient) {
   if (!resilient || typeof resilient.getItem !== "function" ||
       typeof resilient.setItem !== "function" || typeof resilient.removeSync !== "function") {
@@ -225,6 +245,7 @@ export async function installANASV42Runtime(global = window) {
   const api = Object.freeze({
     status: "installed",
     recovery,
+    getQuarantineSummary: () => readV42QuarantineSummary(storage),
     push: () => global.anasFirebaseSyncPush(),
     pull: () => global.anasFirebaseSyncPull(),
     uninstall: () => installer.uninstall(),
