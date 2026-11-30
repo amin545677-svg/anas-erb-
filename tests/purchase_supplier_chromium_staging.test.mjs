@@ -230,6 +230,20 @@ test('ANAS ERP purchase, truck transfer, supplier settlement and exact Snapshot 
     assert.equal(state.supplierMovements[0].type, 'opening_balance');
     assert.equal(state.supplierMovements[0].amount, 15000.00);
 
+    // Open the supplier statement through the actual rendered supplier card.
+    await page.locator('#suppDebtsContainer').getByRole('button', { name: /كشف الحساب الكامل/ }).click();
+    const supplierStatement = page.locator('[role="dialog"][aria-label="كشف حساب المورد"]');
+    await supplierStatement.waitFor({ state: 'visible' });
+    await page.waitForFunction(() =>
+      document.querySelector('[data-supplier-reconciliation="matched"]')?.textContent?.includes('مطابق')
+    );
+    const statementProof = await supplierStatement.innerText();
+    assert.match(statementProof, /مورد اختبار Chromium/);
+    assert.match(statementProof, /الرصيد الافتتاحي/);
+    assert.match(statementProof, /15000,00/);
+    await supplierStatement.getByRole('button', { name: 'إغلاق' }).click();
+    await supplierStatement.waitFor({ state: 'detached' });
+
     // Register a purchase using the rendered form and its Save button.
     await page.evaluate(() => openView('purchases'));
     await page.locator('#purSupplierSelect').selectOption(supplierId);
