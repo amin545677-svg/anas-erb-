@@ -148,8 +148,11 @@ console.log('Supplier statement UI tests passed');
     renderSuppliersDebts() {},
     Date, Math, String, Number, Object, Array
   };
+  ctx.window = ctx;
   vm.createContext(ctx);
   vm.runInContext(source, ctx, { timeout: 1500 });
+  assert.notEqual(ctx.renderSuppliersDebts.toString(), 'function renderSuppliersDebts() {}',
+    'statement module must wrap the real supplier renderer');
   ctx.renderSuppliersDebts();
   assert.equal(cards[0].children.length, 1, 'each rendered supplier card must receive a statement action');
   assert.equal(cards[1].children.length, 1, 'each rendered supplier card must receive a statement action');
