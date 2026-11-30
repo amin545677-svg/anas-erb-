@@ -192,10 +192,14 @@ test("streaming requests forward text deltas as server-sent events", async () =>
       { type: "response.output_text.delta", delta: "مرحبا " },
       { type: "response.output_text.delta", delta: "بك" },
       { type: "response.completed" }
-    ].map(event => "data: " + JSON.stringify(event) + "\n\n").join("");
+    ].map(event => "event: " + event.type + "\r\ndata: " + JSON.stringify(event) + "\r\n\r\n").join("");
+    const bytes = new TextEncoder().encode(payload);
     return new Response(new ReadableStream({
       start(controller) {
-        controller.enqueue(new TextEncoder().encode(payload));
+        // Split inside CRLF delimiters and JSON payloads to model real network chunking.
+        controller.enqueue(bytes.slice(0, 19));
+        controller.enqueue(bytes.slice(19, 47));
+        controller.enqueue(bytes.slice(47));
         controller.close();
       }
     }), { status: 200, headers: { "Content-Type": "text/event-stream" } });
@@ -211,6 +215,8 @@ test("streaming requests forward text deltas as server-sent events", async () =>
     assert.match(body, /"delta":"مرحبا "/);
     assert.match(body, /"delta":"بك"/);
     assert.match(body, /data: \[DONE\]/);
+    assert.equal((body.match(/data: \[DONE\]/g) || []).length, 1,
+      "a fragmented CRLF stream must emit exactly one terminal marker");
   } finally {
     globalThis.fetch = oldFetch;
   }
