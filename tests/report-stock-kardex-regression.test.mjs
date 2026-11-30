@@ -107,4 +107,5 @@ test('kardex falls back per product and does not deduplicate legacy invoice line
  assert.deepEqual(Array.from(result.movements,row=>[row.pid,String(row.delta)]),[
   ['P1','-2000000'],['P2','-3000000'],['P1','-1000000'],['P1','-4000000']
  ]);
+ assert.deepEqual(Array.from(result.movements,row=>row.ref),['INV-PART','INV-PART','INV-OLD-1','INV-OLD-2']);
 });

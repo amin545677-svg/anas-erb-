@@ -794,7 +794,7 @@
       items.forEach(item=>{
         const pid=item.productId??item.product_id??item.id;
         if(p.id!=null&&pid!=null&&linkedProducts.has(linkedKey('purchase_invoice',p.id,pid)))return;
-        addMove({...item,productId:pid},'فاتورة شراء',1,parentDay);
+        addMove({...item,productId:pid,referenceId:item.referenceId??p.id},'فاتورة شراء',1,parentDay);
       });
     });
     arr('invoices').filter(approved).forEach(p=>{
@@ -802,7 +802,7 @@
       items.forEach(item=>{
         const pid=item.productId??item.product_id??item.id;
         if(p.id!=null&&pid!=null&&linkedProducts.has(linkedKey('sales_invoice',p.id,pid)))return;
-        addMove({...item,productId:pid},'مبيعات POS',-1,parentDay);
+        addMove({...item,productId:pid,referenceId:item.referenceId??p.id},'مبيعات POS',-1,parentDay);
       });
     });
     arr('returns').filter(row=>{
@@ -816,7 +816,7 @@
       (Array.isArray(row.items)?row.items:[]).forEach(item=>{
         const pid=item.productId??item.product_id??item.id;
         if(hasCanonicalReference(returnId,pid))return;
-        addMove({...item,productId:pid},type==='SALE_RETURN'?'مرتجع مبيعات':'مرتجع مشتريات',type==='SALE_RETURN'?1:-1,parentDay);
+        addMove({...item,productId:pid,referenceId:item.referenceId??returnId},type==='SALE_RETURN'?'مرتجع مبيعات':'مرتجع مشتريات',type==='SALE_RETURN'?1:-1,parentDay);
       });
     });
     const transferRows=arr('warehouseTransfers').length?arr('warehouseTransfers'):arr('transfers');
@@ -825,7 +825,7 @@
       (Array.isArray(row&&row.items)?row.items:[]).forEach(item=>{
         const pid=item.productId??item.product_id??item.id;
         if(hasCanonicalReference(id,pid))return;
-        addMove({...item,productId:pid},sign<0?'تحويل صادر':'تحويل وارد',sign,parentDay);
+        addMove({...item,productId:pid,referenceId:item.referenceId??id},sign<0?'تحويل صادر':'تحويل وارد',sign,parentDay);
       });
     });
     const adjustmentRows=arr('stockAdjustments').length?arr('stockAdjustments'):arr('damagedStock');
