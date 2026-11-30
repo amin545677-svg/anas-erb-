@@ -216,6 +216,6 @@ test('store movement invoice table uses the same cash-paid precedence and centim
  const context={g,BigInt,Number,String,Object,Array,Math,Date,Map,Set,reportRecordDate:row=>row.date||null,filterReportRowsInRange:rows=>rows};
  vm.createContext(context);vm.runInContext(source,context);
  assert.equal(vm.runInContext('renderStoreMovementReport(false)',context),true);
- assert.match(nodes.content.innerHTML,/<tr><td>INV-CASH-MISMATCH<\/td><td>2026-02-01<\/td><td>100<\/td><td>50<\/td><td>50<\/td><\/tr>/,
+  assert.ok(nodes.content.innerHTML.includes('<tr><td>INV-CASH-MISMATCH</td><td>2026-02-01</td><td>100</td><td>50</td><td>50</td></tr>'),
   'invoice detail must display the same cashPaid field used by the collected KPI, not the later paid snapshot');
 });
