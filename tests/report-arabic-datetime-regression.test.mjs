@@ -216,6 +216,14 @@ test('store movement invoice table uses the same cash-paid precedence and centim
  const context={g,BigInt,Number,String,Object,Array,Math,Date,Map,Set,reportRecordDate:row=>row.date||null,filterReportRowsInRange:rows=>rows};
  vm.createContext(context);vm.runInContext(source,context);
  assert.equal(vm.runInContext('renderStoreMovementReport(false)',context),true);
-  assert.ok(nodes.content.innerHTML.includes('<tr><td>INV-CASH-MISMATCH</td><td>2026-02-01</td><td>100</td><td>50</td><td>50</td></tr>'),
-  'invoice detail must display the same cashPaid field used by the collected KPI, not the later paid snapshot');
+  const html=nodes.content.innerHTML,idIndex=html.indexOf('INV-CASH-MISMATCH'),rowStart=html.lastIndexOf('<tr',idIndex),rowEnd=html.indexOf('</tr>',idIndex);
+  const rowHtml=rowStart>=0&&rowEnd>=0?html.slice(rowStart,rowEnd+5):'';
+  const cells=rowHtml.split('<td').slice(1).map(cell=>cell.slice(cell.indexOf('>')+1,cell.indexOf('</td>')).trim());
+  assert.deepEqual(cells,['INV-CASH-MISMATCH','2026-02-01','100','50','50'],
+   'invoice detail must display the same cashPaid field used by the KPI, not the later paid snapshot');
+  assert.ok(html.includes('<span>المدفوع عند البيع</span><strong>50,00 د.ج</strong>'));
+  g.AppData.caisseBalance=undefined;
+  context.renderStoreMovementReport(false);
+  assert.ok(nodes.content.innerHTML.includes('<span>الرصيد الحالي للصندوق</span><strong>غير صالح</strong>'),
+   'the report must not fabricate a cash balance from invoice receipts minus expenses');
 });

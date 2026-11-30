@@ -76,8 +76,8 @@ test('runtime kardex counts linked sale/purchase stock movements once and normal
    {returnId:'RET-MICRO',status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',date:'bad',createdAt:'2026-01-04',items:[{productId:'P1',quantityMicroUnits:2500000}]}
   ]
  },{from:'',to:''});
- assert.deepEqual(result.movements.map(row=>row.delta),[5000000n,-2000000n,500000n,2500000n]);
- assert.deepEqual(result.movements.map(row=>row.date),['2026-01-01','2026-01-02','2026-01-03','2026-01-04']);
+ assert.deepEqual(Array.from(result.movements,row=>String(row.delta)),['5000000','-2000000','500000','2500000']);
+ assert.deepEqual(Array.from(result.movements,row=>row.date),['2026-01-01','2026-01-02','2026-01-03','2026-01-04']);
  assert.equal(result.rows.at(-1)[5],'6');
 });
 test('runtime supplier report subtracts return_credit and preserves exact opening balance',()=>{

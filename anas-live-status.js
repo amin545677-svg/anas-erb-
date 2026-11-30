@@ -498,8 +498,8 @@
     };
     const currency=cents=>cents===null?NaN:Number(cents)/100;
     const sales=filterReportRowsInRange(arr('invoices'),range).filter(approved);
-    const purchases=filterReportRowsInRange(arr('purchases'),range),expenses=filterReportRowsInRange(arr('expenses'),range);
-    const returns=filterReportRowsInRange(arr('returns'),range).filter(row=>row&&row.status==='POSTED'&&row.originalInvoiceType==='sales_invoice');
+    const purchases=filterReportRowsInRange(arr('purchases'),range).filter(approved),expenses=filterReportRowsInRange(arr('expenses'),range);
+    const returns=filterReportRowsInRange(arr('returns'),range).filter(row=>row&&row.status==='POSTED'&&row.returnType==='SALE_RETURN'&&row.originalInvoiceType==='sales_invoice');
     const salesCents=sumCents(sales,['total','grandTotal','amount']);
     const returnCents=sumCents(returns,['total','returnTotal','refundAmount','amount']);
     const cashCents=sumCents(sales,['cashPaid','cash','paid','paidAmount'],{missingAsZero:true});
@@ -510,10 +510,10 @@
     const explicitBalance=state.caisseBalance??state.cashBalance??state.cashboxBalance??state.cash;
     const balanceCents=explicitBalance!==undefined
       ? amountCents({value:explicitBalance},['value'])
-      : (cashCents===null||expenseCents===null?null:cashCents-expenseCents);
+      : null;
     return{sales,purchases,expenses,metrics:[
-      ['صافي المبيعات',currency(netSalesCents)],['المدفوع عند البيع',currency(cashCents)],['الآجل',currency(creditCents)],
-      ['المشتريات',currency(purchaseCents)],['المصروفات',currency(expenseCents)],['رصيد الصندوق',currency(balanceCents)]
+      ['صافي المبيعات',currency(netSalesCents)],['المدفوع عند البيع',currency(cashCents)],['المتبقي حالياً على فواتير الفترة',currency(creditCents)],
+      ['المشتريات',currency(purchaseCents)],['المصروفات',currency(expenseCents)],['الرصيد الحالي للصندوق',currency(balanceCents)]
     ]};
   }
   g.anasFilterReportRowsByRange=filterReportRowsInRange;
@@ -718,7 +718,7 @@
     content.innerHTML='<div class="anas-store-movement-report"><div class="anas-store-movement-kpis">'+metrics.map(m=>'<div class="anas-store-kpi"><span>'+m[0]+'</span><strong>'+fmt(m[1])+'</strong></div>').join('')+'</div>'+chart+table+'<div class="anas-store-report-actions"><button type="button" data-store-print>طباعة التقرير</button><button type="button" data-store-csv>تصدير CSV</button></div></div>';
     modal.classList.add('active');
     content.querySelector('[data-store-print]').addEventListener('click',()=>{const w=g.open('','_blank');if(!w)return;w.document.write('<!doctype html><html dir="rtl"><meta charset="utf-8"><body>'+content.innerHTML+'</body></html>');w.document.close();w.print();});
-    content.querySelector('[data-store-csv]').addEventListener('click',()=>{const csv=[['رقم الفاتورة','التاريخ','الإجمالي','المدفوع','المتبقي'],...invoices].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=g.document.createElement('a');a.href=url;a.download='store-movement-report.csv';a.click();URL.revokeObjectURL(url);});
+    content.querySelector('[data-store-csv]').addEventListener('click',()=>{const csv=[['رقم الفاتورة','التاريخ','الإجمالي','المدفوع عند البيع','المتبقي'],...invoices].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=g.document.createElement('a');a.href=url;a.download='store-movement-report.csv';a.click();URL.revokeObjectURL(url);});
     return true;
   }
 
