@@ -200,3 +200,17 @@ test('8. Exact financial triangle: 900.00 invoice, 400.00 initial cash and 200.0
   closing:row.closingBalanceCents.toString(),invalid:row.invalidRows,missingDates:row.missingDateRows
  }));
 });
+
+test('Node: customer reconciliation falls through an invalid preferred date to a valid alternate date',()=>{
+ const win={document:{getElementById:()=>null,addEventListener:()=>{}},navigator:{onLine:true},addEventListener:()=>{},showReportDetails:()=>'original'};
+ vm.runInNewContext(script,{window:win,BigInt,Map,Set,Date,String,Number,Object,Array});
+ const rows=win.anasBuildCustomerReconciliationRows({
+  customers:[{id:'C1',name:'عميل التاريخ البديل'}],
+  invoices:[],
+  returns:[],
+  clientMovements:[{movementId:'M-DATE-FALLBACK',clientId:'C1',type:'receipt',direction:'credit',amountCentimes:125,createdAt:'invalid-date',date:'2026-02-04'}]
+ },range,parseDate);
+ const customer=rows.find(row=>row.customerId==='C1');
+ assert.equal(customer.periodCreditCents,125n);
+ assert.equal(customer.closingBalanceCents,-125n);
+});
