@@ -830,7 +830,7 @@
     });
     const adjustmentRows=arr('stockAdjustments').length?arr('stockAdjustments'):arr('damagedStock');
     adjustmentRows.forEach(row=>{
-      if(row&&row.id!=null&&canonical.some(m=>String(m&&m.id??'')===String(row.id)))return;
+      if(row&&row.id!=null&&canonical.some(m=>String((m&&m.id)??'')===String(row.id)))return;
       addMove(row,row.type||'تالف/تسوية',String(row.direction||'').toLowerCase()==='in'?1:-1);
     });
     const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to),rows=[];
