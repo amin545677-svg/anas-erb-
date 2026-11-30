@@ -115,3 +115,22 @@ test('AI center metrics disclose partial daily profit when invoice profit fields
   assert.match(profitCard.children[1].textContent,/فاتورة غير مكتملة/);
  } finally { if(previousDocument===undefined) delete global.document; else global.document=previousDocument; }
 });
+
+test('invalid calendar dates that overflow into today are excluded from daily reports',()=>{
+ const now=new Date(),year=now.getFullYear(),month=now.getMonth();
+ const previousMonthDays=new Date(year,month,0).getDate();
+ const overflowDay=previousMonthDays+now.getDate();
+ const invalidDate=year+'-'+String(month).padStart(2,'0')+'-'+String(overflowDay).padStart(2,'0');
+ const result=engine.insights({invoices:[{date:invalidDate,total:500,profit:100}]});
+ assert.equal(result.todayRows.length,0);
+ assert.equal(result.sales,0);
+});
+test('missing warehouse balances are unknown, not silently converted to zero stock',()=>{
+ const data={warehouses:['المخزن الرئيسي','شاحنة التوزيع'],products:[{name:'زيت',stock:2,warehouseStock:{}}]};
+ const result=engine.insights(data);
+ assert.equal(result.lowStock.length,0);
+ assert.equal(result.stockCoverage.incompleteProducts,1);
+ const answer=engine.answer('كم مخزون زيت في شاحنة التوزيع؟',data);
+ assert.match(answer.text,/رصيد غير مسجل/);
+ assert.doesNotMatch(answer.text,/شاحنة التوزيع = 0 وحدة/);
+});
