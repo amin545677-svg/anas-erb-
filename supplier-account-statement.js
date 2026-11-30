@@ -59,7 +59,8 @@ function showSupplierStatement(supplierId){
  panel.appendChild(table);overlay.appendChild(panel);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);close.focus();
 }
 function decorateSupplierStatementActions(){
- const container=document.getElementById('suppDebtsContainer');
+ if(typeof document.getElementById!=='function')return false;
+  const container=document.getElementById('suppDebtsContainer');
  if(!container||!Array.isArray(AppData.suppliers))return;
  Array.from(container.children).forEach(card=>{
   const supplierId=card&&typeof card.getAttribute==='function'?card.getAttribute('data-supplier-id'):null;
@@ -95,7 +96,7 @@ if(typeof document!=='undefined'){
   }
   return true;
  };
- if(!installObserver()&&document.readyState==='loading'){
+ if(!installObserver()&&document.readyState==='loading'&&typeof document.addEventListener==='function'){
   document.addEventListener('DOMContentLoaded',installObserver,{once:true});
  }
 }
