@@ -240,7 +240,7 @@ test('ANAS ERP purchase, truck transfer, supplier settlement and exact Snapshot 
     const statementProof = await supplierStatement.innerText();
     assert.match(statementProof, /مورد اختبار Chromium/);
     assert.match(statementProof, /الرصيد الافتتاحي/);
-    assert.match(statementProof, /15000,00/);
+    assert.match(statementProof, /15\\s?000,00/);
     await supplierStatement.getByRole('button', { name: 'إغلاق' }).click();
     await supplierStatement.waitFor({ state: 'detached' });
 
