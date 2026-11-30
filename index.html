@@ -8149,14 +8149,26 @@ function renderPurchasesTable() {
                 addLine('📞 ' + String(s.phone || '') + (s.phone2 ? ' | ' + String(s.phone2) : ''), 'color:#64748b;');
                 addLine('RC: ' + String(s.rc || '-') + ' | NIF: ' + String(s.nif || '-') + ' | Art: ' + String(s.art || '-'), 'color:#64748b;font-size:0.75rem;');
                 addLine('📍 ' + String(s.address || 'العنوان غير محدد'), 'color:#0284c7;');
-                const balanceCents = anasPurchaseToCents(s.balance ?? 0);
+                // Missing balances are unknown, never silently presented as zero.
+                const balanceCents = s.balance === null || s.balance === undefined || s.balance === ''
+                    ? null : anasPurchaseToCents(s.balance);
                 const balance = document.createElement('strong');
                 balance.style.color = '#ef4444';
-                balance.textContent = Number.isSafeInteger(balanceCents)
-                    ? 'مستحقات: ' + anasPurchaseCentsToCurrency(balanceCents).toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' د.ج'
-                    : 'مستحقات: رصيد غير صالح';
+                balance.textContent = balanceCents === null
+                    ? 'مستحقات: رصيد غير مسجل'
+                    : Number.isSafeInteger(balanceCents)
+                        ? 'مستحقات: ' + anasPurchaseCentsToCurrency(balanceCents).toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' د.ج'
+                        : 'مستحقات: رصيد غير صالح';
                 row.append(details, balance);
                 card.appendChild(row);
+                const statement = document.createElement('button');
+                statement.type = 'button';
+                statement.className = 'btn-pos-hasib';
+                statement.style.cssText = 'align-self:flex-start;background:#1d4ed8;color:#fff;margin-top:4px;min-height:44px;';
+                statement.textContent = 'كشف الحساب الكامل';
+                statement.setAttribute('aria-label', 'كشف الحساب الكامل');
+                statement.addEventListener('click', () => showReportDetails('كشف حساب المورد'));
+                card.appendChild(statement);
                 const history = (Array.isArray(AppData.supplierMovements) ? AppData.supplierMovements : [])
                     .filter(m => String(m.supplierId ?? '') === String(s.id ?? '')).slice(0, 3);
                 if (history.length) {
@@ -10022,6 +10034,12 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             const reportInvoices=typeof getReportApprovedInvoices==='function' ? getReportApprovedInvoices() : (typeof getReportInvoices==='function' ? getReportInvoices() : (Array.isArray(AppData.invoices)?AppData.invoices:[]));
             const reportPurchases=typeof getReportPurchases==='function' ? getReportPurchases() : (Array.isArray(AppData.purchases)?AppData.purchases:[]);
             document.getElementById('customReportTitle').innerText = title;
+            const reportModal = document.getElementById('customReportModal');
+            if (reportModal) {
+                reportModal.setAttribute('role', 'dialog');
+                reportModal.setAttribute('aria-label', title);
+                reportModal.setAttribute('aria-modal', 'true');
+            }
             const content = document.getElementById('customReportContent');
             const renderQueryTable = (headers, rows, emptyText) => rows.length
                 ? '<div style="max-height:360px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;background:var(--mp-card-bg,#fff);color:var(--mp-text-dark,#0f172a);"><thead><tr style="background:var(--mp-table-head,#f1f5f9);color:var(--mp-text-dark,#0f172a);">' + headers.map(h=>'<th style="padding:7px;border-bottom:1px solid var(--mp-border,#cbd5e1);color:var(--mp-text-dark,#0f172a);">'+esc(h)+'</th>').join('') + '</tr></thead><tbody>' + rows.map(row=>'<tr style="border-bottom:1px solid var(--mp-border,#e2e8f0);color:var(--mp-text-dark,#0f172a);">'+row.map(cell=>'<td style="padding:7px;color:var(--mp-text-dark,#0f172a);">'+esc(cell)+'</td>').join('')+'</tr>').join('') + '</tbody></table></div>'
@@ -10489,7 +10507,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                     const current=dated.filter(x=>x.d&&(!from||reportLocalDateValue(x.d)>=from)&&(!to||reportLocalDateValue(x.d)<=to)).sort((a,b)=>a.d-b.d);
                     let balance=before.reduce((n,x)=>n+(signed(x.m)??0n),0n);
                     if(from&&before.length)rows.push([supplier?.name||'—','رصيد افتتاحي','—',from,fmt(balance),fmt(balance)]);
-                    current.forEach(({m})=>{const amount=centsOf(m),delta=signed(m),label=m.type==='purchase'?'فاتورة شراء':m.type==='payment'?'تسديد':'رصيد/تسوية';if(delta===null){rows.push([supplier?.name||'—',label,m.referenceId||m.id||'—',m.date||m.createdAt||'—','قيمة غير صالحة',fmt(balance)]);return;}balance+=delta;rows.push([supplier?.name||'—',label,m.referenceId||m.id||'—',m.date||m.createdAt||'—',fmt(amount),fmt(balance)]);});
+                    current.forEach(({m})=>{const amount=centsOf(m),delta=signed(m),label=m.type==='opening_balance'?'الرصيد الافتتاحي':m.type==='purchase'?'فاتورة شراء':m.type==='payment'?'تسديد':'رصيد/تسوية';if(delta===null){rows.push([supplier?.name||'—',label,m.referenceId||m.id||'—',m.date||m.createdAt||'—','قيمة غير صالحة',fmt(balance)]);return;}balance+=delta;rows.push([supplier?.name||'—',label,m.referenceId||m.id||'—',m.date||m.createdAt||'—',fmt(amount),fmt(balance)]);});
                 });
                 content.innerHTML=renderQueryTable(['المورد','نوع الحركة','المرجع','التاريخ','المبلغ','الرصيد التراكمي'],rows,'لا توجد حركات موردين مؤرخة ضمن الفترة المحددة.');
             } else if(title === 'تقرير بحركة الصندوق') {
