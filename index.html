@@ -12856,11 +12856,11 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 ?window.ANASHybridAI.formatMoney:(value=>String(value)+' سنتيم');
             const summary=insights?[
                 'ملخص محلي من AppData:',
-                '• إجمالي ديون العملاء: '+money(insights.totalDebt),
+                '• '+(insights.debtCoverage.complete?'إجمالي ديون العملاء':'الديون المؤكدة (جزئية)')+': '+money(insights.totalDebt)+(insights.debtCoverage.complete?'':' — تعذر قراءة رصيد '+insights.debtCoverage.invalidRecords+' من أصل '+insights.debtCoverage.totalRecords+' عميل'),
                 '• نواقص المخزون: '+insights.lowStock.length+' صنف',
                 '• فواتير اليوم: '+insights.todayRows.length,
-                '• مبيعات اليوم: '+money(insights.sales),
-                '• صافي الربح المسجل: '+(insights.profitCount?money(insights.profit):'غير متاح؛ لا يوجد ربح صالح مسجل'),
+                '• '+(insights.salesCoverage.complete?'مبيعات اليوم':'المبيعات المؤكدة (جزئية)')+': '+money(insights.sales)+(insights.salesCoverage.complete?'':' — تعذر قراءة إجمالي '+insights.salesCoverage.invalidRecords+' فاتورة'),
+                '• '+(insights.profitCount?(insights.profitCoverage.complete?'صافي الربح المسجل':'صافي الربح المسجل (جزئي)')+': '+money(insights.profit)+(insights.profitCoverage.complete?'':' — '+insights.profitCoverage.invalidRecords+' فاتورة بلا ربح صالح'):'صافي الربح المسجل: غير متاح؛ لا يوجد ربح صالح مسجل'),
                 '• رصيد الصندوق: '+(insights.cash===null?'غير متاح':money(insights.cash))
             ].join('\n'):'تعذر قراءة مؤشرات AppData المحلية.';
             return '🟠 المساعد السحابي غير متاح حالياً. لم تُرسل بيانات إلى الخادم.\n'+summary+(tips.length?'\n\nخطوات محلية مقترحة:\n• '+tips.join('\n• '):'');
