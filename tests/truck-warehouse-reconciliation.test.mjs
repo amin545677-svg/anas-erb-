@@ -9,3 +9,22 @@ test('insufficient source balance is rejected without negative stock',async()=>{
 test('truck custody equation is exact to milli-unit',()=>{let s=openTrip(createFleetState({products:[{id:'P1',mainStock:'250'}],trucks:[{id:'T1',warehouseName:'Truck 1',stockUnits:{}}]}),{tripId:'TR-EQ',truckId:'T1',driverId:'D1'},'open-eq').state;s=loadTrip(s,'TR-EQ',[{productId:'P1',quantity:'100'}],'load').state;s=recordTruckSale(s,'TR-EQ',{productId:'P1',quantity:'60',catalogPrice:'10',salePrice:'10',cashPaid:'600',invoiceId:'INV'},'sale',{id:'D1'}).state;s=returnToMainWarehouse(s,'TR-EQ','P1','10','return-main').state;s=recordCustomerReturn(s,'TR-EQ',{productId:'P1',quantity:'5',invoiceId:'INV',reason:'مرتجع صالح'},'return-customer',{id:'D1'}).state;const r=reconcileTruckInventory(s.trips[0],{P1:'35.000'});assert.equal(calculateTripInventory(s.trips[0]).P1,'35.000');assert.equal(r.ok,true);assert.equal(r.inventory.P1.expectedUnits,'35000');assert.equal(reconcileTruckInventory(s.trips[0],{P1:'34.999'}).inventory.P1.varianceUnits,'-1');});
 test('failed durable save restores full AppData snapshot',async()=>{const d=app();d.deep={rows:[{id:'x',values:[1,2]}]};const before=structuredClone(d);await assert.rejects(commitWarehouseTransfer(d,{id:'TR-R',productId:'P1',quantity:'5',from:'المخزن الرئيسي',to:'Truck 1'},{fleetEngine:engine,saveDB:()=>true,saveDBDurably:async()=>false}),/saveDBDurably did not confirm/);assert.equal(stableJSON(d),stableJSON(before));});
 test('backup normalizer retains warehouseStock and auditTrail',()=>{const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),nl=String.fromCharCode(10),a=html.indexOf('function anasNormalizeBackupInventory(incoming) {'),b=html.indexOf(nl+'        function ',a+20);assert.ok(a>=0&&b>a);const incoming={products:[{id:'P1',warehouseStock:{W1:'3.125'}}],warehouses:[{name:'W1'}],auditTrail:[{eventType:'WAREHOUSE_TRANSFER_COMMITTED'}]},ctx={AppData:{products:[],warehouses:[]},incoming,anasBackupWarehouseStockEntries:p=>Object.entries(p.warehouseStock||{}),anasBackupInventorySignature:x=>x};vm.runInNewContext(html.slice(a,b)+nl+'result=anasNormalizeBackupInventory(incoming);',ctx);assert.equal(ctx.result.products[0].warehouseStock.W1,'3.125');assert.equal(ctx.result.auditTrail[0].eventType,'WAREHOUSE_TRANSFER_COMMITTED');});
+
+test('warehouse transfer UI rejects precision finer than the fleet milli-unit ledger before mutation',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const start=html.indexOf('function wtCreateTransfer(){');
+ const end=html.indexOf('function wtRenderHistory(){',start);
+ assert.ok(start>=0&&end>start,'warehouse transfer handler must exist');
+ const handler=html.slice(start,end);
+ assert.ok(handler.includes("qtyRaw=String(document.getElementById('wtQty').value||'').trim()"),'raw quantity text must be validated');
+ assert.ok(handler.includes('{1,3}'),'transfer UI must cap precision at three decimal places');
+ assert.ok(handler.indexOf('qtyRaw')<handler.indexOf('const hadStockMovements'),'precision guard must run before inventory mutation');
+ assert.match(html,/id="wtQty"[^>]*step="0\.001"/,'quantity input must advertise milli-unit precision');
+});
+test('warehouse transfer service rejects precision finer than one milli-unit without saving',async()=>{
+ const d={products:[{id:'P1',stock:'10.000',warehouseStock:{}}],warehouseTransfers:[],stockMovements:[],auditTrail:[]};
+ const before=structuredClone(d);let saves=0;
+ await assert.rejects(commitWarehouseTransfer(d,{id:'TR-PRECISION',productId:'P1',quantity:'1.0001',from:'المخزن الرئيسي',to:'W1'},{saveDB:()=>{saves++;return true;},saveDBDurably:async()=>true}),/precision invalid/);
+ assert.equal(stableJSON(d),stableJSON(before));
+ assert.equal(saves,0);
+});
