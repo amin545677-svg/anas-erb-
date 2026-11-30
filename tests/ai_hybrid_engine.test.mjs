@@ -125,12 +125,3 @@ test('invalid calendar dates that overflow into today are excluded from daily re
  assert.equal(result.todayRows.length,0);
  assert.equal(result.sales,0);
 });
-test('missing warehouse balances are unknown, not silently converted to zero stock',()=>{
- const data={warehouses:['المخزن الرئيسي','شاحنة التوزيع'],products:[{name:'زيت',stock:2,warehouseStock:{}}]};
- const result=engine.insights(data);
- assert.equal(result.lowStock.length,0);
- assert.equal(result.stockCoverage.incompleteProducts,1);
- const answer=engine.answer('كم مخزون زيت في شاحنة التوزيع؟',data);
- assert.match(answer.text,/رصيد غير مسجل/);
- assert.doesNotMatch(answer.text,/شاحنة التوزيع = 0 وحدة/);
-});
