@@ -159,7 +159,7 @@ test('daily close rejects impossible dates, malformed actual cash and missing pr
   assert.throws(() => buildDailyCashClosing([], '2026-11-30', 'not-money'), /غير صالح/);
   const rows = [
     { id:'PRIOR', type:'add', amount:'1.00', date:'2026-11-29', balanceBeforeCentimes:1000, balanceAfterCentimes:null },
-    { id:'TODAY', type:'add', amount:'1.00', date:'2026-11-30', balanceBeforeCentimes:2000, balanceAfterCentimes:3000 }
+    { id:'TODAY', type:'add', amount:'1.00', date:'2026-11-30', balanceBeforeCentimes:2000, balanceAfterCentimes:2100 }
   ];
   assert.throws(() => buildDailyCashClosing(rows, '2026-11-30', '30.00'), /يفتقد رصيداً موثقاً/);
   assert.throws(() => buildDailyCashClosing([
