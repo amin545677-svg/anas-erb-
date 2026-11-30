@@ -86,6 +86,7 @@ root.anasBuildSupplierStatement=buildSupplierStatement;
 // unavailable as window.renderSuppliersDebts. Observe the actual list instead.
 if(typeof document!=='undefined'){
  const installObserver=()=>{
+  if(typeof document.getElementById!=='function')return false;
   const container=document.getElementById('suppDebtsContainer');
   if(!container)return false;
   decorateSupplierStatementActions();
