@@ -499,7 +499,7 @@
     const currency=cents=>cents===null?NaN:Number(cents)/100;
     const sales=filterReportRowsInRange(arr('invoices'),range).filter(approved);
     const purchases=filterReportRowsInRange(arr('purchases'),range).filter(approved),expenses=filterReportRowsInRange(arr('expenses'),range);
-    const returns=filterReportRowsInRange(arr('returns'),range).filter(row=>row&&row.status==='POSTED'&&row.returnType==='SALE_RETURN'&&row.originalInvoiceType==='sales_invoice');
+    const returns=filterReportRowsInRange(arr('returns'),range).filter(row=>row&&String(row.status||'').toUpperCase()==='POSTED'&&(!row.returnType||String(row.returnType).toUpperCase()==='SALE_RETURN')&&row.originalInvoiceType==='sales_invoice');
     const salesCents=sumCents(sales,['total','grandTotal','amount']);
     const returnCents=sumCents(returns,['total','returnTotal','refundAmount','amount']);
     const cashCents=sumCents(sales,['cashPaid','cash','paid','paidAmount'],{missingAsZero:true});
