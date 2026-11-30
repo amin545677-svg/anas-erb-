@@ -58,17 +58,46 @@ function showSupplierStatement(supplierId){
  result.rows.forEach(m=>{const tr=document.createElement('tr');[m.date||'—',m.type||'غير مصنف',m.referenceId||'—',money(parseCurrencyCentimes(m.amount)),m.note||'—'].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);td.style.cssText='padding:8px;border-top:1px solid var(--border-color,#e2e8f0);';tr.appendChild(td);});table.appendChild(tr);});
  panel.appendChild(table);overlay.appendChild(panel);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);close.focus();
 }
+function decorateSupplierStatementActions(){
+ const container=document.getElementById('suppDebtsContainer');
+ if(!container||!Array.isArray(AppData.suppliers))return;
+ Array.from(container.children).forEach(card=>{
+  const supplierId=card&&typeof card.getAttribute==='function'?card.getAttribute('data-supplier-id'):null;
+  if(supplierId==null||supplierId===''||card.querySelector('[data-supplier-statement]'))return;
+  const button=document.createElement('button');
+  button.type='button';button.className='btn-pos-hasib';button.textContent='📄 كشف الحساب الكامل';
+  button.setAttribute('data-supplier-statement','true');
+  button.onclick=()=>{try{showSupplierStatement(supplierId);}catch(e){alert('تعذر فتح كشف الحساب: '+(e.message||e));}};
+  card.appendChild(button);
+ });
+}
 const originalRenderSuppliersDebts=root.renderSuppliersDebts;
 if(typeof originalRenderSuppliersDebts==='function'){
  root.renderSuppliersDebts=function(){
-  originalRenderSuppliersDebts.apply(this,arguments);
-  const container=document.getElementById('suppDebtsContainer');if(!container||!Array.isArray(AppData.suppliers))return;
-  Array.from(container.children).forEach(card=>{const supplierId=card&&typeof card.getAttribute==='function'?card.getAttribute('data-supplier-id'):null;if(supplierId==null||supplierId===''||card.querySelector('[data-supplier-statement]'))return;
-   const button=document.createElement('button');button.type='button';button.className='btn-pos-hasib';button.textContent='📄 كشف الحساب الكامل';button.setAttribute('data-supplier-statement','true');button.onclick=()=>{try{showSupplierStatement(supplierId);}catch(e){alert('تعذر فتح كشف الحساب: '+(e.message||e));}};card.appendChild(button);
-  });
+  const result=originalRenderSuppliersDebts.apply(this,arguments);
+  decorateSupplierStatementActions();
+  return result;
  };
 }
 root.showSupplierStatement=showSupplierStatement;
 root.anasBuildSupplierStatement=buildSupplierStatement;
+// The renderer can be scoped inside the main application script and therefore
+// unavailable as window.renderSuppliersDebts. Observe the actual list instead.
+if(typeof document!=='undefined'){
+ const installObserver=()=>{
+  const container=document.getElementById('suppDebtsContainer');
+  if(!container)return false;
+  decorateSupplierStatementActions();
+  if(typeof root.MutationObserver==='function'&&!root.__ANAS_SUPPLIER_STATEMENT_OBSERVER__){
+   const observer=new root.MutationObserver(()=>decorateSupplierStatementActions());
+   observer.observe(container,{childList:true,subtree:true});
+   root.__ANAS_SUPPLIER_STATEMENT_OBSERVER__=observer;
+  }
+  return true;
+ };
+ if(!installObserver()&&document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',installObserver,{once:true});
+ }
+}
 if(typeof module!=='undefined'&&module.exports)module.exports={buildSupplierStatement};
 })(typeof window!=='undefined'?window:globalThis);
