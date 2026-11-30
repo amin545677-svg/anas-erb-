@@ -8578,8 +8578,8 @@ function renderPurchasesTable() {
             supplierCreateLocks.delete(supplierCreateLockKey);
             closeModal('addSupplierModal');
             alert('تمت إضافة المورد وحفظ رصيده الافتتاحي في دفتر الموردين بنجاح.');
-            // The supplier statement action must be in the active, visible debts view.
-            openView('supp-debts');
+            // Reveal the supplier statement view when the full UI router is available.
+            if (typeof openView === 'function') openView('supp-debts');
             renderSuppliersDebts();
             return true;
         }
