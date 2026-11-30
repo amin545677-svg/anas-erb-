@@ -309,3 +309,28 @@ test('AI business snapshot marks missing supplier balances as incomplete instead
   assert.equal(snapshot.dataQuality.supplierDebtsDZD.invalidRecords, 1);
   assert.equal(snapshot.dataQuality.hasIncompleteFinancialData, true);
 });
+
+test('offline AI fallback labels partial financial summaries and reports missing records', () => {
+  const start = html.indexOf('function anasAiLocalFallback(question)');
+  const end = html.indexOf('\n        async function askAnasBusinessAI', start);
+  assert.ok(start >= 0 && end > start, 'local fallback helper must remain independently testable');
+  const helper = html.slice(start, end);
+  const insights = {
+    totalDebt: 1000, debtCoverage: { complete: false, invalidRecords: 2, totalRecords: 5 },
+    lowStock: [], todayRows: [{}], sales: 2000, salesCoverage: { complete: false, invalidRecords: 1 },
+    profit: 500, profitCount: 1, profitCoverage: { complete: false, invalidRecords: 1 }, cash: null
+  };
+  const data = {};
+  const context = {
+    window: { AppData: data, ANASHybridAI: { insights: () => insights, formatMoney: value => 'مبلغ-' + value } },
+    AppData: data
+  };
+  const fallback = vm.runInNewContext(helper + '\nanasAiLocalFallback', context);
+  const answer = fallback('ملخص مالي');
+  assert.match(answer, /الديون المؤكدة \(جزئية\)/);
+  assert.match(answer, /2 من أصل 5 عميل/);
+  assert.match(answer, /المبيعات المؤكدة \(جزئية\)/);
+  assert.match(answer, /إجمالي 1 فاتورة/);
+  assert.match(answer, /صافي الربح المسجل \(جزئي\)/);
+  assert.match(answer, /1 فاتورة بلا ربح صالح/);
+});
