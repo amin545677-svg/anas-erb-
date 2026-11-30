@@ -67,6 +67,7 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Run customer reconciliation report regression tests
+        timeout-minutes: 5
         run: node --test tests/customer-reconciliation-report-regression.test.mjs
 
       - name: Verify light and dark product picker contrast in real Chromium
