@@ -109,3 +109,14 @@ test('kardex falls back per product and does not deduplicate legacy invoice line
  ]);
  assert.deepEqual(Array.from(result.movements,row=>row.ref),['INV-PART','INV-PART','INV-OLD-1','INV-OLD-2']);
 });
+
+test('supplier statement rejects negative source amounts instead of reversing their accounting sign',()=>{
+ const result=reportWindow.anasBuildSupplierStatementReportRows({
+  suppliers:[{id:'S2',name:'مورد غير صالح'}],
+  supplierMovements:[{id:'NEG-PAY',supplierId:'S2',type:'payment',amount:-5,date:'2026-01-02'}]
+ },{from:'',to:''});
+ assert.equal(result.invalidRows,1);
+ assert.equal(result.rows.length,1);
+ assert.equal(result.rows[0][4],'قيمة غير صالحة');
+ assert.equal(result.rows[0][5],'0,00 د.ج');
+});

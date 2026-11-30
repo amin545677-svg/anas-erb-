@@ -865,11 +865,11 @@
     const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to),ids=new Set([...suppliers.map(s=>String((s&&s.id)??'')),...movements.map(m=>String((m&&m.supplierId)??''))].filter(Boolean));
     const rows=[];let invalidRows=0;
     const amountOf=row=>{
-      if(Number.isSafeInteger(row.amountCentimes))return BigInt(row.amountCentimes);
-      if(typeof row.amountCentimes==='string'&&/^-?[0-9]+$/.test(row.amountCentimes.trim())){try{return BigInt(row.amountCentimes.trim());}catch(_){return null;}}
-      if(typeof g.anasProfitMoneyToCents==='function'){const cents=g.anasProfitMoneyToCents(row.amount);return typeof cents==='bigint'?cents:null;}
-      const raw=String(row.amount??'').trim().replace(',','.'),match=/^(-?)([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(raw);
-      if(!match)return null;try{const cents=BigInt(match[2])*100n+BigInt((match[3]||'').padEnd(2,'0'));return match[1]==='-'?-cents:cents;}catch(_){return null;}
+      if(Number.isSafeInteger(row.amountCentimes))return row.amountCentimes>=0?BigInt(row.amountCentimes):null;
+      if(typeof row.amountCentimes==='string'&&/^[0-9]+$/.test(row.amountCentimes.trim())){try{return BigInt(row.amountCentimes.trim());}catch(_){return null;}}
+      if(typeof g.anasProfitMoneyToCents==='function'){const cents=g.anasProfitMoneyToCents(row.amount);return typeof cents==='bigint'&&cents>=0n?cents:null;}
+      const raw=String(row.amount??'').trim().replace(',','.'),match=/^([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(raw);
+      if(!match)return null;try{const cents=BigInt(match[1])*100n+BigInt((match[2]||'').padEnd(2,'0'));return cents;}catch(_){return null;}
     };
     const deltaOf=(row,amount)=>{
       const type=String(row.type||'');
