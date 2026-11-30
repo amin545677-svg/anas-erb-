@@ -13,6 +13,7 @@ class FakeElement {
   append(...nodes) { nodes.forEach(node => this.appendChild(node)); }
   appendChild(node) { this.children.push(node); return node; }
   setAttribute(name, value) { this.attributes[name] = String(value); }
+  getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null; }
   addEventListener(name, callback) { this.listeners[name] = callback; }
   remove() { this.removed = true; }
   focus() { this.focused = true; }
