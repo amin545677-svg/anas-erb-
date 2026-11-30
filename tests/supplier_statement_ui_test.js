@@ -87,7 +87,9 @@ function harness({ suppliers, supplierMovements }) {
 
 // Regression: filtered/reordered supplier cards must bind actions by stable ID, never array index.
 assert.match(fs.readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8'), /card\.setAttribute\('data-supplier-id', String\(s\.id \?\? ''\)\)/);
-assert.match(source, /forEach\(card=>\{const supplierId=card&&typeof card\.getAttribute==='function'\?card\.getAttribute\('data-supplier-id'\)/);
+assert.match(source, /const supplierId=card&&typeof card\.getAttribute==='function'\?card\.getAttribute\('data-supplier-id'\)/);
+assert.match(source, /new root\.MutationObserver\(\(\)=>decorateSupplierStatementActions\(\)\)/);
+assert.match(source, /observer\.observe\(container,\{childList:true,subtree:true\}\)/);
 assert.doesNotMatch(source, /forEach\(\(card,index\)=>\{const supplier=AppData\.suppliers\[index\]/);
 
 {
