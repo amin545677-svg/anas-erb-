@@ -239,3 +239,53 @@ test('cloud AI fails closed when the local safety engine is unavailable or throw
   assert.ok(tokenPath > catchGuard, 'Firebase token acquisition must remain after both fail-closed guards');
   assert.match(source, /لم يُرسل السؤال إلى أي خدمة سحابية/);
 });
+
+
+test('AI event stream accepts fragmented CRLF and multiline SSE data, but only completes on DONE', async () => {
+  const start = html.indexOf('async function anasAiReadEventStream(response,onDelta)');
+  const end = html.indexOf('\\n        // Ephemeral in-memory cache', start);
+  assert.ok(start >= 0 && end > start, 'stream reader must remain independently testable');
+  const helper = html.slice(start, end);
+  const readStream = vm.runInNewContext(helper + '\\nanasAiReadEventStream', { TextDecoder });
+  const payload = 'data: {"delta":"مرحبا "}\\r\\n\\r\\ndata: {"delta":\\n' +
+    'data: "بك"}\\r\\n\\r\\ndata: [DONE]\\r\\n\\r\\n';
+  const bytes = new TextEncoder().encode(payload);
+  const chunks = [bytes.slice(0, 13), bytes.slice(13, 31), bytes.slice(31, 55), bytes.slice(55)];
+  let index = 0;
+  const updates = [];
+  const response = { body: { getReader: () => ({
+    async read() { return index < chunks.length ? { done: false, value: chunks[index++] } : { done: true }; },
+    releaseLock() {}, async cancel() {}
+  }) } };
+  const answer = await readStream(response, value => updates.push(value));
+  assert.equal(answer, 'مرحبا بك');
+  assert.deepEqual(updates, ['مرحبا ', 'مرحبا بك']);
+});
+
+test('AI event stream rejects a partial answer when the DONE marker is missing', async () => {
+  const start = html.indexOf('async function anasAiReadEventStream(response,onDelta)');
+  const end = html.indexOf('\\n        // Ephemeral in-memory cache', start);
+  const readStream = vm.runInNewContext(html.slice(start, end) + '\\nanasAiReadEventStream', { TextDecoder });
+  const bytes = new TextEncoder().encode('data: {"delta":"إجابة مبتورة"}\\n\\n');
+  let index = 0, cancelled = false;
+  const response = { body: { getReader: () => ({
+    async read() { return index++ === 0 ? { done: false, value: bytes } : { done: true }; },
+    releaseLock() {}, async cancel() { cancelled = true; }
+  }) } };
+  await assert.rejects(readStream(response), /قبل علامة الاكتمال/);
+  assert.equal(cancelled, false, 'normal EOF is detected as incomplete without an active reader error');
+});
+
+test('AI event stream surfaces worker errors even after receiving a text delta', async () => {
+  const start = html.indexOf('async function anasAiReadEventStream(response,onDelta)');
+  const end = html.indexOf('\\n        // Ephemeral in-memory cache', start);
+  const readStream = vm.runInNewContext(html.slice(start, end) + '\\nanasAiReadEventStream', { TextDecoder });
+  const bytes = new TextEncoder().encode('data: {"delta":"جزء"}\\n\\ndata: {"error":"upstream failed"}\\n\\ndata: [DONE]\\n\\n');
+  let index = 0, cancelled = false;
+  const response = { body: { getReader: () => ({
+    async read() { return index++ === 0 ? { done: false, value: bytes } : { done: true }; },
+    releaseLock() {}, async cancel() { cancelled = true; }
+  }) } };
+  await assert.rejects(readStream(response), /upstream failed/);
+  assert.equal(cancelled, true);
+});
