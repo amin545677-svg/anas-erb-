@@ -3,7 +3,7 @@
 function parseCurrencyCentimes(value){
  if(typeof value!=='number'&&typeof value!=='string')return null;
  const raw=String(value).trim();
- if(raw.length>18||!/^\d+(?:\.\d{1,2})?$/.test(raw))return null;
+ if(!/^\d+(?:\.\d{1,2})?$/.test(raw))return null;
  const parts=raw.split('.');
  const whole=BigInt(parts[0]);
  const fraction=BigInt((parts[1]||'').padEnd(2,'0')||'0');
@@ -16,9 +16,8 @@ function buildSupplierStatement(supplierId,suppliers,movements){
  if(matches.length!==1) throw new Error(matches.length?'معرّف المورد مكرر':'المورد غير موجود');
  const rows=movements.filter(m=>m&&typeof m==='object'&&!Array.isArray(m)&&String(m.supplierId??'')===String(matches[0].id)).slice().sort((a,b)=>{
   const x=Date.parse(a.date||''),y=Date.parse(b.date||'');
-  if(!Number.isFinite(x)&&!Number.isFinite(y))return String(a.id??a.movementId??'').localeCompare(String(b.id??b.movementId??''));
-  if(!Number.isFinite(x))return 1;if(!Number.isFinite(y))return -1;
-  return x-y||String(a.id??a.movementId??'').localeCompare(String(b.id??b.movementId??''));
+  if(!Number.isFinite(x)&&!Number.isFinite(y))return String(a.id||'').localeCompare(String(b.id||''));
+  if(!Number.isFinite(x))return 1;if(!Number.isFinite(y))return -1;return x-y;
  });
  const totals={opening_balance:0,purchase:0,payment:0,return_credit:0},valid={opening_balance:true,purchase:true,payment:true,return_credit:true};
  const balanceCentimes=parseCurrencyCentimes(matches[0].balance??0);valid.balance=balanceCentimes!==null;
@@ -40,22 +39,16 @@ function buildSupplierStatement(supplierId,suppliers,movements){
 
 function showSupplierStatement(supplierId){
  const result=buildSupplierStatement(supplierId,AppData.suppliers,AppData.supplierMovements);
- const overlay=document.createElement('div');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','كشف حساب المورد');
+ const overlay=document.createElement('div');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
  overlay.style.cssText='position:fixed;inset:0;z-index:100000;background:#0f172a99;display:flex;align-items:center;justify-content:center;padding:12px;';
- const panel=document.createElement('section');panel.style.cssText='width:min(900px,100%);max-height:90vh;overflow:auto;background:var(--card-bg,#fff);color:var(--text-color,#111827);border:1px solid var(--border-color,#e2e8f0);border-radius:14px;padding:16px;';
+ const panel=document.createElement('section');panel.style.cssText='width:min(900px,100%);max-height:90vh;overflow:auto;background:white;color:#111827;border-radius:14px;padding:16px;';
  const title=document.createElement('h2');title.textContent='كشف حساب المورد: '+String(result.supplier.name||'مورد بلا اسم');
- const close=document.createElement('button');close.type='button';close.textContent='إغلاق';close.setAttribute('aria-label','إغلاق كشف حساب المورد');close.onclick=()=>overlay.remove();panel.append(title,close);
+ const close=document.createElement('button');close.type='button';close.textContent='إغلاق';close.onclick=()=>overlay.remove();panel.append(title,close);
  const money=n=>Number.isSafeInteger(n)?(n/100).toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' د.ج':'غير صالح';
- const status=document.createElement('p');
- status.textContent=result.valid.reconciliation?'حالة المطابقة: مطابق ✓':'حالة المطابقة: غير مطابق ⚠ — راجع القيود قبل اعتماد الرصيد';
- status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- status.setAttribute('data-supplier-reconciliation',result.valid.reconciliation?'matched':'mismatch');
- status.style.cssText='padding:10px 12px;border-radius:10px;border:1px solid var(--border-color,#e2e8f0);font-weight:700;';
- panel.appendChild(status);
- const summary=document.createElement('p');summary.textContent='الرصيد الحالي: '+money(result.balanceCentimes)+' | الرصيد المحسوب: '+money(result.expectedBalanceCentimes)+' | الرصيد الافتتاحي: '+money(result.totals.opening_balance)+' | المشتريات: '+money(result.totals.purchase)+' | التسديدات: '+money(result.totals.payment)+' | مرتجعات الشراء: '+money(result.totals.return_credit)+' | فرق المطابقة: '+money(result.varianceCentimes);panel.appendChild(summary);
+ const summary=document.createElement('p');summary.textContent='الرصيد الحالي: '+money(result.balanceCentimes)+' | الرصيد المحسوب: '+money(result.expectedBalanceCentimes)+' | الرصيد الافتتاحي: '+money(result.totals.opening_balance)+' | المشتريات: '+money(result.totals.purchase)+' | التسديدات: '+money(result.totals.payment)+' | مرتجعات الشراء: '+money(result.totals.return_credit)+' | فرق المطابقة: '+money(result.varianceCentimes);summary.setAttribute('data-supplier-reconciliation',result.valid.reconciliation?'matched':'mismatch');panel.appendChild(summary);
  const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;margin-top:12px;';
  const headings=['التاريخ','نوع الحركة','المرجع','المبلغ','ملاحظات'];const trh=document.createElement('tr');headings.forEach(v=>{const th=document.createElement('th');th.textContent=v;trh.appendChild(th);});table.appendChild(trh);
- result.rows.forEach(m=>{const tr=document.createElement('tr');[m.date||'—',m.type||'غير مصنف',m.referenceId||'—',money(parseCurrencyCentimes(m.amount)),m.note||'—'].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);td.style.cssText='padding:8px;border-top:1px solid var(--border-color,#e2e8f0);';tr.appendChild(td);});table.appendChild(tr);});
+ result.rows.forEach(m=>{const tr=document.createElement('tr');[m.date||'—',m.type||'غير مصنف',m.referenceId||'—',money(parseCurrencyCentimes(m.amount)),m.note||'—'].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);td.style.cssText='padding:8px;border-top:1px solid #e2e8f0;';tr.appendChild(td);});table.appendChild(tr);});
  panel.appendChild(table);overlay.appendChild(panel);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);close.focus();
 }
 const originalRenderSuppliersDebts=root.renderSuppliersDebts;
@@ -69,6 +62,7 @@ if(typeof originalRenderSuppliersDebts==='function'){
  };
 }
 root.showSupplierStatement=showSupplierStatement;
+
 root.anasBuildSupplierStatement=buildSupplierStatement;
 if(typeof module!=='undefined'&&module.exports)module.exports={buildSupplierStatement};
 })(typeof window!=='undefined'?window:globalThis);

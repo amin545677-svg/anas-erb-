@@ -142,3 +142,27 @@ test('cash ledger excludes legacy cheque and transfer entries even if they remai
   assert.equal(result.rows.length, 1);
   assert.equal(result.rows[0].reference, '—');
 });
+
+
+test('cash closing rejects missing or malformed opening balances and unknown cash movements', () => {
+  const { expectedClosingCash } = require('../cashbox-readonly-ledger.js');
+  assert.throws(() => expectedClosingCash('', [], []), /مفقودة أو غير صالحة/);
+  assert.throws(() => expectedClosingCash(undefined, [], []), /مفقودة أو غير صالحة/);
+  assert.throws(() => expectedClosingCash('10.00', [{ id:'BAD', amount:'1.00', type:'mystery' }]), /نوع حركة/);
+  assert.throws(() => expectedClosingCash('10.00', [{ id:'BAD', amount:'11.00', type:'subtract' }]), /تتجاوز رصيد/);
+  assert.equal(expectedClosingCash('10,00', [{ id:'IN', amount:'0,25', type:'add' }]), 1025);
+});
+
+test('daily close rejects impossible dates, malformed actual cash and missing prior-day balances', () => {
+  const { buildDailyCashClosing } = require('../cashbox-readonly-ledger.js');
+  assert.throws(() => buildDailyCashClosing([], '2026-02-30', '10.00'), /تاريخ الإغلاق/);
+  assert.throws(() => buildDailyCashClosing([], '2026-11-30', 'not-money'), /غير صالح/);
+  const rows = [
+    { id:'PRIOR', type:'add', amount:'1.00', date:'2026-11-29', balanceBeforeCentimes:1000, balanceAfterCentimes:null },
+    { id:'TODAY', type:'add', amount:'1.00', date:'2026-11-30', balanceBeforeCentimes:2000, balanceAfterCentimes:3000 }
+  ];
+  assert.throws(() => buildDailyCashClosing(rows, '2026-11-30', '30.00'), /يفتقد رصيداً موثقاً/);
+  assert.throws(() => buildDailyCashClosing([
+    { id:'BAD-DATE', type:'add', amount:'1.00', date:'2026-02-30', balanceBeforeCentimes:0, balanceAfterCentimes:100 }
+  ], '2026-03-01', '1.00'), /تاريخ حركة/);
+});

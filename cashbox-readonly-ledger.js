@@ -2,10 +2,19 @@
 'use strict';
 function parseCashCentimes(value){
  if((typeof value!=='number'&&typeof value!=='string')||String(value).trim()==='')return null;
- const match=/^(0|[1-9]\d*)(?:\.(\d{1,2}))?$/.exec(String(value).trim());
+ const raw=String(value).trim();
+ if((raw.match(/,/g)||[]).length>1||raw.includes('.')&&raw.includes(','))return null;
+ const normalized=raw.replace(',','.');
+ const match=/^(0|[1-9]\d*)(?:\.(\d{1,2}))?$/.exec(normalized);
  if(!match)return null;
  const cents=BigInt(match[1])*100n+BigInt((match[2]||'').padEnd(2,'0')||'0');
  return cents<=BigInt(Number.MAX_SAFE_INTEGER)?Number(cents):null;
+}
+function isValidCashDay(value){
+ const day=String(value||'');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;
+ const date=new Date(day+'T00:00:00.000Z');
+ return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day;
 }
 function buildCashLedger(movements,query='',filter='all'){
  if(!Array.isArray(movements))throw new TypeError('سجل الحركات النقدية غير صالح');
@@ -54,28 +63,29 @@ root.anasRenderCashLedger=renderCashLedgerUI;
 function expectedClosingCash(openingCash, cashMovements, bankMovements = []) {
  if (!Array.isArray(cashMovements)) throw new TypeError('سجل الحركات النقدية غير صالح');
  const toCents = value => {
-  const raw=String(value??'0').trim().replace(',','.');
-  const match=/^(0|[1-9]\d*)(?:\.(\d{1,2}))?$/.exec(raw);
-  if(!match)throw new TypeError('قيمة نقدية غير صالحة');
-  return BigInt(match[1])*100n+BigInt((match[2]||'').padEnd(2,'0'));
+  const cents=parseCashCentimes(value);
+  if(cents===null)throw new TypeError('قيمة نقدية مفقودة أو غير صالحة');
+  return BigInt(cents);
  };
  let total=toCents(openingCash);
- for(const movement of cashMovements){
-  if(!movement||typeof movement!=='object'||Array.isArray(movement))continue;
+ for(let index=0;index<cashMovements.length;index++){
+  const movement=cashMovements[index];
+  if(!movement||typeof movement!=='object'||Array.isArray(movement))throw new TypeError('سجل حركة نقدية غير صالح عند السطر '+(index+1));
   if(movement.cashImpact===false||(movement.paymentChannel&&movement.paymentChannel!=='cash'))continue;
-  if(movement.type!=='add'&&movement.type!=='subtract')continue;
+  if(movement.type!=='add'&&movement.type!=='subtract')throw new TypeError('نوع حركة نقدية غير معروف عند السطر '+(index+1));
   const amount=toCents(movement.amount);
   if(amount<=0n)throw new RangeError('حركة الصندوق يجب أن تكون أكبر من صفر');
   total+=movement.type==='add'?amount:-amount;
+  if(total<0n)throw new RangeError('حركة الصرف تتجاوز رصيد الصندوق عند السطر '+(index+1));
+  if(total>BigInt(Number.MAX_SAFE_INTEGER))throw new RangeError('رصيد الصندوق خارج المجال الآمن');
  }
  // Bank, cheque, card and transfer movements are intentionally excluded from physical cash.
  void bankMovements;
- if(total<0n||total>BigInt(Number.MAX_SAFE_INTEGER))throw new RangeError('رصيد الإقفال النقدي خارج المجال الآمن');
  return Number(total);
 }
 function buildDailyCashClosing(cashMovements,day,actualClosingCash){
  if(!Array.isArray(cashMovements))throw new TypeError('سجل الحركات النقدية غير صالح');
- if(!/^\d{4}-\d{2}-\d{2}$/.test(String(day||'')))throw new TypeError('تاريخ الإغلاق اليومي غير صالح');
+ if(!isValidCashDay(day))throw new TypeError('تاريخ الإغلاق اليومي غير صالح');
  const storedCents=value=>{
   if(typeof value==='bigint')return value>=0n&&value<=BigInt(Number.MAX_SAFE_INTEGER)?Number(value):null;
   if(typeof value==='number')return Number.isSafeInteger(value)&&value>=0?value:null;
@@ -90,8 +100,8 @@ function buildDailyCashClosing(cashMovements,day,actualClosingCash){
   const id=String(row.id??row.movementId??'');
   if(!id||seen.has(id))throw new Error('معرّف حركة نقدية مفقود أو مكرر');
   seen.add(id);
-  const date=String(row.date||'').slice(0,10);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('تاريخ حركة نقدية غير صالح');
+  const rawDate=String(row.date||'').trim(),date=rawDate.slice(0,10);
+  if(!isValidCashDay(date)||!(rawDate===date||/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?$/.test(rawDate))||!Number.isFinite(Date.parse(rawDate)))throw new Error('تاريخ حركة نقدية غير صالح');
   if(date<=day)rows.push({row,date,id,index});
  }
  rows.sort((a,b)=>Date.parse(a.row.date)-Date.parse(b.row.date)||a.index-b.index);
@@ -109,16 +119,23 @@ function buildDailyCashClosing(cashMovements,day,actualClosingCash){
    previous=expected;closing=after;
   }
   const prior=rows.filter(x=>x.date<day).at(-1),priorBalance=prior?storedCents(prior.row.balanceAfterCentimes):null;
+  if(prior&&priorBalance===null)throw new Error('إغلاق اليوم السابق يفتقد رصيداً موثقاً');
   if(priorBalance!==null&&priorBalance!==opening)throw new Error('رصيد افتتاح اليوم لا يطابق إغلاق اليوم السابق');
  }else{
   const prior=rows.filter(x=>x.date<day).at(-1),priorBalance=prior?storedCents(prior.row.balanceAfterCentimes):null;
+  if(prior&&priorBalance===null)throw new Error('إغلاق اليوم السابق يفتقد رصيداً موثقاً');
   if(priorBalance!==null)opening=closing=priorBalance;
-  else if(actualClosingCash!=null&&rows.length===0)opening=closing=parseCashCentimes(actualClosingCash);
-  else throw new Error('لا يوجد رصيد افتتاحي/ختامي موثق لهذا اليوم');
+  else if(actualClosingCash!=null&&rows.length===0){
+   const supplied=parseCashCentimes(actualClosingCash);
+   if(supplied===null)throw new TypeError('الرصيد الفعلي للإغلاق غير صالح');
+   opening=closing=supplied;
+  }else throw new Error('لا يوجد رصيد افتتاحي/ختامي موثق لهذا اليوم');
  }
+ if(opening===null||closing===null)throw new Error('رصيد افتتاح أو إغلاق اليوم غير موثق');
  const expected=BigInt(opening)+incoming-outgoing;
  if(expected<0n||expected>BigInt(Number.MAX_SAFE_INTEGER))throw new RangeError('رصيد الإغلاق خارج المجال الآمن');
  const expectedClosingCentimes=Number(expected),actual=actualClosingCash==null?closing:parseCashCentimes(actualClosingCash);
+ if(actualClosingCash!=null&&actual===null)throw new TypeError('الرصيد الفعلي للإغلاق غير صالح');
  return{day,openingBalanceCentimes:opening,incomingCentimes:Number(incoming),outgoingCentimes:Number(outgoing),expectedClosingCentimes,
   actualClosingCentimes:actual,varianceCentimes:actual===null?null:actual-expectedClosingCentimes,matches:actual!==null&&actual===expectedClosingCentimes,movementCount:todayRows.length};
 }
