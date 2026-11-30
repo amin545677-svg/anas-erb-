@@ -102,7 +102,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   const port=server.address().port;
   browser=await chromium.launch({headless:true,args:["--no-proxy-server","--proxy-bypass-list=*"]});
   context=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:"allow",viewport:{width:1365,height:900},locale:"fr-DZ"});
-  await context.addInitScript(({key,data})=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(data));window.__ANAS_ALLOW_V42_RUNTIME_ON_LOCALHOST__=true;},{key:DB_KEY,data:fixture()});
+  await context.addInitScript(({key,data})=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(data));localStorage.setItem("ANAS_ERP_WORKER_URL","https://anas-erp-firebase-snapshot-staging.amin545677.workers.dev");window.__ANAS_ALLOW_V42_RUNTIME_ON_LOCALHOST__=true;},{key:DB_KEY,data:fixture()});
   page=await context.newPage();
   const localOrigin="http://127.0.0.1:"+port;
   page.on("pageerror",e=>errors.push(e.stack||e.message));
@@ -186,7 +186,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
      contentType:"application/json",body:JSON.stringify(body)});
     return;
    }
-      if(url.hostname==="anas-erp-firebase-snapshot.amin545677.workers.dev"&&url.pathname==="/snapshot"){
+      if(url.hostname==="anas-erp-firebase-snapshot-staging.amin545677.workers.dev"&&url.pathname==="/snapshot"){
     await route.fallback();
     return;
    }
@@ -198,7 +198,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
    recordBlocked(request,"blocked by offline acceptance catch-all");
    await route.abort();
   });
-  await page.route("https://anas-erp-firebase-snapshot.amin545677.workers.dev/snapshot**",async route=>{
+  await page.route("https://anas-erp-firebase-snapshot-staging.amin545677.workers.dev/snapshot**",async route=>{
    const req=route.request(),method=req.method(),url=req.url(),requestHeaders=req.headers();
    const origin=requestHeaders.origin||"*";
    const corsHeaders={
