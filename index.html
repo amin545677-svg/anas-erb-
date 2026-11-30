@@ -12804,25 +12804,43 @@ function anasGetAiHubKpiMetrics(tabKey) {
             return {content,log};
         }
         async function anasAiReadEventStream(response,onDelta){
-            const reader=response.body.getReader(),decoder=new TextDecoder(); let buffer='',answer='';
+            const reader=response.body.getReader(),decoder=new TextDecoder();
+            let buffer='',answer='',completed=false;
+            const consumeBlock=block=>{
+                const lines=block.split(/\r?\n/);
+                const data=lines.filter(line=>line.startsWith('data:')).map(line=>line.slice(5).replace(/^ /,''));
+                if(!data.length)return;
+                const raw=data.join('\n').trim();
+                if(!raw)return;
+                if(raw==='[DONE]'){completed=true;return;}
+                let event;
+                try{event=JSON.parse(raw);}catch(_){throw new Error('وصلت رسالة بث غير صالحة من خادم الذكاء الاصطناعي.');}
+                if(event&&event.error)throw new Error(String(event.error));
+                if(event&&typeof event.delta==='string'){
+                    if(completed)throw new Error('وصل نص بعد علامة اكتمال البث.');
+                    answer+=event.delta;
+                    if(onDelta)onDelta(answer);
+                }
+            };
             try{
                 while(true){
-                    const part=await reader.read(); if(part.done)break;
+                    const part=await reader.read();
+                    if(part.done)break;
                     buffer+=decoder.decode(part.value,{stream:true});
-                    const blocks=buffer.split(/\r?\n\r?\n/); buffer=blocks.pop()||'';
-                    for(const block of blocks){
-                        const line=block.split(/\r?\n/).find(v=>v.startsWith('data:')); if(!line)continue;
-                        const raw=line.slice(5).trim(); if(!raw||raw==='[DONE]')continue;
-                        let event; try{event=JSON.parse(raw)}catch(_){continue;}
-                        if(event.error)throw new Error(event.error);
-                        if(typeof event.delta==='string'){answer+=event.delta;if(onDelta)onDelta(answer);}
-                    }
+                    const blocks=buffer.split(/\r?\n\r?\n/);
+                    buffer=blocks.pop()||'';
+                    for(const block of blocks)consumeBlock(block);
                 }
+                buffer+=decoder.decode();
+                if(buffer.trim())consumeBlock(buffer);
+            }catch(error){
+                try{await reader.cancel(error);}catch(_){}
+                throw error;
             }finally{reader.releaseLock();}
-            if(!answer.trim())throw new Error('انتهى البث دون وصول نص من المساعد.');
+            if(!completed)throw new Error('انقطع بث الإجابة قبل علامة الاكتمال؛ لم تُعتمد الإجابة الجزئية. أعد المحاولة.');
+            if(!answer.trim())throw new Error('اكتمل البث دون وصول نص من المساعد.');
             return answer.trim();
         }
-
         // Ephemeral in-memory cache only: never persist prompts or business context to browser storage.
         const anasAiAnswerCache=new Map();
         function anasAiLocalFallback(question){
