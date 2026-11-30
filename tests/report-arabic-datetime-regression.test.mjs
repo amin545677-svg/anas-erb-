@@ -205,7 +205,7 @@ test('store movement invoice table uses the same cash-paid precedence and centim
   anasIsApprovedReportInvoice:()=>true,
   anasProfitMoneyToCents:value=>{
    if(typeof value!=='number'&&typeof value!=='string')return null;
-   const m=/^(-?)(\d+)(?:\\.(\d{1,2}))?$/.exec(String(value).trim().replace(',','.'));
+   const m=/^(-?)([0-9]+)(?:[.]([0-9]{1,2}))?$/.exec(String(value).trim().replace(',','.'));
    if(!m)return null;
    const cents=BigInt(m[2])*100n+BigInt((m[3]||'').padEnd(2,'0'));
    return m[1]==='-'?-cents:cents;
