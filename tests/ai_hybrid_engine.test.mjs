@@ -102,3 +102,16 @@ test('incomplete daily invoice totals are explicitly marked partial',()=>{
  assert.match(answer.text,/المؤكدة \(جزئية\)/);
  assert.match(answer.text,/تعذر قراءة إجمالي 1 فاتورة/);
 });
+
+test('AI center metrics disclose partial daily profit when invoice profit fields are missing',()=>{
+ const now=new Date(),key=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ const target={children:[],replaceChildren(){this.children=[];},append(child){this.children.push(child);}};
+ const previousDocument=global.document;
+ global.document={getElementById:id=>id==='metrics-test'?target:null,createElement:tag=>({tag,children:[],style:{},append(...items){this.children.push(...items);}})};
+ try {
+  assert.equal(engine.renderMetrics('metrics-test',{invoices:[{date:key,total:100,profit:20},{date:key,total:50}]}),true);
+  const profitCard=target.children.find(card=>card.children[0]?.textContent==='صافي ربح اليوم (جزئي)');
+  assert.ok(profitCard,'partial profit must not be labelled as a complete daily total');
+  assert.match(profitCard.children[1].textContent,/فاتورة غير مكتملة/);
+ } finally { if(previousDocument===undefined) delete global.document; else global.document=previousDocument; }
+});
