@@ -512,7 +512,7 @@
       ? amountCents({value:explicitBalance},['value'])
       : (cashCents===null||expenseCents===null?null:cashCents-expenseCents);
     return{sales,purchases,expenses,metrics:[
-      ['صافي المبيعات',currency(netSalesCents)],['المحصّل',currency(cashCents)],['الآجل',currency(creditCents)],
+      ['صافي المبيعات',currency(netSalesCents)],['المدفوع عند البيع',currency(cashCents)],['الآجل',currency(creditCents)],
       ['المشتريات',currency(purchaseCents)],['المصروفات',currency(expenseCents)],['رصيد الصندوق',currency(balanceCents)]
     ]};
   }
@@ -713,13 +713,191 @@
     const max=Math.max(1,...metrics.filter(m=>Number.isFinite(m[1])).map(m=>Math.abs(m[1])));
     const chart=chartMode?'<svg viewBox="0 0 640 220" role="img" aria-label="مخطط حركة المتجر" style="width:100%;height:auto"><line x1="18" y1="178" x2="622" y2="178" stroke="#94a3b8"/>'+metrics.map((m,i)=>{const valid=Number.isFinite(m[1]),h=valid?Math.max(3,Math.abs(m[1])/max*132):3,x=32+i*99;return '<rect x="'+x+'" y="'+(176-h)+'" width="54" height="'+h+'" rx="5" fill="'+(valid?'#1d4ed8':'#dc2626')+'"/><text x="'+(x+27)+'" y="202" text-anchor="middle" font-size="10" fill="currentColor">'+esc(valid?m[0]:m[0]+' (غير صالح)')+'</text>';}).join('')+'</svg>':'';
     const invoices=sales.map(r=>{const total=val(r,['total','grandTotal','amount']),paid=val(r,['cashPaid','cash','paid','paidAmount']),due=val(r,['debt','remaining','remainingAmount','due']);return[r.id||r.invoiceId||'',reportRecordDate(r)||'',total===null?'غير صالح':total,paid===null?'غير صالح':paid,due===null?'غير صالح':Math.max(0,due)];});
-    const table='<div style="overflow:auto"><table style="width:100%;min-width:520px;border-collapse:collapse"><thead><tr>'+['رقم الفاتورة','التاريخ','الإجمالي','المدفوع','المتبقي'].map(x=>'<th style="padding:8px;background:#e2e8f0;color:#0f172a">'+x+'</th>').join('')+'</tr></thead><tbody>'+invoices.map(row=>'<tr>'+row.map(x=>'<td style="padding:7px;border-bottom:1px solid #cbd5e1">'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+    const table='<div style="overflow:auto"><table style="width:100%;min-width:520px;border-collapse:collapse"><thead><tr>'+['رقم الفاتورة','التاريخ','الإجمالي','المدفوع عند البيع','المتبقي'].map(x=>'<th style="padding:8px;background:#e2e8f0;color:#0f172a">'+x+'</th>').join('')+'</tr></thead><tbody>'+invoices.map(row=>'<tr>'+row.map(x=>'<td style="padding:7px;border-bottom:1px solid #cbd5e1">'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
     title.textContent=chartMode?'حركة المتجر - رسم بياني':'حركة المتجر';
     content.innerHTML='<div class="anas-store-movement-report"><div class="anas-store-movement-kpis">'+metrics.map(m=>'<div class="anas-store-kpi"><span>'+m[0]+'</span><strong>'+fmt(m[1])+'</strong></div>').join('')+'</div>'+chart+table+'<div class="anas-store-report-actions"><button type="button" data-store-print>طباعة التقرير</button><button type="button" data-store-csv>تصدير CSV</button></div></div>';
     modal.classList.add('active');
     content.querySelector('[data-store-print]').addEventListener('click',()=>{const w=g.open('','_blank');if(!w)return;w.document.write('<!doctype html><html dir="rtl"><meta charset="utf-8"><body>'+content.innerHTML+'</body></html>');w.document.close();w.print();});
     content.querySelector('[data-store-csv]').addEventListener('click',()=>{const csv=[['رقم الفاتورة','التاريخ','الإجمالي','المدفوع','المتبقي'],...invoices].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=g.document.createElement('a');a.href=url;a.download='store-movement-report.csv';a.click();URL.revokeObjectURL(url);});
     return true;
+  }
+
+  function reportQuantityMicroUnits(row){
+    if(!row||typeof row!=='object')return null;
+    const key=row.quantityMicroUnits!==undefined&&row.quantityMicroUnits!==null&&row.quantityMicroUnits!==''?'quantityMicroUnits':
+      (row.qty!==undefined&&row.qty!==null&&row.qty!==''?'qty':(row.quantity!==undefined&&row.quantity!==null&&row.quantity!==''?'quantity':null));
+    if(!key)return null;
+    const raw=String(row[key]).trim().replace(',','.');
+    if(key==='quantityMicroUnits'){
+      if(!/^[+-]?\\d+$/.test(raw))return null;
+      try{return BigInt(raw);}catch(_){return null;}
+    }
+    const match=/^([+-]?)(\\d+)(?:\\.(\\d{1,6}))?$/.exec(raw);
+    if(!match)return null;
+    try{
+      const units=BigInt(match[2])*1000000n+BigInt((match[3]||'').padEnd(6,'0'));
+      return match[1]==='-'?-units:units;
+    }catch(_){return null;}
+  }
+  function reportQuantityText(units){
+    if(typeof units!=='bigint')return 'غير صالح';
+    const negative=units<0n,absolute=negative?-units:units,whole=(absolute/1000000n).toLocaleString('fr-DZ');
+    const fraction=(absolute%1000000n).toString().padStart(6,'0').replace(/0+$/,'');
+    return(negative?'−':'')+whole+(fraction?','+fraction:'');
+  }
+  function reportMovementDirection(row,quantityUnits){
+    const direction=String(row&&row.direction||'').trim().toLowerCase();
+    if(['out','debit','subtract','decrease'].includes(direction))return -1;
+    if(['in','credit','add','increase'].includes(direction))return 1;
+    const type=String(row&&(row.type||row.movementType)||'').trim().toUpperCase();
+    if(/SALE_OUT|PURCHASE_RETURN|TRANSFER_OUT|DAMAGE|SCRAP|WASTE|(^|_)OUT$/.test(type))return -1;
+    if(/PURCHASE_IN|SALE_RETURN|TRANSFER_IN|RETURN_IN|(^|_)IN$/.test(type))return 1;
+    return quantityUnits<0n?-1:1;
+  }
+  function buildProductKardexRows(data,range){
+    const state=data&&typeof data==='object'?data:{},arr=key=>Array.isArray(state[key])?state[key]:[];
+    const products=arr('products'),stockRows=arr('stockMovements'),inventoryRows=arr('inventoryMovements');
+    const canonical=[...stockRows,...inventoryRows],movements=[],seenIds=new Set(),linkedRefs=new Set();
+    const refKey=(type,id)=>String(type||'').trim().toLowerCase()+'|'+String(id??'');
+    for(const row of canonical)if(row&&row.referenceType&&row.referenceId!=null)linkedRefs.add(refKey(row.referenceType,row.referenceId));
+    let invalidRows=0;
+    const addMove=(row,kind,explicitSign=null,fallbackDay=null)=>{
+      if(!row||typeof row!=='object'){invalidRows++;return;}
+      const pid=row.productId??row.product_id??row.itemId??row.idProduct??row.product?.id;
+      const day=reportRecordDate(row)||fallbackDay;
+      const quantity=reportQuantityMicroUnits(row);
+      if(pid==null||!day||quantity===null){invalidRows++;return;}
+      const identity=row.id??row.movementId;
+      if(identity!=null){const key=String(identity);if(seenIds.has(key))return;seenIds.add(key);}
+      const sign=explicitSign===null?reportMovementDirection(row,quantity):explicitSign;
+      const absolute=quantity<0n?-quantity:quantity;
+      movements.push({pid:String(pid),date:day,kind,delta:BigInt(sign)*absolute,ref:row.invoiceId||row.referenceId||row.id||row.movementId||'—'});
+    };
+    canonical.forEach(row=>{
+      const kind=row&&(row.type||row.movementType)||'حركة مخزون';
+      addMove(row,kind,null,null);
+    });
+    const approved=typeof g.anasIsApprovedReportInvoice==='function'?g.anasIsApprovedReportInvoice:row=>{
+      if(!row||typeof row!=='object'||Array.isArray(row))return false;
+      const status=String(row.status||'').trim().toUpperCase();
+      return row.cancelled!==true&&row.isCancelled!==true&&row.reversed!==true&&row.approved!==false&&row.isApproved!==false&&row.posted!==false&&
+        !['CANCELLED','CANCELED','VOID','VOIDED','DRAFT','PENDING','AWAITING_APPROVAL','UNCONFIRMED','REJECTED','REVERSED','DELETED','PENDING_APPROVAL','UNAPPROVED'].includes(status);
+    };
+    arr('purchases').filter(approved).forEach(p=>{
+      if(p.id!=null&&linkedRefs.has(refKey('purchase_invoice',p.id)))return;
+      const parentDay=reportRecordDate(p),items=Array.isArray(p.items)&&p.items.length?p.items:(Array.isArray(p.products)?p.products:[]);
+      items.forEach(item=>addMove({...item,productId:item.productId??item.product_id??item.id},'فاتورة شراء',1,parentDay));
+    });
+    arr('invoices').filter(approved).forEach(p=>{
+      if(p.id!=null&&linkedRefs.has(refKey('sales_invoice',p.id)))return;
+      const parentDay=reportRecordDate(p),items=Array.isArray(p.items)?p.items:[];
+      items.forEach(item=>addMove({...item,productId:item.productId??item.product_id??item.id},'مبيعات POS',-1,parentDay));
+    });
+    arr('returns').filter(row=>{
+      if(!row||row.status!=='POSTED')return false;
+      const type=String(row.returnType||'').toUpperCase();
+      if(type==='SALE_RETURN')return !row.originalInvoiceType||row.originalInvoiceType==='sales_invoice';
+      if(type==='PURCHASE_RETURN')return !row.originalInvoiceType||row.originalInvoiceType==='purchase_invoice';
+      return false;
+    }).forEach(row=>{
+      const returnId=row.returnId??row.id;
+      if(returnId!=null&&canonical.some(m=>String(m&&m.referenceId??'')===String(returnId)))return;
+      const type=String(row.returnType).toUpperCase(),parentDay=reportRecordDate(row);
+      (Array.isArray(row.items)?row.items:[]).forEach(item=>addMove({...item,productId:item.productId??item.product_id??item.id},type==='SALE_RETURN'?'مرتجع مبيعات':'مرتجع مشتريات',type==='SALE_RETURN'?1:-1,parentDay));
+    });
+    const transferRows=arr('warehouseTransfers').length?arr('warehouseTransfers'):arr('transfers');
+    transferRows.forEach(row=>{
+      const id=row&&row.id;if(id!=null&&canonical.some(m=>String(m&&m.referenceId??'')===String(id)))return;
+      const parentDay=reportRecordDate(row),sign=String(row&&row.direction||'').toLowerCase()==='out'?-1:1;
+      (Array.isArray(row&&row.items)?row.items:[]).forEach(item=>addMove({...item,productId:item.productId??item.product_id??item.id},sign<0?'تحويل صادر':'تحويل وارد',sign,parentDay));
+    });
+    const adjustmentRows=arr('stockAdjustments').length?arr('stockAdjustments'):arr('damagedStock');
+    adjustmentRows.forEach(row=>addMove(row,row.type||'تالف/تسوية',String(row.direction||'').toLowerCase()==='in'?1:-1));
+    const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to),rows=[];
+    for(const product of products){
+      const all=movements.filter(m=>m.pid===String(product.id)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.ref).localeCompare(String(b.ref)));
+      const before=all.filter(m=>from&&m.date<from),current=all.filter(m=>(!from||m.date>=from)&&(!to||m.date<=to));
+      let balance=before.reduce((sum,m)=>sum+m.delta,0n);
+      if(from&&before.length)rows.push([product.name||product.id,from,'رصيد افتتاحي قبل الفترة','—','—',reportQuantityText(balance)]);
+      current.forEach(m=>{balance+=m.delta;rows.push([product.name||product.id,m.date,m.kind,m.ref,reportQuantityText(m.delta),reportQuantityText(balance)]);});
+    }
+    return{rows,movements,invalidRows};
+  }
+  g.anasBuildProductKardexRows=buildProductKardexRows;
+  function renderProductKardexReport(title){
+    if(typeof g.applyReportDateRange==='function'&&!g.applyReportDateRange())return false;
+    const data=g.AppData||{},range=typeof g.getReportRange==='function'?g.getReportRange():{from:'',to:''};
+    const result=buildProductKardexRows(data,range),escape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    const titleNode=g.document&&g.document.getElementById('customReportTitle'),content=g.document&&g.document.getElementById('customReportContent'),modal=g.document&&g.document.getElementById('customReportModal');
+    if(!titleNode||!content||!modal)return false;
+    titleNode.textContent=title;
+    const headers=['المنتج','التاريخ','نوع الحركة','المرجع','داخل/خارج','الرصيد التراكمي'];
+    content.innerHTML='<div class="anas-product-kardex-report"><p class="anas-report-source-note">مصدر البيانات: دفاتر حركات المخزون، مع استكمال الفواتير القديمة غير المرتبطة بحركة مخزون موثقة. تُمنع مضاعفة الفاتورة إذا وُجد قيد مخزني مرتبط بها.</p>'+
+      (result.rows.length?'<div style="overflow:auto;max-width:100%"><table><thead><tr>'+headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+result.rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escape(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>لا توجد حركات مخزنية موثقة مطابقة للفترة.</p>')+
+      (result.invalidRows?'<p class="anas-report-integrity-warning">سجلات مخزون مستبعدة بسبب نقص الصنف أو التاريخ أو الكمية: '+result.invalidRows+'</p>':'')+'</div>';
+    modal.classList.add('active');
+    const search=g.document.getElementById('anasReportSearch');if(search)search.value='';
+    if(typeof g.anasFilterCurrentReport==='function')g.anasFilterCurrentReport('');
+    return result;
+  }
+  function buildSupplierStatementReportRows(data,range){
+    const state=data&&typeof data==='object'?data:{},suppliers=Array.isArray(state.suppliers)?state.suppliers:[],movements=Array.isArray(state.supplierMovements)?state.supplierMovements:[];
+    const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to),ids=new Set([...suppliers.map(s=>String(s&&s.id??'')),...movements.map(m=>String(m&&m.supplierId??''))].filter(Boolean));
+    const rows=[];let invalidRows=0;
+    const amountOf=row=>{
+      if(Number.isSafeInteger(row.amountCentimes))return BigInt(row.amountCentimes);
+      if(typeof row.amountCentimes==='string'&&/^-?\\d+$/.test(row.amountCentimes.trim())){try{return BigInt(row.amountCentimes.trim());}catch(_){return null;}}
+      if(typeof g.anasProfitMoneyToCents==='function'){const cents=g.anasProfitMoneyToCents(row.amount);return typeof cents==='bigint'?cents:null;}
+      const raw=String(row.amount??'').trim().replace(',','.'),match=/^(-?)(\\d+)(?:\\.(\\d{1,2}))?$/.exec(raw);
+      if(!match)return null;try{const cents=BigInt(match[2])*100n+BigInt((match[3]||'').padEnd(2,'0'));return match[1]==='-'?-cents:cents;}catch(_){return null;}
+    };
+    const deltaOf=(row,amount)=>{
+      const type=String(row.type||'');
+      if(type==='payment'||type==='return_credit')return -amount;
+      if(type==='purchase'||type==='opening_balance')return amount;
+      if(type==='adjustment'&&String(row.direction||'').toLowerCase()==='credit')return -amount;
+      if(type==='adjustment'&&String(row.direction||'').toLowerCase()==='debit')return amount;
+      return null;
+    };
+    const fmt=value=>{const n=value<0n?-value:value;return(value<0n?'−':'')+(n/100n).toLocaleString('fr-DZ')+','+(n%100n).toString().padStart(2,'0')+' د.ج';};
+    for(const id of ids){
+      const supplier=suppliers.find(s=>String(s&&s.id??'')===id),all=movements.filter(m=>String(m&&m.supplierId??'')===id);
+      const seen=new Set(),dated=[];
+      for(const row of all){
+        const identity=row.id??row.movementId;
+        if(identity!=null){const key=String(identity);if(seen.has(key)){invalidRows++;continue;}seen.add(key);}
+        const day=reportRecordDate(row);if(!day){invalidRows++;continue;}
+        const amount=amountOf(row),delta=amount===null?null:deltaOf(row,amount);
+        if(delta===null){invalidRows++;dated.push({row,day,amount:null,delta:null});}
+        else dated.push({row,day,amount,delta});
+      }
+      const before=dated.filter(x=>from&&x.day<from),current=dated.filter(x=>(!from||x.day>=from)&&(!to||x.day<=to)).sort((a,b)=>a.day.localeCompare(b.day)||String(a.row.id||a.row.movementId||'').localeCompare(String(b.row.id||b.row.movementId||'')));
+      let balance=before.reduce((sum,x)=>sum+(x.delta??0n),0n);
+      if(from&&before.length)rows.push([supplier?.name||all[0]?.supplierName||'—','رصيد افتتاحي','—',from,fmt(balance),fmt(balance)]);
+      current.forEach(x=>{
+        const row=x.row,label=row.type==='purchase'?'فاتورة شراء':row.type==='payment'?'تسديد':row.type==='return_credit'?'مرتجع شراء / إشعار دائن':row.type==='opening_balance'?'رصيد افتتاحي':'تسوية';
+        if(x.delta===null){rows.push([supplier?.name||row.supplierName||'—',label,row.referenceId||row.id||'—',x.day,'قيمة غير صالحة',fmt(balance)]);return;}
+        balance+=x.delta;rows.push([supplier?.name||row.supplierName||'—',label,row.referenceId||row.id||'—',x.day,fmt(x.amount),fmt(balance)]);
+      });
+    }
+    return{rows,invalidRows};
+  }
+  g.anasBuildSupplierStatementReportRows=buildSupplierStatementReportRows;
+  function renderSupplierStatementReport(title){
+    if(typeof g.applyReportDateRange==='function'&&!g.applyReportDateRange())return false;
+    const data=g.AppData||{},range=typeof g.getReportRange==='function'?g.getReportRange():{from:'',to:''},result=buildSupplierStatementReportRows(data,range);
+    const escape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    const titleNode=g.document&&g.document.getElementById('customReportTitle'),content=g.document&&g.document.getElementById('customReportContent'),modal=g.document&&g.document.getElementById('customReportModal');
+    if(!titleNode||!content||!modal)return false;
+    titleNode.textContent=title;
+    const headers=['المورد','نوع الحركة','المرجع','التاريخ','المبلغ','الرصيد التراكمي'];
+    content.innerHTML='<div class="anas-supplier-statement-report"><p class="anas-report-source-note">مصدر البيانات: AppData.supplierMovements. مرتجعات الشراء والإشعارات الدائنة تُخصم من رصيد المورد.</p>'+
+      (result.rows.length?'<div style="overflow:auto;max-width:100%"><table><thead><tr>'+headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+result.rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escape(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>لا توجد حركات موردين موثقة مطابقة للفترة.</p>')+
+      (result.invalidRows?'<p class="anas-report-integrity-warning">سجلات موردين مستبعدة أو غير صالحة للمراجعة: '+result.invalidRows+'</p>':'')+'</div>';
+    modal.classList.add('active');
+    const search=g.document.getElementById('anasReportSearch');if(search)search.value='';
+    if(typeof g.anasFilterCurrentReport==='function')g.anasFilterCurrentReport('');
+    return result;
   }
   function hookShowReportDetails(){
     const current=g.showReportDetails;
@@ -728,6 +906,8 @@
     const wrapped=function(title){
       scheduleDomRepairs();
       if(title==='تقرير مصادقة حساب العميل'||title==='مصادقة حساب العميل')return renderCustomerReconciliationReport(title);
+      if(title==='تقرير بحركة منتج'||title==='حركة منتج')return renderProductKardexReport(title);
+      if(title==='كشف حساب المورد'||title==='كشف حساب مورد')return renderSupplierStatementReport(title);
       if(title==='حركة المتجر'||title==='حركة المتجر - رسم بياني')return renderStoreMovementReport(title.includes('رسم بياني'));
       const result=withNormalizedReportInvoices(()=>original.apply(this,arguments),this,arguments);
       scheduleDomRepairs();

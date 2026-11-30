@@ -52,3 +52,44 @@ test('product kardex excludes cancelled, reversed, draft and unposted invoices t
  assert.match(source,/AppData\.invoices\|\|\[\]\)\.filter\(anasIsApprovedReportInvoice\)/);
  assert.doesNotMatch(source,/status==='cancelled'\|\|p\.status==='CANCELLED'/);
 });
+
+const runtime = fs.readFileSync('anas-live-status.js', 'utf8');
+const reportWindow = {
+  document: { getElementById: () => null, addEventListener: () => {} },
+  navigator: { onLine: true },
+  addEventListener: () => {},
+  showReportDetails: () => 'original'
+};
+vm.runInNewContext(runtime, { window: reportWindow, BigInt, Map, Set, Date, String, Number, Object, Array, Math, JSON, RegExp });
+
+test('runtime kardex counts linked sale/purchase stock movements once and normalizes return quantities',()=>{
+ const result=reportWindow.anasBuildProductKardexRows({
+  products:[{id:'P1',name:'منتج'}],
+  stockMovements:[
+   {id:'SM-PUR',productId:'P1',qty:5,type:'PURCHASE_IN',referenceType:'purchase_invoice',referenceId:'PUR-1',date:'2026-01-01'},
+   {id:'SM-SALE',productId:'P1',qty:-2,type:'SALE_OUT',referenceType:'sales_invoice',referenceId:'INV-1',date:'2026-01-02'}
+  ],
+  purchases:[{id:'PUR-1',ledgerVersion:1,date:'2026-01-01',items:[{productId:'P1',qty:5}]}],
+  invoices:[{id:'INV-1',date:'2026-01-02',items:[{productId:'P1',qty:2}]}],
+  returns:[
+   {returnId:'RET-QTY',status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',date:'2026-01-03',items:[{productId:'P1',quantity:'0.5'}]},
+   {returnId:'RET-MICRO',status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',date:'bad',createdAt:'2026-01-04',items:[{productId:'P1',quantityMicroUnits:2500000}]}
+  ]
+ },{from:'',to:''});
+ assert.deepEqual(result.movements.map(row=>row.delta),[5000000n,-2000000n,500000n,2500000n]);
+ assert.deepEqual(result.movements.map(row=>row.date),['2026-01-01','2026-01-02','2026-01-03','2026-01-04']);
+ assert.equal(result.rows.at(-1)[5],'6');
+});
+test('runtime supplier report subtracts return_credit and preserves exact opening balance',()=>{
+ const result=reportWindow.anasBuildSupplierStatementReportRows({
+  suppliers:[{id:'S1',name:'مورد'}],
+  supplierMovements:[
+   {id:'P',supplierId:'S1',type:'purchase',amount:100,date:'2026-01-01'},
+   {id:'PAY',supplierId:'S1',type:'payment',amount:20,date:'2026-01-02'},
+   {id:'RET',supplierId:'S1',type:'return_credit',amount:10,date:'bad',createdAt:'2026-01-03'}
+  ]
+ },{from:'2026-01-02',to:'2026-01-03'});
+ assert.equal(result.rows.length,3);
+ assert.match(result.rows.at(-1)[5],/^70,00 د\.ج$/);
+ assert.equal(result.invalidRows,0);
+});
