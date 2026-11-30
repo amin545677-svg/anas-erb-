@@ -105,7 +105,7 @@ test('incomplete daily invoice totals are explicitly marked partial',()=>{
 
 test('AI center metrics disclose partial daily profit when invoice profit fields are missing',()=>{
  const now=new Date(),key=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
- const target={children:[],replaceChildren(){this.children=[];},append(child){this.children.push(child);}};
+ const target={children:[],style:{},replaceChildren(){this.children=[];},append(child){this.children.push(child);}};
  const previousDocument=global.document;
  global.document={getElementById:id=>id==='metrics-test'?target:null,createElement:tag=>({tag,children:[],style:{},append(...items){this.children.push(...items);}})};
  try {
