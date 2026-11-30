@@ -106,6 +106,8 @@ function buildDailyCashClosing(cashMovements,day,actualClosingCash){
  }
  rows.sort((a,b)=>Date.parse(a.row.date)-Date.parse(b.row.date)||a.index-b.index);
  const todayRows=rows.filter(x=>x.date===day);let opening=null,closing=null,incoming=0n,outgoing=0n,previous=null;
+ const prior=rows.filter(x=>x.date<day).at(-1),priorBalance=prior?storedCents(prior.row.balanceAfterCentimes):null;
+ if(prior&&priorBalance===null)throw new Error('إغلاق اليوم السابق يفتقد رصيداً موثقاً');
  if(todayRows.length){
   for(const entry of todayRows){
    const before=storedCents(entry.row.balanceBeforeCentimes),after=storedCents(entry.row.balanceAfterCentimes),amount=parseCashCentimes(entry.row.amount);
@@ -118,12 +120,8 @@ function buildDailyCashClosing(cashMovements,day,actualClosingCash){
    if(entry.row.type==='add')incoming+=amountBig;else outgoing+=amountBig;
    previous=expected;closing=after;
   }
-  const prior=rows.filter(x=>x.date<day).at(-1),priorBalance=prior?storedCents(prior.row.balanceAfterCentimes):null;
-  if(prior&&priorBalance===null)throw new Error('إغلاق اليوم السابق يفتقد رصيداً موثقاً');
   if(priorBalance!==null&&priorBalance!==opening)throw new Error('رصيد افتتاح اليوم لا يطابق إغلاق اليوم السابق');
  }else{
-  const prior=rows.filter(x=>x.date<day).at(-1),priorBalance=prior?storedCents(prior.row.balanceAfterCentimes):null;
-  if(prior&&priorBalance===null)throw new Error('إغلاق اليوم السابق يفتقد رصيداً موثقاً');
   if(priorBalance!==null)opening=closing=priorBalance;
   else if(actualClosingCash!=null&&rows.length===0){
    const supplied=parseCashCentimes(actualClosingCash);
