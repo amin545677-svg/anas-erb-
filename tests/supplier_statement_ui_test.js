@@ -119,6 +119,50 @@ assert.doesNotMatch(source, /forEach\(\(card,index\)=>\{const supplier=AppData\.
 console.log('Supplier statement UI tests passed');
 
 {
+  const container = new FakeElement('div');
+  const body = new FakeElement('body');
+  const cards = ['S-2', 'S-1'].map(id => {
+    const card = new FakeElement('article');
+    card.setAttribute('data-supplier-id', id);
+    card.querySelector = selector => card.children.find(child => child.attributes?.['data-supplier-statement'] === 'true') || null;
+    return card;
+  });
+  container.children = cards;
+  const ctx = {
+    AppData: {
+      suppliers: [
+        { id: 'S-1', name: 'المورد الأول', balance: '5.00' },
+        { id: 'S-2', name: 'المورد الثاني', balance: '7.00' }
+      ],
+      supplierMovements: [
+        { id: 'M-1', supplierId: 'S-1', type: 'opening_balance', amount: '5.00', date: '2026-01-01' },
+        { id: 'M-2', supplierId: 'S-2', type: 'opening_balance', amount: '7.00', date: '2026-01-01' }
+      ]
+    },
+    document: {
+      body,
+      createElement: tag => new FakeElement(tag),
+      getElementById: id => id === 'suppDebtsContainer' ? container : null
+    },
+    renderSuppliersDebts() {},
+    Date, Math, String, Number, Object, Array
+  };
+  vm.createContext(ctx);
+  vm.runInContext(source, ctx, { timeout: 1500 });
+  ctx.renderSuppliersDebts();
+  assert.equal(cards[0].children.length, 1, 'each rendered supplier card must receive a statement action');
+  assert.equal(cards[1].children.length, 1, 'each rendered supplier card must receive a statement action');
+  const action = cards[0].children[0];
+  assert.equal(action.attributes['data-supplier-statement'], 'true');
+  action.onclick();
+  assert.equal(body.children.length, 1);
+  assert.match(body.children[0].textContent, /المورد الثاني/, 'statement action must resolve the stable supplier ID attached to its card');
+  assert.doesNotMatch(body.children[0].textContent, /المورد الأول/, 'filtered/reordered card must never use the supplier array index');
+  console.log('PASS: supplier cards receive working statement actions bound by stable supplier ID after reordering');
+}
+
+
+{
   const result = buildSupplierStatement('S1', [{ id: 'S1', name: 'مورد', balance: 8 }], [
     { id: 'P1', supplierId: 'S1', type: 'purchase', amount: 12.5, date: '2026-01-01' },
     { id: 'M1', supplierId: 'S1', type: 'payment', amount: 4.5, date: '2026-01-02' }
