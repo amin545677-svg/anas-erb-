@@ -12,6 +12,10 @@ class FakeElement {
   constructor(tag) { this.tagName = tag; this.children = []; this.attributes = {}; this.style = {}; this.listeners = {}; this._text = ''; }
   append(...nodes) { nodes.forEach(node => this.appendChild(node)); }
   appendChild(node) { this.children.push(node); return node; }
+  querySelector(selector) {
+    if (selector === '[data-supplier-statement]') return this.children.find(child => child.attributes?.['data-supplier-statement'] === 'true') || null;
+    return null;
+  }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null; }
   addEventListener(name, callback) { this.listeners[name] = callback; }
@@ -154,4 +158,46 @@ console.log('Supplier statement UI tests passed');
   assert.equal(result.balanceCentimes, null, 'invalid supplier balance must not be rounded into a plausible amount');
   assert.equal(result.valid.balance, false);
   console.log('PASS: supplier statement rejects ambiguous, over-precision and scientific-notation currency values');
+}
+
+
+// The supplier renderer is scoped in the main application script in some builds.
+// The statement action must still be installed by observing the real rendered list.
+{
+  const container = new FakeElement('div');
+  const firstCard = new FakeElement('article');
+  firstCard.setAttribute('data-supplier-id', 'S-2');
+  container.appendChild(firstCard);
+  let observer;
+  class FakeMutationObserver {
+    constructor(callback) { this.callback = callback; observer = this; }
+    observe(target, options) { this.target = target; this.options = options; }
+  }
+  const ctx = {
+    AppData: { suppliers: [{ id: 'S-1', name: 'الأول' }, { id: 'S-2', name: 'الثاني' }], supplierMovements: [] },
+    document: {
+      readyState: 'complete',
+      body: new FakeElement('body'),
+      getElementById: id => id === 'suppDebtsContainer' ? container : null,
+      createElement: tag => new FakeElement(tag),
+      addEventListener() {}
+    },
+    MutationObserver: FakeMutationObserver,
+    alert() {}, Date, Math, String, Number, Object, Array, BigInt
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(source, ctx, { timeout: 1500 });
+  assert.equal(firstCard.children.length, 1, 'initially rendered supplier cards must receive a statement action without a global renderer');
+  assert.equal(firstCard.children[0].attributes['data-supplier-statement'], 'true');
+  assert.equal(observer.target, container);
+  assert.deepEqual(observer.options, { childList: true, subtree: true });
+
+  const rerenderedCard = new FakeElement('article');
+  rerenderedCard.setAttribute('data-supplier-id', 'S-1');
+  container.children = [rerenderedCard];
+  observer.callback();
+  assert.equal(rerenderedCard.children.length, 1, 'cards inserted by later renders must receive a statement action');
+  assert.equal(rerenderedCard.children[0].attributes['data-supplier-statement'], 'true');
+  console.log('PASS: supplier statement actions install and survive scoped renderer updates through MutationObserver');
 }
