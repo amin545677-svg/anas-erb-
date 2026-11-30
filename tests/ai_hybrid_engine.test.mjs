@@ -79,3 +79,26 @@ test('cancelled and reversed invoices are excluded from local daily sales and pr
   assert.equal(result.profit,2000);
   assert.equal(result.profitCount,1);
 });
+
+test('incomplete customer balances are explicitly marked partial in local debt answers',()=>{
+ const data={customers:[{name:'أحمد',debt:10},{name:'صالح',debt:'غير معروف'}]};
+ const result=engine.insights(data);
+ assert.equal(result.totalDebt,1000);
+ assert.equal(result.debtCoverage.complete,false);
+ assert.equal(result.debtCoverage.validRecords,1);
+ assert.equal(result.debtCoverage.invalidRecords,1);
+ const answer=engine.answer('أعطني إجمالي ديون العملاء',data);
+ assert.match(answer.text,/جزئي/);
+ assert.match(answer.text,/تعذر قراءة رصيد 1 من أصل 2 عميل/);
+});
+test('incomplete daily invoice totals are explicitly marked partial',()=>{
+ const now=new Date(),key=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ const data={invoices:[{date:key,total:100,profit:20},{date:key,total:'غير معروف',profit:10}]};
+ const result=engine.insights(data);
+ assert.equal(result.sales,10000);
+ assert.equal(result.salesCoverage.complete,false);
+ assert.equal(result.salesCoverage.invalidRecords,1);
+ const answer=engine.answer('أعطني مبيعات اليوم',data);
+ assert.match(answer.text,/المؤكدة \(جزئية\)/);
+ assert.match(answer.text,/تعذر قراءة إجمالي 1 فاتورة/);
+});
