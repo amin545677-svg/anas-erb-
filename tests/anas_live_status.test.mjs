@@ -261,7 +261,7 @@ test('offline POS, unshift debt collection, product and customer saves preserve 
     return true;
   };
   h.window.ANASMutationSync = { status: 'installed' };
-  h.document.dispatchEvent({ type: 'anas:storage-hydrated' });
+  h.window.dispatchEvent({ type: 'anas:storage-hydrated' });
   const cashBase = () => appData.cashMovements.find(row => row.id === 'CASH-BASE');
   const saleRow = () => appData.cashMovements.find(row => row.id === 'SALE-CASH-INV-TEST');
   const save = mutate => { mutate(); assert.equal(h.window.saveDB(), true); assert.equal(h.durabilityBadge.textContent, '✓ محفوظ بأمان'); };
@@ -322,7 +322,7 @@ test('cash ledger rejects deletion and duplicate committed IDs and restores the 
   h.window.ANASResilientStorage.getItem = key => key === 'appData' ? persisted : null;
   h.window.saveDB = () => { persisted = structuredClone(appData); snapshot.value = structuredClone(appData); return true; };
   h.window.ANASMutationSync = { status: 'installed' };
-  h.document.dispatchEvent({ type: 'anas:storage-hydrated' });
+  h.window.dispatchEvent({ type: 'anas:storage-hydrated' });
   appData.cashMovements.length = 0;
   assert.throws(() => h.window.saveDB(), /Existing cashMovements ledger row was modified during a new operation/);
   assert.deepEqual(appData.cashMovements.map(row => row.id), ['CASH-BASE']);
