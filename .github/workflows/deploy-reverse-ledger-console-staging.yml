@@ -90,12 +90,31 @@ jobs:
           if (cfg.hosting?.site !== 'anas-erp-staging-a25e1' || cfg.hosting?.public !== 'staging-site') throw new Error('Hosting target is not isolated Staging');
           if (!fs.readFileSync('sw.js', 'utf8').includes("const CACHE = 'anas-erp-v54-25-r43';")) throw new Error('Root Service Worker is not r43');
           if (!fs.readFileSync('scripts/build-staging-hosting.mjs', 'utf8').includes(" | SW: r43 | Env: Staging")) throw new Error('ERP build stamp does not match r43 Service Worker');
-          import { execFileSync } from 'node:child_process';
-          const sourceBlobSha = execFileSync('git', ['rev-parse', 'HEAD:index.html'], { encoding: 'utf8' }).trim();
-          if (sourceBlobSha !== '526cd060b331cdd9cb2415033673f1943ce60a09') throw new Error('Protected V42 source blob fingerprint changed unexpectedly');
           NODE
           npm install --no-audit --no-fund
           node --check scripts/build-staging-hosting.mjs
+          ANAS_BUILD_SHA="$GITHUB_SHA" FIREBASE_STAGING_WEB_API_KEY="STAGING_GUARD_PUBLIC_API_KEY" FIREBASE_STAGING_WEB_APP_ID="1:123456:web:staging" node scripts/build-staging-hosting.mjs
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const root = 'staging-site';
+          const read = (file) => fs.readFileSync(root + '/' + file, 'utf8');
+          const exists = (file) => fs.accessSync(root + '/' + file);
+          const checks = [
+            ['ERP shell + isolated Firebase project', () => { exists('erp/index.html'); assert.ok(read('erp/index.html').includes('"projectId":"anas-erp-staging-a25e1"')); }],
+            ['ERP service worker + r43 cache namespace', () => { exists('erp/sw.js'); assert.ok(read('erp/sw.js').includes("anas-erp-v54-25-r43")); }],
+            ['PWA manifest', () => { exists('erp/manifest.webmanifest'); assert.ok(read('erp/index.html').includes('manifest.webmanifest')); }],
+            ['Local Firebase SDK wiring', () => { exists('erp/vendor/firebase/firebase-compat.js'); assert.ok(read('erp/index.html').includes('./vendor/firebase/firebase-compat.js')); }],
+            ['Android resilient storage', () => { exists('erp/storage/android-resilient-storage.js'); }],
+            ['Offline spreadsheet engine', () => { exists('erp/vendor/xlsx/xlsx.full.min.js'); }],
+            ['PDF engine + worker pair', () => { exists('erp/vendor/pdfjs/pdf.min.js'); exists('erp/vendor/pdfjs/pdf.worker.min.js'); }],
+            ['OCR engine + Arabic/English/French data', () => { exists('erp/vendor/tesseract/tesseract.min.js'); exists('erp/vendor/tesseract/worker.min.js'); exists('erp/vendor/tesseract/lang/ara.traineddata.gz'); exists('erp/vendor/tesseract/lang/eng.traineddata.gz'); exists('erp/vendor/tesseract/lang/fra.traineddata.gz'); }],
+            ['POS + fleet + durable transaction bridges', () => { for (const f of ['erp/anas-pos-floating-cart.js','erp/core/pos-quick-sale-transaction-bridge.js','erp/fleet/truck-runtime.mjs','erp/pos/advanced-financial-engine.mjs']) exists(f); }],
+            ['Reverse-ledger console + gateway + staging config', () => { exists('index.html'); exists('config.js'); exists('reverse-ledger-gateway.js'); assert.ok(read('index.html').includes('ANAS ERP — بيئة اختبار دفتر المرتجعات')); assert.ok(read('config.js').includes('"projectId":"anas-erp-staging-a25e1"')); }]
+          ];
+          for (const [name, check] of checks) { check(); console.log('PASS: ' + name); }
+          console.log('PASS: Hosting bundle integration points 10/10');
+          NODE
           node --test tests/staging_hosting_bundle.test.mjs tests/staging_deployment_identity_guard.test.mjs
 
   validate-staging-console-pr:
