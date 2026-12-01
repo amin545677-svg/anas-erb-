@@ -343,20 +343,13 @@ test('POS invoice followed by saveProduct -> saveDB preserves immutable invoice 
   assert.equal(appData.invoices[0].id, 'INV-POS-LOCK', 'deletion is restored');
 });
 
-test('report audit tries date fields in order and does not exclude a valid createdAt fallback', () => {
-  const marker = "const d=['date','invoiceDate','createdAt','timestamp','updatedAt'].map(k=>reportParseDate(row?.[k])).find(Boolean);";
-  const at = indexSource.indexOf(marker);
-  assert.notEqual(at, -1, 'report audit must use first-valid parsed date fallback');
-  const expression = marker.slice('const d='.length, -1);
-  const pickDate = new Function('row', 'reportParseDate', 'return ' + expression + ';');
-  const parse = value => {
-    if (value === 'not-a-date') return null;
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
-  };
-  let auditExcluded = 0;
-  const d = pickDate({ date: 'not-a-date', invoiceDate: '', createdAt: '2026-11-27T10:00:00Z' }, parse);
-  if (!d) auditExcluded++;
-  assert.equal(auditExcluded, 0);
-  assert.equal(d.toISOString(), '2026-11-27T10:00:00.000Z');
+test('report audit skips malformed preferred dates and uses a valid createdAt fallback', () => {
+  const h = harness({ value: {} }, {});
+  const day = h.window.anasGetReportRecordDate({
+    date: 'not-a-date',
+    invoiceDate: '',
+    createdAt: '2026-11-27T10:00:00Z'
+  });
+  assert.equal(day, '2026-11-27');
+  assert.equal(h.window.anasGetReportRecordDate({ date: 'not-a-date', createdAt: 'also-invalid' }), null);
 });
