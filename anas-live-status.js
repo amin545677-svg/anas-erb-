@@ -89,7 +89,9 @@
   network();
   g.addEventListener('online', function () { network(true); });
   g.addEventListener('offline', function () { network(false); });
-  g.document.addEventListener('anas:storage-hydrated', function () {
+  // The resilient-storage engine dispatches hydration on window, not document.
+  // Listen on the same target so the badge and compatibility hooks refresh after READY.
+  g.addEventListener('anas:storage-hydrated', function () {
     hookDurableSave(); hookV42InvoiceMetadataSave(); syncLiveDurabilityStatusBar();
   });
   g.document.addEventListener('anas:storage-committed', syncLiveDurabilityStatusBar);
