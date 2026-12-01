@@ -60,6 +60,7 @@ on:
       - 'scripts/resolve-staging-web-api-key.mjs'
       - 'scripts/prepare-staging-service-account.mjs'
       - 'scripts/assert-staging-deployment-identity.mjs'
+      - 'scripts/audit-pr263-v42-integrity.mjs'
       - '.github/workflows/**'
       - 'tests/**'
 
