@@ -6,14 +6,12 @@ const html = await readFile('index.html', 'utf8');
 
 test('V42 Firebase authentication persists email sessions and completes Google redirect safely', () => {
   const localPersistence = 'auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL)';
-  const persistenceAt = html.indexOf(localPersistence);
-  const observerAt = html.indexOf('auth.onAuthStateChanged');
-  assert.notEqual(persistenceAt, -1,
+  assert.notEqual(html.indexOf(localPersistence), -1,
     'Firebase startup must initialize LOCAL persistence');
-  assert.notEqual(observerAt, -1,
+  assert.match(html, /auth\.setPersistence\(window\.firebase\.auth\.Auth\.Persistence\.LOCAL\)\s*\.then\(observeFirebaseAuth\)/,
+    'the auth-state observer must run after LOCAL persistence resolves');
+  assert.match(html, /auth\.onAuthStateChanged\s*\(/,
     'startup must observe Firebase auth state and restore the visible session');
-  assert.ok(persistenceAt < observerAt,
-    'LOCAL persistence must be initialized before the auth-state observer');
 
   const emailLoginAt = html.indexOf('window.anasFirebaseLogin=async function()');
   const googleLoginAt = html.indexOf('window.anasFirebaseGoogleLogin=async function()');
