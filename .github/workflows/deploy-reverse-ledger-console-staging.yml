@@ -90,9 +90,9 @@ jobs:
           if (cfg.hosting?.site !== 'anas-erp-staging-a25e1' || cfg.hosting?.public !== 'staging-site') throw new Error('Hosting target is not isolated Staging');
           if (!fs.readFileSync('sw.js', 'utf8').includes("const CACHE = 'anas-erp-v54-25-r43';")) throw new Error('Root Service Worker is not r43');
           if (!fs.readFileSync('scripts/build-staging-hosting.mjs', 'utf8').includes(" | SW: r43 | Env: Staging")) throw new Error('ERP build stamp does not match r43 Service Worker');
-          import crypto from 'node:crypto';
-          const sourceSha = crypto.createHash('sha1').update(fs.readFileSync('index.html')).digest('hex');
-          if (sourceSha !== '526cd060b331cdd9cb2415033673f1943ce60a09') throw new Error('Protected V42 source fingerprint changed unexpectedly');
+          import { execFileSync } from 'node:child_process';
+          const sourceBlobSha = execFileSync('git', ['rev-parse', 'HEAD:index.html'], { encoding: 'utf8' }).trim();
+          if (sourceBlobSha !== '526cd060b331cdd9cb2415033673f1943ce60a09') throw new Error('Protected V42 source blob fingerprint changed unexpectedly');
           NODE
           npm install --no-audit --no-fund
           node --check scripts/build-staging-hosting.mjs
