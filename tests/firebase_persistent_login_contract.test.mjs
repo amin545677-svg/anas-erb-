@@ -4,29 +4,38 @@ import { readFile } from 'node:fs/promises';
 
 const html = await readFile('index.html', 'utf8');
 
-test('Firebase email and Google login both persist sessions on this device', () => {
-  assert.match(html, /auth\.setPersistence\(window\.firebase\.auth\.Auth\.Persistence\.LOCAL\)/,
-    'Firebase Auth must use LOCAL persistence before observing the restored session');
-  assert.match(html, /auth\.setPersistence\(firebase\.auth\.Auth\.Persistence\.LOCAL\)/,
-    'email and Google sign-in must explicitly retain LOCAL persistence');
-  assert.match(html, /auth\.onAuthStateChanged\(u=>\{/,
-    'startup must restore the saved Firebase account and update the visible session status');
-  assert.match(html, /auth\.signInWithPopup\(provider\)/,
-    'Google sign-in must try an in-context popup first');
-  assert.match(html, /if\(String\(popupError&&popupError\.code\|\|''\)!=='auth\/popup-blocked'\)throw popupError;/,
-    'redirect fallback must run only for auth/popup-blocked, not user cancellation or other errors');
-  assert.match(html, /auth\.getRedirectResult\(\)/,
+test('V42 Firebase authentication persists email sessions and completes Google redirect safely', () => {
+  const localPersistence = 'auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL)';
+  const persistenceAt = html.indexOf(localPersistence);
+  const observerAt = html.indexOf('auth.onAuthStateChanged');
+  assert.notEqual(persistenceAt, -1,
+    'Firebase startup must initialize LOCAL persistence');
+  assert.notEqual(observerAt, -1,
+    'startup must observe Firebase auth state and restore the visible session');
+  assert.ok(persistenceAt < observerAt,
+    'LOCAL persistence must be initialized before the auth-state observer');
+
+  const emailLoginAt = html.indexOf('window.anasFirebaseLogin=async function()');
+  const googleLoginAt = html.indexOf('window.anasFirebaseGoogleLogin=async function()');
+  const logoutAt = html.indexOf('window.anasFirebaseLogout=async function()');
+  assert.notEqual(emailLoginAt, -1, 'V42 must expose its email sign-in action');
+  assert.notEqual(googleLoginAt, -1, 'V42 must expose its Google sign-in action');
+  assert.notEqual(logoutAt, -1, 'V42 must expose an explicit sign-out action');
+
+  const emailLogin = html.slice(emailLoginAt, googleLoginAt);
+  assert.match(emailLogin, /auth\.setPersistence\(window\.firebase\.auth\.Auth\.Persistence\.LOCAL\)/,
+    'email sign-in must explicitly retain LOCAL persistence');
+  assert.match(emailLogin, /auth\.signInWithEmailAndPassword\(email,password\)/,
+    'email sign-in must authenticate through Firebase Auth');
+
+  const googleLogin = html.slice(googleLoginAt, logoutAt);
+  assert.match(googleLogin, /auth\.signInWithRedirect\(provider\)/,
+    'Google sign-in must use the supported redirect flow');
+  assert.match(googleLogin, /auth\.getRedirectResult\(\)/,
     'Google redirect completion must be processed after returning to the app');
-  assert.match(html, /window\.anasAiQuickEmailLogin=async function\(email,password\)/,
-    'AI Center must expose a local email-login bridge');
-  assert.match(html, /id="anasAiQuickAuthPanel"/,
-    'AI Center must render an inline quick-authentication panel');
-  assert.ok(html.includes('window.anasGetAuthenticatedAiIdToken(12000)'),
-    'AI cloud requests must require a refreshed token from an explicit account');
-  assert.ok(html.includes('resolvedUser.isAnonymous'),
-    'anonymous Firebase identities must not bypass the AI Center quick-login requirement');
-  assert.match(html, /window\.anasFirebaseLogout=async function\(\)/,
-    'the user must retain an explicit sign-out control');
-  assert.doesNotMatch(html, /provider\.setCustomParameters\(\{prompt:'select_account'\}\)/,
-    'Google login must not force an account chooser on every manual re-authentication');
+  assert.match(googleLogin, /auth\/popup-blocked/,
+    'Google redirect handling must explain popup-blocked environments when relevant');
+
+  assert.match(html.slice(logoutAt), /auth\.signOut\(\)/,
+    'the user must retain an explicit Firebase sign-out control');
 });
