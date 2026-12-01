@@ -46,6 +46,7 @@ on:
       - 'erp/**'
       - 'sw.js'
       - 'anas-*.js'
+      - 'supplier-account-statement.js'
       - 'anas-*.css'
       - 'firebase/**'
       - 'firebase.staging.hosting.json'
