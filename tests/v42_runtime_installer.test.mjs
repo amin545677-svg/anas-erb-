@@ -1232,13 +1232,13 @@ test("runtime wiring captures and safely replays standalone cashbox add/subtract
       [MUTATION_KEYS.pending]: "[]",
       [MUTATION_KEYS.revision]: "1"
     });
-    let cloud = { data: structuredClone(initial), revision: "1" };
+    let cloud = { data: structuredClone(initial), revision: 1 };
     const orchestrator = createMutationQueueOrchestrator({
       storage,
       pullCloud: async () => structuredClone(cloud),
       pushCloud: async ({ data, baseRevision }) => {
         if (baseRevision !== cloud.revision) return { status: 409 };
-        cloud = { data: structuredClone(data), revision: String(Number(cloud.revision) + 1) };
+        cloud = { data: structuredClone(data), revision: cloud.revision + 1 };
         return { status: 200, revision: cloud.revision };
       }
     });
