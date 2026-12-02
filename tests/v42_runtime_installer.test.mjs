@@ -1212,3 +1212,57 @@ test("runtime wiring permits POS cart-only saves during a prepared write and nev
   assert.equal(storage.json(MUTATION_KEYS.pending).find(item => item.opId === second.opId).status, "PENDING");
   assert.equal(installer.uninstall(), true);
 });
+
+test("runtime wiring captures and safely replays standalone cashbox add/subtract movements", async () => {
+  for (const direction of ["add", "subtract"]) {
+    const initial = fixture();
+    const amount = 2000;
+    const current = structuredClone(initial);
+    current.caisseBalance += direction === "add" ? amount : -amount;
+    current.cashMovements.push({
+      id: "manual-cash-" + direction,
+      type: direction,
+      referenceType: "manual_adjustment",
+      amount,
+      description: "فوائد",
+      createdAt: "2026-12-02T10:00:00.000Z"
+    });
+    const storage = new MemoryStorage({
+      [MUTATION_KEYS.appData]: JSON.stringify(initial),
+      [MUTATION_KEYS.pending]: "[]",
+      [MUTATION_KEYS.revision]: JSON.stringify("1")
+    });
+    let cloud = { data: structuredClone(initial), revision: "1" };
+    const orchestrator = createMutationQueueOrchestrator({
+      storage,
+      pullCloud: async () => structuredClone(cloud),
+      pushCloud: async ({ data, baseRevision }) => {
+        if (baseRevision !== cloud.revision) return { status: 409 };
+        cloud = { data: structuredClone(data), revision: String(Number(cloud.revision) + 1) };
+        return { status: 200, revision: cloud.revision };
+      }
+    });
+    const windowObject = {};
+    const installer = installV42RuntimeWiring({
+      windowObject, storage, orchestrator,
+      getAppData: () => current, setAppData: () => {},
+      getSaveDB: () => () => { storage.setItem(MUTATION_KEYS.appData, JSON.stringify(current)); return true; },
+      setSaveDB: () => {},
+      mapMutation: () => { throw new Error("standalone cash movements must use the dedicated replay contract"); },
+      uuid: () => "manual-cash-" + direction,
+      now: () => new Date("2026-12-02T10:00:00.000Z")
+    });
+    installer.install();
+    assert.equal(installer.wrappedSaveDB(), true);
+    const pending = storage.json(MUTATION_KEYS.pending);
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0].type, "CASH_MOVEMENT");
+    assert.equal(pending[0].status, "PENDING");
+    const result = await windowObject.anasFirebaseSyncPush();
+    assert.equal(result.status, "synced");
+    assert.equal(cloud.data.cashMovements.filter(row => row.id === "manual-cash-" + direction).length, 1);
+    assert.equal(cloud.data.caisseBalance, initial.caisseBalance + (direction === "add" ? amount : -amount));
+    assert.deepEqual(storage.json(MUTATION_KEYS.pending), []);
+    assert.equal(installer.uninstall(), true);
+  }
+});

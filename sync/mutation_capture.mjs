@@ -4,7 +4,7 @@
  * Creates immutable identity metadata before the queue write. This helper is
  * intentionally not wired into production V42 index.html yet.
  */
-const SUPPORTED_MUTATION_TYPES = new Set(["SALE_INVOICE", "DEBT_COLLECTION", "TRUCK_FLEET_OPERATION"]);
+const SUPPORTED_MUTATION_TYPES = new Set(["SALE_INVOICE", "DEBT_COLLECTION", "CASH_MOVEMENT", "TRUCK_FLEET_OPERATION"]);
 
 export function createMutationEnvelope({
   type,

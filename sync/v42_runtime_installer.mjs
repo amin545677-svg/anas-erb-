@@ -269,6 +269,42 @@ export function installV42RuntimeWiring({
       };
     }
 
+    if (deltas.cashMovements.length === 1 && !deltas.invoices.length &&
+        !deltas.bankMovements.length && !deltas.stockMovements.length &&
+        !deltas.clientMovements.length && !deltas.settlementAllocations.length &&
+        !deltas.auditTrail.length) {
+      const cashMovement = deltas.cashMovements[0];
+      const direction = String(cashMovement?.type || '').toLowerCase();
+      const amountMatch = String(cashMovement?.amount ?? '').trim().match(/^(\\d+)(?:\\.(\\d{1,2}))?$/);
+      const amountBig = amountMatch ? BigInt(amountMatch[1]) * 100n + BigInt((amountMatch[2] || '').padEnd(2, '0')) : null;
+      const amountCentimes = amountBig !== null && amountBig > 0n && amountBig <= BigInt(Number.MAX_SAFE_INTEGER)
+        ? Number(amountBig) : null;
+      const balanceCents = value => {
+        const match = String(value ?? '').trim().match(/^(\\d+)(?:\\.(\\d{1,2}))?$/);
+        if (!match) return null;
+        const cents = BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0'));
+        return cents <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(cents) : null;
+      };
+      const beforeBalance = balanceCents(previous.caisseBalance);
+      const afterBalance = balanceCents(current.caisseBalance);
+      const expectedBalance = beforeBalance === null || amountCentimes === null ? null :
+        beforeBalance + (direction === 'add' ? amountCentimes : direction === 'subtract' ? -amountCentimes : 0);
+      if (cashMovement?.id != null && String(cashMovement.id).trim() &&
+          ['add', 'subtract'].includes(direction) && amountCentimes !== null &&
+          beforeBalance !== null && afterBalance === expectedBalance && expectedBalance >= 0 &&
+          !hasAdditionalBusinessCollectionDelta(current, previous, new Set(['cashMovements'])).length) {
+        const operation = createMutationEnvelope({
+          type: 'CASH_MOVEMENT',
+          payload: {
+            movement: { ...structuredClone(cashMovement), opId: null, syncOpId: null,
+              createdAt: cashMovement.createdAt || now().toISOString() },
+            direction, amountCentimes, baseBalanceCentimes: beforeBalance
+          },
+          now, uuid
+        });
+        return { entity: cashMovement, operation };
+      }
+    }
     if (deltas.bankMovements.length || deltas.stockMovements.length) return null;
     const movement = deltas.cashMovements[0] || null;
     if (deltas.cashMovements.length > 1) return null;
@@ -582,6 +618,8 @@ export function installV42RuntimeWiring({
     const allowedCollections = captured.operation.type === "SALE_INVOICE"
       ? new Set(["products", "customers", "invoices", "cashMovements", "bankMovements",
           "stockMovements", "clientMovements", "settlementAllocations", "auditTrail"])
+      : captured.operation.type === "CASH_MOVEMENT"
+        ? new Set(["cashMovements"])
       : captured.operation.type === "TRUCK_FLEET_OPERATION"
         ? new Set(["products", "warehouses", "anasFleetState", "trucks", "truckTrips",
             "stockMovements", "expenses", "returns", "warehouseTransfers", "auditTrail",

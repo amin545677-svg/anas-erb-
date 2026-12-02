@@ -754,6 +754,58 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
       markApplied();appliedNow.push({opId:op.opId,outcome:"applied"});continue;
     }
 
+    if (op.type === "CASH_MOVEMENT") {
+      const movement = payload.movement;
+      const direction = String(payload.direction || movement?.type || "").toLowerCase();
+      const amountCentimes = payload.amountCentimes;
+      if (!movement || typeof movement !== "object" || Array.isArray(movement) ||
+          movement.id == null || String(movement.id).trim() === "" ||
+          !["add", "subtract"].includes(direction) ||
+          movement.type !== direction ||
+          !Number.isSafeInteger(amountCentimes) || amountCentimes <= 0 ||
+          moneyCents(movement.amount) !== amountCentimes) {
+        review.push({ opId: op.opId, reason: "INVALID_CASH_MOVEMENT_OPERATION", operation: op });
+        continue;
+      }
+      if (!Array.isArray(snapshot.cashMovements)) snapshot.cashMovements = [];
+      const movementId = String(movement.id);
+      const existing = snapshot.cashMovements.find(row => String(row?.id ?? "") === movementId);
+      if (existing) {
+        if ((existing.syncOpId === op.opId || existing.opId === op.opId) &&
+            String(existing.type || "").toLowerCase() === direction &&
+            moneyCents(existing.amount) === amountCentimes) {
+          markApplied();
+          appliedNow.push({ opId: op.opId, outcome: "already-applied", reason: "CASH_MOVEMENT_ENTITY_EXISTS" });
+        } else {
+          review.push({ opId: op.opId, reason: "CASH_MOVEMENT_ID_COLLISION", operation: op });
+        }
+        continue;
+      }
+      if (applied.has(op.opId)) {
+        review.push({ opId: op.opId, reason: "APPLIED_OPERATION_ENTITY_MISSING", operation: op });
+        continue;
+      }
+      const balanceCentimes = moneyCents(snapshot.caisseBalance);
+      if (balanceCentimes === null) {
+        review.push({ opId: op.opId, reason: "INVALID_CASH_BALANCE", operation: op });
+        continue;
+      }
+      const nextBalance = direction === "add"
+        ? balanceCentimes + amountCentimes
+        : balanceCentimes - amountCentimes;
+      if (!Number.isSafeInteger(nextBalance) || nextBalance < 0) {
+        review.push({ opId: op.opId, reason: "CASH_MOVEMENT_BALANCE_UNDERFLOW_OR_OVERFLOW", operation: op });
+        continue;
+      }
+      snapshot.cashMovements.push({
+        ...structuredClone(movement), opId: op.opId, syncOpId: op.opId
+      });
+      snapshot.caisseBalance = fromMoneyCents(nextBalance);
+      markApplied();
+      appliedNow.push({ opId: op.opId, outcome: "applied" });
+      continue;
+    }
+
     if (op.type === "DEBT_COLLECTION") {
       let amount;
       try { amount = finiteAmount(payload.amount, "Collection amount"); }
