@@ -104,6 +104,7 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     assert.match(erp, /selected && previousDebtValid/, 'passager sales must not create a customer debt display');
     assert.match(erp, /id="anasAiWebSearch" type="checkbox">/, 'web search must be opt-in by default');
     assert.match(erp, /anasIsActiveSupplierRecord/, 'supplier UI and AI snapshot must share supplier validity filtering');
+    assert.match(erp, /عدد الموردين',\(Array\.isArray\(AppData\.suppliers\)\?AppData\.suppliers\.filter\(anasIsActiveSupplierRecord\)\.length:0\)/, 'AI supplier KPI must exclude blank and deleted supplier rows');
     assert.match(erp, /جرد الشاحنات والجولات/);
     assert.match(erp, /anas-cash-ledger-nowrap/);
     assert.match(erp, /querySelector\('#aiHubTabContent \[data-ai-workspace-panel=/, 'AI send handler must resolve the active composer');

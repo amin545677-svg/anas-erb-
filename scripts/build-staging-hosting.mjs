@@ -316,8 +316,12 @@ export async function buildStagingHosting(options = {}) {
     "const suppliers=Array.isArray(AppData.suppliers)?AppData.suppliers:[];",
     "const suppliers=(Array.isArray(AppData.suppliers)?AppData.suppliers:[]).filter(anasIsActiveSupplierRecord);",
     'AI supplier count', 2);
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "['🤝','عدد الموردين',(AppData.suppliers||[]).length.toLocaleString('fr-DZ')]",
+    "['🤝','عدد الموردين',(Array.isArray(AppData.suppliers)?AppData.suppliers.filter(anasIsActiveSupplierRecord).length:0).toLocaleString('fr-DZ')]",
+    'AI supplier KPI count');
   stagedHtml = insertBeforeDocumentHeadClose(stagedHtml,
-    '<style id="anas-cash-ledger-nowrap">#view-cashbox table td:nth-child(n+2),#view-cashbox table th:nth-child(n+2){white-space:nowrap;}</style>');
+    '<style id="anas-cash-ledger-nowrap">#view-cash table td:nth-child(n+2),#view-cash table th:nth-child(n+2){white-space:nowrap;}</style>');
 
   if (!stagedHtml.includes('</head>') || !stagedHtml.includes('</body>')) {
     throw new Error('Could not locate ERP document boundaries for the AI import experience');
