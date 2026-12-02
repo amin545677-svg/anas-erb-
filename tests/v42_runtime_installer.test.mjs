@@ -1230,7 +1230,7 @@ test("runtime wiring captures and safely replays standalone cashbox add/subtract
     const storage = new MemoryStorage({
       [MUTATION_KEYS.appData]: JSON.stringify(initial),
       [MUTATION_KEYS.pending]: "[]",
-      [MUTATION_KEYS.revision]: JSON.stringify("1")
+      [MUTATION_KEYS.revision]: "1"
     });
     let cloud = { data: structuredClone(initial), revision: "1" };
     const orchestrator = createMutationQueueOrchestrator({
