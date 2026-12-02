@@ -27,6 +27,42 @@
     if (badge) badge.textContent = online ? '● متصل' : '● غير متصل';
   }
   let durableWriteFailed = false;
+  let durableWritesInFlight = 0;
+  function beginDurableWrite() {
+    durableWritesInFlight += 1;
+    durability('saving', '… جارٍ الحفظ');
+    emit('anas:durability-saving');
+  }
+  function finishDurableWrite(result) {
+    durableWritesInFlight = Math.max(0, durableWritesInFlight - 1);
+    if (result === false) {
+      if (durableWritesInFlight > 0) {
+        durableWriteFailed = true;
+        durability('saving', '… جارٍ الحفظ');
+      } else {
+        markDurabilityFailure('⚠ فشل الحفظ المحلي');
+      }
+      return result;
+    }
+    if (durableWritesInFlight > 0) {
+      durability('saving', '… جارٍ الحفظ');
+      return result;
+    }
+    durableWriteFailed = false;
+    const committed = syncLiveDurabilityStatusBar();
+    if (committed) emit('anas:durability-committed');
+    else markDurabilityFailure('⚠ فشل تأكيد الحفظ المحلي');
+    return result;
+  }
+  function failDurableWrite() {
+    durableWritesInFlight = Math.max(0, durableWritesInFlight - 1);
+    if (durableWritesInFlight > 0) {
+      durableWriteFailed = true;
+      durability('saving', '… جارٍ الحفظ');
+      return;
+    }
+    markDurabilityFailure('⚠ فشل الحفظ المحلي');
+  }
   function durability(state, label) {
     const b = bar(); if (!b) return;
     b.dataset.durabilityState = state;
@@ -40,6 +76,9 @@
   }
   function syncLiveDurabilityStatusBar() {
     if (!bar()) return false;
+    if (durableWritesInFlight > 0) {
+      durability('saving', '… جارٍ الحفظ'); return false;
+    }
     if (durableWriteFailed) {
       durability('error', '⚠ فشل الحفظ المحلي'); return false;
     }
@@ -65,20 +104,12 @@
     if (typeof g.saveDBDurably !== 'function' || g.saveDBDurably.__anasR40Wrapped) return false;
     const original = g.saveDBDurably;
     const wrapped = async function () {
-      durability('saving', '… جارٍ الحفظ'); emit('anas:durability-saving');
+      beginDurableWrite();
       try {
         const result = await original.apply(this, arguments);
-        if (result === true) {
-          durableWriteFailed = false;
-          const committed = syncLiveDurabilityStatusBar();
-          if (committed) emit('anas:durability-committed');
-          else markDurabilityFailure('⚠ فشل تأكيد الحفظ المحلي');
-        } else {
-          markDurabilityFailure('⚠ فشل الحفظ المحلي');
-        }
-        return result;
+        return finishDurableWrite(result);
       } catch (error) {
-        markDurabilityFailure('⚠ فشل الحفظ المحلي');
+        failDurableWrite();
         throw error;
       }
     };
@@ -671,16 +702,10 @@
   }
   function hookV42InvoiceMetadataSave(){
     const original=g.saveDB;if(typeof original!=='function'||original.__anasInvoiceMetadataCompat)return false;
-    const fail=()=>markDurabilityFailure('⚠ فشل الحفظ المحلي');
-    const finish=value=>{
-      if(value===false){fail();return value;}
-      durableWriteFailed=false;
-      if(syncLiveDurabilityStatusBar())emit('anas:durability-committed');
-      else fail();
-      return value;
-    };
+    const fail=()=>failDurableWrite();
+    const finish=value=>finishDurableWrite(value);
     const wrapped=function(){
-      durability('saving','… جارٍ الحفظ');emit('anas:durability-saving');
+      beginDurableWrite();
       let result;
       try{normalizeCommittedInvoiceMetadata();normalizeCommittedCashMovementMetadata();result=original.apply(this,arguments);}
       catch(error){fail();throw error;}
