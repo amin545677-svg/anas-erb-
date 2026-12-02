@@ -1259,8 +1259,13 @@ test("runtime wiring captures and safely replays standalone cashbox add/subtract
     assert.equal(pending[0].type, "CASH_MOVEMENT");
     assert.equal(pending[0].status, "PENDING");
     const result = await windowObject.anasFirebaseSyncPush();
-    assert.equal(result.status, "synced");
-    assert.equal(cloud.data.cashMovements.filter(row => row.id === "manual-cash-" + direction).length, 1);
+    assert.equal(result.status, "pushed",
+      "pushCurrent() confirms the snapshot push; reconciliation status belongs to the pull path");
+    const replayedMovements = cloud.data.cashMovements.filter(row => row.id === "manual-cash-" + direction);
+    assert.equal(replayedMovements.length, 1, "the stable movement ID must be applied exactly once");
+    assert.equal(replayedMovements[0].amount, amount, "the exact cash movement amount must be preserved");
+    assert.equal(replayedMovements[0].syncOpId, pending[0].opId,
+      "the cloud movement must retain the operation idempotency marker");
     assert.equal(cloud.data.caisseBalance, initial.caisseBalance + (direction === "add" ? amount : -amount));
     assert.deepEqual(storage.json(MUTATION_KEYS.pending), []);
     assert.equal(installer.uninstall(), true);

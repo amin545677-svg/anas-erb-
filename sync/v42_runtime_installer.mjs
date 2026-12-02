@@ -274,6 +274,12 @@ export function installV42RuntimeWiring({
         !deltas.clientMovements.length && !deltas.settlementAllocations.length &&
         !deltas.auditTrail.length) {
       const cashMovement = deltas.cashMovements[0];
+      const referenceType = String(cashMovement?.referenceType ?? '').trim().toLowerCase();
+      const hasExternalDocumentId = ['expenseId', 'invoiceId', 'customerId', 'supplierId']
+        .some(key => Object.prototype.hasOwnProperty.call(cashMovement || {}, key));
+      const isDirectManualCashMovement = referenceType === 'manual_adjustment' &&
+        !hasExternalDocumentId &&
+        (cashMovement?.referenceId == null || String(cashMovement.referenceId).trim() === '');
       const direction = String(cashMovement?.type || '').toLowerCase();
       const amountMatch = String(cashMovement?.amount ?? '').trim().match(/^(\d+)(?:\.(\d{1,2}))?$/);
       const amountBig = amountMatch ? BigInt(amountMatch[1]) * 100n + BigInt((amountMatch[2] || '').padEnd(2, '0')) : null;
@@ -289,7 +295,8 @@ export function installV42RuntimeWiring({
       const afterBalance = balanceCents(current.caisseBalance);
       const expectedBalance = beforeBalance === null || amountCentimes === null ? null :
         beforeBalance + (direction === 'add' ? amountCentimes : direction === 'subtract' ? -amountCentimes : 0);
-      if (cashMovement?.id != null && String(cashMovement.id).trim() &&
+      if (isDirectManualCashMovement &&
+          cashMovement?.id != null && String(cashMovement.id).trim() &&
           ['add', 'subtract'].includes(direction) && amountCentimes !== null &&
           beforeBalance !== null && afterBalance === expectedBalance && expectedBalance >= 0 &&
           !hasAdditionalBusinessCollectionDelta(current, previous, new Set(['cashMovements'])).length) {
