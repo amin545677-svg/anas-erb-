@@ -254,7 +254,7 @@ export async function buildStagingHosting(options = {}) {
   stagedHtml = replaceStagingOnce(stagedHtml,
     "const suppliers=Array.isArray(AppData.suppliers)?AppData.suppliers:[];",
     "const suppliers=(Array.isArray(AppData.suppliers)?AppData.suppliers:[]).filter(anasIsActiveSupplierRecord);",
-    'AI supplier count');
+    'AI supplier count', 2);
   stagedHtml = insertBeforeDocumentHeadClose(stagedHtml,
     '<style id="anas-cash-ledger-nowrap">#view-cashbox table td:nth-child(n+2),#view-cashbox table th:nth-child(n+2){white-space:nowrap;}</style>');
 
