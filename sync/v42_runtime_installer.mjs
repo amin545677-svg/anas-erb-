@@ -275,12 +275,12 @@ export function installV42RuntimeWiring({
         !deltas.auditTrail.length) {
       const cashMovement = deltas.cashMovements[0];
       const direction = String(cashMovement?.type || '').toLowerCase();
-      const amountMatch = String(cashMovement?.amount ?? '').trim().match(/^(\\d+)(?:\\.(\\d{1,2}))?$/);
+      const amountMatch = String(cashMovement?.amount ?? '').trim().match(/^(\d+)(?:\.(\d{1,2}))?$/);
       const amountBig = amountMatch ? BigInt(amountMatch[1]) * 100n + BigInt((amountMatch[2] || '').padEnd(2, '0')) : null;
       const amountCentimes = amountBig !== null && amountBig > 0n && amountBig <= BigInt(Number.MAX_SAFE_INTEGER)
         ? Number(amountBig) : null;
       const balanceCents = value => {
-        const match = String(value ?? '').trim().match(/^(\\d+)(?:\\.(\\d{1,2}))?$/);
+        const match = String(value ?? '').trim().match(/^(\d+)(?:\.(\d{1,2}))?$/);
         if (!match) return null;
         const cents = BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0'));
         return cents <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(cents) : null;
