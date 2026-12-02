@@ -223,8 +223,8 @@ export async function buildStagingHosting(options = {}) {
     "id: invoiceId, date: new Date().toLocaleString('ar-DZ'), createdAt: new Date().toISOString(), customer: cust.name,",
     'canonical invoice timestamp', 2);
   stagedHtml = replaceStagingOnce(stagedHtml,
-    "const paidInput = document.getElementById('hasibPaidAmount');\\n            if (paidInput && anasToCents(paidInput.value) > totalCents) paidInput.value = total.toFixed(2);\\n            updatePaymentMethodFromAmount();",
-    "const paidInput = document.getElementById('hasibPaidAmount');\\n            const paymentMode = document.getElementById('hasibPaymentMethod')?.value;\\n            if (paidInput && paymentMode === 'cash') paidInput.value = total.toFixed(2);\\n            else if (paidInput && anasToCents(paidInput.value) > totalCents) paidInput.value = total.toFixed(2);\\n            updatePaymentMethodFromAmount();",
+    "const paidInput = document.getElementById('hasibPaidAmount');\n            if (paidInput && anasToCents(paidInput.value) > totalCents) paidInput.value = total.toFixed(2);\n            updatePaymentMethodFromAmount();",
+    "const paidInput = document.getElementById('hasibPaidAmount');\n            const paymentMode = document.getElementById('hasibPaymentMethod')?.value;\n            if (paidInput && paymentMode === 'cash') paidInput.value = total.toFixed(2);\n            else if (paidInput && anasToCents(paidInput.value) > totalCents) paidInput.value = total.toFixed(2);\n            updatePaymentMethodFromAmount();",
     'checkout full payment recalculation');
   stagedHtml = replaceStagingOnce(stagedHtml,
     "const newBalanceCents = previousDebtValid ? previousDebtCents + invoiceRemainingCents : NaN;",
@@ -242,7 +242,7 @@ export async function buildStagingHosting(options = {}) {
     '<div class="sub-header-title">حركة الشاحنات والحمولات</div>',
     '<div class="sub-header-title">جرد الشاحنات والجولات</div>',
     'truck inventory heading');
-  const supplierPredicate = "        function anasIsActiveSupplierRecord(s) {\\n            return !!(s && typeof s === 'object' && !Array.isArray(s) &&\\n                s.deleted !== true && s.isDeleted !== true && s.archived !== true &&\\n                String(s.name || '').trim());\\n        }\\n\\n";
+  const supplierPredicate = "        function anasIsActiveSupplierRecord(s) {\n            return !!(s && typeof s === 'object' && !Array.isArray(s) &&\n                s.deleted !== true && s.isDeleted !== true && s.archived !== true &&\n                String(s.name || '').trim());\n        }\n\n";
   stagedHtml = replaceStagingOnce(stagedHtml,
     "        function renderSuppliersDebts() {",
     supplierPredicate + "        function renderSuppliersDebts() {",
