@@ -99,8 +99,8 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     assert.match(erp, /anas-pos-floating-cart\.css/);
     assert.match(erp, /createdAt: new Date\(\)\.toISOString\(\)/, 'sales invoices must carry a canonical ISO createdAt');
     assert.match(erp, /paymentMode === 'cash'\) paidInput\.value = total\.toFixed\(2\)/, 'full-payment amount must track cart edits');
-    assert.match(erp, /async function switchPosScreen\\(scrNum\\)/, 'POS screen switching must await durable storage');
-    assert.match(erp, /await saveDBDurably\\(\\) === true/, 'screen switching must wait for a durable acknowledgement');
+    assert.match(erp, /async function switchPosScreen\(scrNum\)/, 'POS screen switching must await durable storage');
+    assert.match(erp, /await saveDBDurably\(\) === true/, 'screen switching must wait for a durable acknowledgement');
     assert.match(erp, /selected && previousDebtValid/, 'passager sales must not create a customer debt display');
     assert.match(erp, /id="anasAiWebSearch" type="checkbox">/, 'web search must be opt-in by default');
     assert.match(erp, /anasIsActiveSupplierRecord/, 'supplier UI and AI snapshot must share supplier validity filtering');
