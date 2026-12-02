@@ -297,7 +297,7 @@ export async function buildStagingHosting(options = {}) {
     'active AI composer');
   stagedHtml = replaceStagingOnce(stagedHtml,
     '<input id="anasAiWebSearch" type="checkbox" checked>',
-    '<input id="anasAiWebSearch" type="checkbox>',
+    '<input id="anasAiWebSearch" type="checkbox">',
     'web search opt-in');
   stagedHtml = replaceStagingOnce(stagedHtml,
     '<div class="sub-header-title">حركة الشاحنات والحمولات</div>',
