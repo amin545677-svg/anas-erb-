@@ -97,6 +97,14 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     assert.doesNotMatch(erp.match(/<div id="anas-live-status-bar"[^>]*>[\s\S]*?<\/div>/)?.[0] || '', /r39/, 'the generated status bar must not retain the old r39 identity');
     assert.match(erp, /anas-pos-floating-cart\.js/);
     assert.match(erp, /anas-pos-floating-cart\.css/);
+    assert.match(erp, /createdAt: new Date\(\)\.toISOString\(\)/, 'sales invoices must carry a canonical ISO createdAt');
+    assert.match(erp, /paymentMode === 'cash'\) paidInput\.value = total\.toFixed\(2\)/, 'full-payment amount must track cart edits');
+    assert.match(erp, /selected && previousDebtValid/, 'passager sales must not create a customer debt display');
+    assert.match(erp, /id="anasAiWebSearch" type="checkbox">/, 'web search must be opt-in by default');
+    assert.match(erp, /anasIsActiveSupplierRecord/, 'supplier UI and AI snapshot must share supplier validity filtering');
+    assert.match(erp, /جرد الشاحنات والجولات/);
+    assert.match(erp, /anas-cash-ledger-nowrap/);
+    assert.match(erp, /querySelector\('#aiHubTabContent \[data-ai-workspace-panel=/, 'AI send handler must resolve the active composer');
     assert.match(erp, /anas-pos-search-first-v1/, 'the deployed ERP shell must carry the search-first POS presentation');
     assert.match(erp, /safe-update-ui\.js/, 'staging shell must load the safe update controller');
     assert.match(erp, /pos-quick-sale-transaction-bridge\.js/, 'staging shell must load the durable quick-sale bridge');
