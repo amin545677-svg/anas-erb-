@@ -227,3 +227,13 @@ test('store movement invoice table uses the same cash-paid precedence and centim
   assert.ok(nodes.content.innerHTML.includes('<span>الرصيد الحالي للصندوق</span><strong>غير صالح</strong>'),
    'the report must not fabricate a cash balance from invoice receipts minus expenses');
 });
+
+test('local YYYY/M/D Arabic clock strings and updatedAt fallback are supported',()=>{
+ const parsed=parseDate('2026/12/2, 9:59:16 ص');
+ assert.deepEqual([parsed.getFullYear(),parsed.getMonth()+1,parsed.getDate()],[2026,12,2]);
+ const start=html.indexOf('function reportItemInRange(');
+ const end=html.indexOf('function getReportPurchases()',start);
+ const source=html.slice(start,end);
+ assert.ok(source.includes("'updatedAt'"));
+ assert.ok(source.includes("'createdAt'"));
+});

@@ -125,3 +125,19 @@ test('invalid calendar dates that overflow into today are excluded from daily re
  assert.equal(result.todayRows.length,0);
  assert.equal(result.sales,0);
 });
+
+test('Arabic local invoice timestamps and invalid-date fallback fields feed Anas AI daily totals',()=>{
+ const now=new Date(),date=now.getFullYear()+'/'+(now.getMonth()+1)+'/'+now.getDate()+', 9:59:16 ص';
+ const result=engine.insights({invoices:[
+  {date,total:125580,profit:0},
+  {date:'invalid-date',createdAt:now.toISOString(),total:10,profit:0},
+  {date:'invalid-date',timestamp:now.getTime(),total:5,profit:0}
+ ]});
+ assert.equal(result.todayRows.length,3);
+ assert.equal(result.sales,12559500);
+});
+test('local customer-count questions are answered from valid ERP records',()=>{
+ const result=engine.answer('كم عميل؟',{customers:[{id:'1',name:'عميل فعلي'},{id:'2',name:''},{id:'3',name:'محذوف',deleted:true},null]});
+ assert.equal(result.handled,true);
+ assert.equal(result.text,'العملاء المسجلون: 1');
+});

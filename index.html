@@ -2986,7 +2986,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
         <section id="view-trucks" class="page-view">
             <div class="sub-header-bar">
                 <button class="btn-arrow-back" onclick="openView('dashboard')">‹</button>
-                <div class="sub-header-title">حركة الشاحنات والحمولات</div>
+                <div class="sub-header-title">جرد الشاحنات والجولات</div>
                 <div>🚚</div>
             </div>
             <div class="panel-card-form">
@@ -4808,7 +4808,9 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             }
             renderHasibCartEditor();
             const paidInput = document.getElementById('hasibPaidAmount');
-            if (paidInput && anasToCents(paidInput.value) > totalCents) paidInput.value = total.toFixed(2);
+            const paymentMode = document.getElementById('hasibPaymentMethod')?.value;
+            if (paidInput && paymentMode === 'cash') paidInput.value = total.toFixed(2);
+            else if (paidInput && anasToCents(paidInput.value) > totalCents) paidInput.value = total.toFixed(2);
             updatePaymentMethodFromAmount();
         }
 
@@ -4986,7 +4988,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             const previousDebtCents = selected ? anasToCents(selected.debt ?? 0) : 0;
             const previousDebtValid = Number.isSafeInteger(previousDebtCents) && previousDebtCents >= 0;
             const invoiceRemainingCents = Math.max(0, safeTotal - paidCents);
-            const newBalanceCents = previousDebtValid ? previousDebtCents + invoiceRemainingCents : NaN;
+            const newBalanceCents = selected && previousDebtValid ? previousDebtCents + invoiceRemainingCents : (invoiceRemainingCents === 0 ? 0 : NaN);
             const totalEl = document.getElementById('hasibSummaryTotal');
             const paidEl = document.getElementById('hasibSummaryPaid');
             const previousEl = document.getElementById('hasibPreviousDebt');
@@ -5359,7 +5361,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     total:anasCentsToCurrency(anasLineTotalCents(qtyUnits, priceCents))};
             });
             const invObj = {
-                id: invoiceId, date: new Date().toLocaleString('ar-DZ'), customer: cust.name,
+                id: invoiceId, date: new Date().toLocaleString('ar-DZ'), createdAt: new Date().toISOString(), customer: cust.name,
                 customerObj: cust, items: normalizedItems,
                 subtotal: anasCentsToCurrency(subtotalCents), discount: anasCentsToCurrency(discountCents),
                 total, paid, remaining,
@@ -5806,7 +5808,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     total:anasCentsToCurrency(lineCents)};
             });
             const invObj = {
-                id: invoiceId, date: new Date().toLocaleString('ar-DZ'), customer: cust.name,
+                id: invoiceId, date: new Date().toLocaleString('ar-DZ'), createdAt: new Date().toISOString(), customer: cust.name,
                 customerObj: cust, items: normalizedItems,
                 subtotal: anasCentsToCurrency(subtotalCents), discount: anasCentsToCurrency(discountCents),
                 total, paid, remaining,
@@ -8109,11 +8111,17 @@ function renderPurchasesTable() {
             document.getElementById('addCustomerModal').classList.add('active');
         }
 
+        function anasIsActiveSupplierRecord(s) {
+            return !!(s && typeof s === 'object' && !Array.isArray(s) &&
+                s.deleted !== true && s.isDeleted !== true && s.archived !== true &&
+                String(s.name || '').trim());
+        }
+
         function renderSuppliersDebts() {
             const cont = document.getElementById('suppDebtsContainer');
             if (!cont) return;
             cont.replaceChildren();
-            const suppliers = Array.isArray(AppData?.suppliers) ? AppData.suppliers : [];
+            const suppliers = (Array.isArray(AppData?.suppliers) ? AppData.suppliers : []).filter(anasIsActiveSupplierRecord);
             const query = window.anasNormalizeQueryText(document.getElementById('supplierDebtSearch')?.value || '');
             const filteredSuppliers = suppliers.filter(s => s && window.anasQueryMatches([
                 s.name, s.phone, s.phone2, s.address, s.rc, s.nif, s.nis, s.art, s.balance
@@ -12118,7 +12126,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                                     </select>
                                 </label>
                                 <label class="anas-ai-consent">
-                                    <input id="anasAiWebSearch" type="checkbox" checked>
+                                    <input id="anasAiWebSearch" type="checkbox">
                                     <span><strong>البحث المباشر في الإنترنت</strong><small>بحث بمصادر عامة وروابط يمكن فتحها، مع بيان المصادر المستخدمة.</small></span>
                                 </label>
                                 <label class="anas-ai-consent">
@@ -12357,7 +12365,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
         function anasBuildBusinessSnapshot(){
             const products=Array.isArray(AppData.products)?AppData.products:[];
             const customers=Array.isArray(AppData.customers)?AppData.customers:[];
-            const suppliers=Array.isArray(AppData.suppliers)?AppData.suppliers:[];
+            const suppliers=(Array.isArray(AppData.suppliers)?AppData.suppliers:[]).filter(anasIsActiveSupplierRecord);
             const invoices=Array.isArray(AppData.invoices)?AppData.invoices:[];
             const purchases=Array.isArray(AppData.purchases)?AppData.purchases:[];
             const truckTrips=Array.isArray(AppData.truckTrips)?AppData.truckTrips:[];
@@ -12888,7 +12896,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
             return '🟠 المساعد السحابي غير متاح حالياً. لم تُرسل بيانات إلى الخادم.\n'+summary+(tips.length?'\n\nخطوات محلية مقترحة:\n• '+tips.join('\n• '):'');
         }
         async function askAnasBusinessAI(){
-            const input=document.getElementById('anasAiQuestion'),btn=document.getElementById('anasAiAskBtn');
+            const input=document.querySelector('#aiHubTabContent [data-ai-workspace-panel="assistant"]:not([hidden]) #anasAiQuestion')||document.getElementById('anasAiQuestion'),btn=document.getElementById('anasAiAskBtn');
             const shareContext=!!document.getElementById('anasAiShareContext')?.checked;
             const webSearch=!!document.getElementById('anasAiWebSearch')?.checked;
             const outputFormat=document.getElementById('anasAiOutputFormat')?.value||'text';
@@ -14399,10 +14407,10 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const fromEl=document.getElementById('reportDateFrom'), toEl=document.getElementById('reportDateTo');
             return {from:fromEl?.value||'',to:toEl?.value||''};
         }
-        function reportItemInRange(item, dateKeys=['date','invoiceDate','createdAt','timestamp','time','day','created_at','invoice_date','dateCreated','created']) {
+        function reportItemInRange(item, dateKeys=['date','invoiceDate','createdAt','created_at','timestamp','updatedAt','updated_at','time','day','invoice_date','dateCreated','created']) {
             const {from,to}=getReportRange();
             if(!from&&!to)return true;
-            const keys=['date','invoiceDate','createdAt','timestamp','time','day','created_at','invoice_date','dateCreated','created',...(Array.isArray(dateKeys)?dateKeys:[])];
+            const keys=['date','invoiceDate','createdAt','created_at','timestamp','updatedAt','updated_at','time','day','invoice_date','dateCreated','created',...(Array.isArray(dateKeys)?dateKeys:[])];
             let d=null;
             for(const k of keys){
                 if(!item||item[k]===null||item[k]===undefined||item[k]==='')continue;

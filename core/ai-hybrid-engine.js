@@ -3,7 +3,26 @@
 function norm(v){return String(v==null?'':v).normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[\u200e\u200f\u061c]/g,'').replace(/\s+/g,' ').trim();}
 function cents(v){if(v===null||v===undefined||v==='')return null;if(typeof root.anasToCents==='function'){const n=root.anasToCents(v);return Number.isSafeInteger(n)?n:null;}if(typeof v!=='number'&&typeof v!=='string')return null;const s=String(v).trim().replace(/,/g,'.');if(!/^[+-]?(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(s))return null;const n=Math.round(Number(s)*100);return Number.isSafeInteger(n)?n:null;}
 function money(n){if(!Number.isSafeInteger(n))return 'غير متاح';return n.toLocaleString('fr-DZ')+' سنتيم ('+(n/100).toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' دج)';}
-function dateOf(v){if(v instanceof Date)return Number.isNaN(v.getTime())?null:v;if(typeof v==='number'&&Number.isFinite(v)){const ms=v>1e12?v:v>1e9?v*1000:NaN;return Number.isFinite(ms)?new Date(ms):null;}const s=String(v||'').trim();const localDate=(y,m,d)=>{const date=new Date(0);date.setHours(0,0,0,0);date.setFullYear(y,m-1,d);return date.getFullYear()===y&&date.getMonth()===m-1&&date.getDate()===d?date:null;};let m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);if(m)return localDate(+m[1],+m[2],+m[3]);m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);if(m)return localDate(+m[3],+m[2],+m[1]);const d=new Date(s);return Number.isNaN(d.getTime())?null:d;}
+function dateOf(v){
+ if(v instanceof Date)return Number.isNaN(v.getTime())?null:v;
+ if(typeof v==='number'&&Number.isFinite(v)){const ms=v>1e12?v:v>1e9?v*1000:NaN;return Number.isFinite(ms)?new Date(ms):null;}
+ const s=String(v??'').trim().replace(/[٠-٩]/g,ch=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch))).replace(/[۰-۹]/g,ch=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)));
+ if(!s)return null;
+ const localDate=(y,m,d)=>{if(y<1000||m<1||m>12||d<1||d>31)return null;const date=new Date(0);date.setHours(0,0,0,0);date.setFullYear(y,m-1,d);return date.getFullYear()===y&&date.getMonth()===m-1&&date.getDate()===d?date:null;};
+ let m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T،,\\s].*)?$/);
+ if(m)return localDate(+m[1],+m[2],+m[3]);
+ m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[T،,\\s].*)?$/);
+ if(m)return localDate(+m[3],+m[2],+m[1]);
+ const parsed=new Date(s);return Number.isNaN(parsed.getTime())?null:parsed;
+}
+function invoiceDateOf(inv){
+ if(!inv||typeof inv!=='object')return null;
+ for(const key of ['date','invoiceDate','createdAt','created_at','timestamp','updatedAt','updated_at']){
+  if(inv[key]===null||inv[key]===undefined||inv[key]==='')continue;
+  const parsed=dateOf(inv[key]);if(parsed)return parsed;
+ }
+ return null;
+}
 function dayKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function warehouses(data){data=data&&typeof data==='object'?data:{};const names=['المخزن الرئيسي'];const add=value=>{const name=String(value||'').trim();if(name&&!names.includes(name))names.push(name);};try{if(typeof root.wtWarehouses==='function')root.wtWarehouses().forEach(add);}catch(_){}if(Array.isArray(data.warehouses))data.warehouses.forEach(w=>add(typeof w==='string'?w:w&&w.name));(Array.isArray(data.products)?data.products:[]).forEach(p=>{const map=p&&p.warehouseStock;if(map&&typeof map==='object'&&!Array.isArray(map))Object.keys(map).forEach(add);});return names;}
 function stock(p,w){if(typeof root.wtReadStockBalance==='function')return root.wtReadStockBalance(p,w);if(!w||w==='المخزن الرئيسي')return Number(p.stock??0);const map=p.warehouseStock&&typeof p.warehouseStock==='object'?p.warehouseStock:{};return Number(map[w]??0);}
@@ -24,7 +43,7 @@ function insight(data){
  }
  const now=new Date(),today=dayKey(now),todayRows=invoices.filter(inv=>{
   if(!inv||inv.cancelled||inv.isCancelled||inv.reversed||inv.isReversed||/void|cancel|revers|ملغ/i.test(String(inv.status||inv.state||'')))return false;
-  const d=dateOf(inv.date||inv.createdAt||inv.created_at||inv.invoiceDate||inv.timestamp);
+  const d=invoiceDateOf(inv);
   return d&&dayKey(d)===today;
  });
  let sales=0,profit=0,validSales=0,invalidSales=0,profitCount=0,invalidProfit=0;
@@ -46,6 +65,9 @@ function answer(prompt,data){
  data=data&&typeof data==='object'?data:{};
  const customers=Array.isArray(data.customers)?data.customers:[];
  const products=Array.isArray(data.products)?data.products:[];
+ const registeredCustomers=customers.filter(c=>c&&typeof c==='object'&&!Array.isArray(c)&&c.deleted!==true&&c.isDeleted!==true&&c.archived!==true&&String(c.name||'').trim());
+ if(/(?:عدد\\s*العملاء|كم\\s*عميل|كم\\s*عدد\\s*العملاء|العملاء\\s*المسجلون)/u.test(q))
+  return{handled:true,text:'العملاء المسجلون: '+registeredCustomers.length};
  const customer=customers.find(c=>c&&c.name&&q.includes(norm(c.name)));
  if(customer){
   const v=cents(customer.debt??customer.balance);
