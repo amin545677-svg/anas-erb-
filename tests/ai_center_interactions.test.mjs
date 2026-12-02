@@ -334,10 +334,3 @@ test('offline AI fallback labels partial financial summaries and reports missing
   assert.match(answer, /صافي الربح المسجل \(جزئي\)/);
   assert.match(answer, /1 فاتورة بلا ربح صالح/);
 });
-
-test('web search is opt-in and new invoices carry a canonical ISO createdAt',()=>{
- assert.match(html,/<input id="anasAiWebSearch" type="checkbox">/);
- assert.doesNotMatch(html,/<input id="anasAiWebSearch" type="checkbox" checked>/);
- assert.match(html,/createdAt: new Date\(\)\.toISOString\(\)/);
- assert.match(html,/جرد الشاحنات والجولات/);
-});

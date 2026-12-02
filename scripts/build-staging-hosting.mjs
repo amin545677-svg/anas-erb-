@@ -202,6 +202,62 @@ export async function buildStagingHosting(options = {}) {
     appId
   };
   let stagedHtml = erpHtml.replace(configPattern, 'const firebaseConfig=' + JSON.stringify(firebaseConfig) + ';');
+
+  // Apply reviewed staging-only runtime hotfixes to the generated shell. The
+  // canonical V42 source index.html remains immutable and is audited by SHA.
+  const replaceStagingOnce = (source, before, after, label, expected = 1) => {
+    const count = source.split(before).length - 1;
+    if (count !== expected) throw new Error('Staging hotfix anchor mismatch (' + label + '): ' + count);
+    return source.split(before).join(after);
+  };
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "dateKeys=['date','invoiceDate','createdAt','timestamp','time','day','created_at','invoice_date','dateCreated','created']",
+    "dateKeys=['date','invoiceDate','createdAt','created_at','timestamp','updatedAt','updated_at','time','day','invoice_date','dateCreated','created']",
+    'report date keys');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "'date','invoiceDate','createdAt','timestamp','time','day','created_at','invoice_date','dateCreated','created',...(Array.isArray(dateKeys)?dateKeys:[])",
+    "'date','invoiceDate','createdAt','created_at','timestamp','updatedAt','updated_at','time','day','invoice_date','dateCreated','created',...(Array.isArray(dateKeys)?dateKeys:[])",
+    'report date fallback keys');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "id: invoiceId, date: new Date().toLocaleString('ar-DZ'), customer: cust.name,",
+    "id: invoiceId, date: new Date().toLocaleString('ar-DZ'), createdAt: new Date().toISOString(), customer: cust.name,",
+    'canonical invoice timestamp', 2);
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "const paidInput = document.getElementById('hasibPaidAmount');\\n            if (paidInput && anasToCents(paidInput.value) > totalCents) paidInput.value = total.toFixed(2);\\n            updatePaymentMethodFromAmount();",
+    "const paidInput = document.getElementById('hasibPaidAmount');\\n            const paymentMode = document.getElementById('hasibPaymentMethod')?.value;\\n            if (paidInput && paymentMode === 'cash') paidInput.value = total.toFixed(2);\\n            else if (paidInput && anasToCents(paidInput.value) > totalCents) paidInput.value = total.toFixed(2);\\n            updatePaymentMethodFromAmount();",
+    'checkout full payment recalculation');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "const newBalanceCents = previousDebtValid ? previousDebtCents + invoiceRemainingCents : NaN;",
+    "const newBalanceCents = selected && previousDebtValid ? previousDebtCents + invoiceRemainingCents : (invoiceRemainingCents === 0 ? 0 : NaN);",
+    'passager debt suppression');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "const input=document.getElementById('anasAiQuestion'),btn=document.getElementById('anasAiAskBtn');",
+    "const input=document.querySelector('#aiHubTabContent [data-ai-workspace-panel=\"assistant\"]:not([hidden]) #anasAiQuestion')||document.getElementById('anasAiQuestion'),btn=document.getElementById('anasAiAskBtn');",
+    'active AI composer');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    '<input id="anasAiWebSearch" type="checkbox" checked>',
+    '<input id="anasAiWebSearch" type="checkbox>',
+    'web search opt-in');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    '<div class="sub-header-title">حركة الشاحنات والحمولات</div>',
+    '<div class="sub-header-title">جرد الشاحنات والجولات</div>',
+    'truck inventory heading');
+  const supplierPredicate = "        function anasIsActiveSupplierRecord(s) {\\n            return !!(s && typeof s === 'object' && !Array.isArray(s) &&\\n                s.deleted !== true && s.isDeleted !== true && s.archived !== true &&\\n                String(s.name || '').trim());\\n        }\\n\\n";
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "        function renderSuppliersDebts() {",
+    supplierPredicate + "        function renderSuppliersDebts() {",
+    'shared supplier validity predicate');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "const suppliers = Array.isArray(AppData?.suppliers) ? AppData.suppliers : [];",
+    "const suppliers = (Array.isArray(AppData?.suppliers) ? AppData.suppliers : []).filter(anasIsActiveSupplierRecord);",
+    'supplier screen count');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "const suppliers=Array.isArray(AppData.suppliers)?AppData.suppliers:[];",
+    "const suppliers=(Array.isArray(AppData.suppliers)?AppData.suppliers:[]).filter(anasIsActiveSupplierRecord);",
+    'AI supplier count');
+  stagedHtml = insertBeforeDocumentHeadClose(stagedHtml,
+    '<style id="anas-cash-ledger-nowrap">#view-cashbox table td:nth-child(n+2),#view-cashbox table th:nth-child(n+2){white-space:nowrap;}</style>');
+
   if (!stagedHtml.includes('</head>') || !stagedHtml.includes('</body>')) {
     throw new Error('Could not locate ERP document boundaries for the AI import experience');
   }
