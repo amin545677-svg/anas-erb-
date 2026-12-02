@@ -9,9 +9,9 @@ function dateOf(v){
  const s=String(v??'').trim().replace(/[٠-٩]/g,ch=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch))).replace(/[۰-۹]/g,ch=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)));
  if(!s)return null;
  const localDate=(y,m,d)=>{if(y<1000||m<1||m>12||d<1||d>31)return null;const date=new Date(0);date.setHours(0,0,0,0);date.setFullYear(y,m-1,d);return date.getFullYear()===y&&date.getMonth()===m-1&&date.getDate()===d?date:null;};
- let m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T،,\\s].*)?$/);
+ let m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T،,\s].*)?$/);
  if(m)return localDate(+m[1],+m[2],+m[3]);
- m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[T،,\\s].*)?$/);
+ m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[T،,\s].*)?$/);
  if(m)return localDate(+m[3],+m[2],+m[1]);
  const parsed=new Date(s);return Number.isNaN(parsed.getTime())?null:parsed;
 }
@@ -66,7 +66,7 @@ function answer(prompt,data){
  const customers=Array.isArray(data.customers)?data.customers:[];
  const products=Array.isArray(data.products)?data.products:[];
  const registeredCustomers=customers.filter(c=>c&&typeof c==='object'&&!Array.isArray(c)&&c.deleted!==true&&c.isDeleted!==true&&c.archived!==true&&String(c.name||'').trim());
- if(/(?:عدد\\s*العملاء|كم\\s*عميل|كم\\s*عدد\\s*العملاء|العملاء\\s*المسجلون)/u.test(q))
+ if(/(?:عدد\s*العملاء|كم\s*عميل|كم\s*عدد\s*العملاء|العملاء\s*المسجلون)/u.test(q))
   return{handled:true,text:'العملاء المسجلون: '+registeredCustomers.length};
  const customer=customers.find(c=>c&&c.name&&q.includes(norm(c.name)));
  if(customer){
