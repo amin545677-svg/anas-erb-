@@ -210,6 +210,67 @@ export async function buildStagingHosting(options = {}) {
     if (count !== expected) throw new Error('Staging hotfix anchor mismatch (' + label + '): ' + count);
     return source.split(before).join(after);
   };
+  const previousPosScreenSwitch = `        function switchPosScreen(scrNum) {
+            const previousTab = AppData.activePosScreenTab;
+            const previousCart = posCart;
+            const previousCarts = AppData.posScreensCarts;
+            const previousCartsSnapshot = previousCarts && typeof previousCarts === 'object' && !Array.isArray(previousCarts)
+                ? Object.assign({}, previousCarts) : previousCarts;
+            if (String(scrNum) === String(previousTab)) {
+                closeModal('multiScreenModal');
+                renderPosTable();
+                return;
+            }
+            AppData.posScreensCarts = Object.assign({}, previousCartsSnapshot || {});
+            AppData.posScreensCarts[previousTab] = previousCart;
+            AppData.activePosScreenTab = scrNum;
+            posCart = Array.isArray(AppData.posScreensCarts[scrNum]) ? AppData.posScreensCarts[scrNum] : [];
+            let saved = false;
+            try { saved = saveDB() === true; } catch (err) { console.error('ANAS POS screen switch save failed:', err); }
+            if (!saved) {
+                AppData.posScreensCarts = previousCarts;
+                AppData.activePosScreenTab = previousTab;
+                posCart = previousCart;
+                renderPosTable();
+                alert('تعذر حفظ تبديل شاشة البيع؛ بقيت الشاشة والسلة السابقتان كما هما.');
+                return;
+            }
+            closeModal('multiScreenModal');
+            renderPosTable();
+            alert('تم الانتقال إلى شاشة البيع: ' + (scrNum === 'quote' ? 'عرض سعر' : 'رقم ' + scrNum));
+        }`;
+  const durablePosScreenSwitch = `        async function switchPosScreen(scrNum) {
+            const previousTab = AppData.activePosScreenTab;
+            const previousCart = posCart;
+            const previousCarts = AppData.posScreensCarts;
+            const previousCartsSnapshot = previousCarts && typeof previousCarts === 'object' && !Array.isArray(previousCarts)
+                ? Object.assign({}, previousCarts) : previousCarts;
+            if (String(scrNum) === String(previousTab)) {
+                closeModal('multiScreenModal');
+                renderPosTable();
+                return;
+            }
+            AppData.posScreensCarts = Object.assign({}, previousCartsSnapshot || {});
+            AppData.posScreensCarts[previousTab] = previousCart;
+            AppData.activePosScreenTab = scrNum;
+            posCart = Array.isArray(AppData.posScreensCarts[scrNum]) ? AppData.posScreensCarts[scrNum] : [];
+            let saved = false;
+            try { saved = await saveDBDurably() === true; }
+            catch (err) { console.error('ANAS POS screen switch durable save failed:', err); }
+            if (!saved) {
+                AppData.posScreensCarts = previousCarts;
+                AppData.activePosScreenTab = previousTab;
+                posCart = previousCart;
+                renderPosTable();
+                alert('تعذر تأكيد الحفظ الدائم عند تبديل شاشة البيع؛ أُعيدت الشاشة والسلة السابقتان.');
+                return;
+            }
+            closeModal('multiScreenModal');
+            renderPosTable();
+            alert('تم الانتقال إلى شاشة البيع: ' + (scrNum === 'quote' ? 'عرض سعر' : 'رقم ' + scrNum));
+        }`;
+  stagedHtml = replaceStagingOnce(stagedHtml, previousPosScreenSwitch, durablePosScreenSwitch,
+    'durable POS screen switch');
   stagedHtml = replaceStagingOnce(stagedHtml,
     "dateKeys=['date','invoiceDate','createdAt','timestamp','time','day','created_at','invoice_date','dateCreated','created']",
     "dateKeys=['date','invoiceDate','createdAt','created_at','timestamp','updatedAt','updated_at','time','day','invoice_date','dateCreated','created']",
