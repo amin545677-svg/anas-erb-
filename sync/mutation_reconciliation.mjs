@@ -754,6 +754,98 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
       markApplied();appliedNow.push({opId:op.opId,outcome:"applied"});continue;
     }
 
+    if (op.type === "EXPENSE_OPERATION") {
+      const expense = payload.expense;
+      const amountCentimes = moneyCents(expense?.amt);
+      const paymentMethod = String(expense?.paymentMethod || "");
+      const expectedStatus = paymentMethod === "driver_advance" ? "pending" : "settled";
+      const balanceDeltaCentimes = payload.balanceDeltaCentimes;
+      const openingMovement = payload.openingMovement || null;
+      const openingCentimes = openingMovement ? moneyCents(openingMovement.amount) : 0;
+      if (!expense || typeof expense !== "object" || Array.isArray(expense) ||
+          expense.id == null || !String(expense.id).trim() ||
+          amountCentimes === null || amountCentimes <= 0 ||
+          !["cash", "card", "cheque", "driver_advance"].includes(paymentMethod) ||
+          expense.settlementStatus !== expectedStatus ||
+          typeof expense.date !== "string" || !Number.isFinite(Date.parse(expense.date)) ||
+          typeof expense.account !== "string" || !expense.account.trim() ||
+          typeof expense.desc !== "string" || !expense.desc.trim() ||
+          !Number.isSafeInteger(balanceDeltaCentimes) ||
+          (paymentMethod !== "cash" && openingMovement) ||
+          (openingMovement && (
+            openingMovement.id == null || !String(openingMovement.id).trim() ||
+            !Number.isSafeInteger(openingCentimes) || openingCentimes <= 0 ||
+            String(openingMovement.type || "").toLowerCase() !== "add" ||
+            String(openingMovement.referenceType || "").toLowerCase() !== "opening_balance" ||
+            String(openingMovement.referenceId ?? "") !== String(expense.id) ||
+            openingCentimes - amountCentimes !== balanceDeltaCentimes
+          )) ||
+          (!openingMovement && balanceDeltaCentimes !== (paymentMethod === "cash" ? -amountCentimes : 0))) {
+        review.push({ opId: op.opId, reason: "INVALID_EXPENSE_OPERATION", operation: op });
+        continue;
+      }
+      if (!Array.isArray(snapshot.expenses)) snapshot.expenses = [];
+      const expenseId = String(expense.id);
+      const existingExpense = snapshot.expenses.find(row => String(row?.id ?? "") === expenseId);
+      const expenseAlreadyApplied = Boolean(existingExpense &&
+        (existingExpense.syncOpId === op.opId || existingExpense.opId === op.opId) &&
+        moneyCents(existingExpense.amt) === amountCentimes &&
+        String(existingExpense.paymentMethod || "") === paymentMethod &&
+        String(existingExpense.account || "") === String(expense.account) &&
+        String(existingExpense.desc || "") === String(expense.desc) &&
+        String(existingExpense.date || "") === String(expense.date));
+      if (existingExpense && !expenseAlreadyApplied) {
+        review.push({ opId: op.opId, reason: "EXPENSE_ID_COLLISION", operation: op });
+        continue;
+      }
+      if (applied.has(op.opId) && !expenseAlreadyApplied) {
+        review.push({ opId: op.opId, reason: "APPLIED_OPERATION_ENTITY_MISSING", operation: op });
+        continue;
+      }
+      let movementAlreadyApplied = false;
+      if (openingMovement) {
+        if (!Array.isArray(snapshot.cashMovements)) snapshot.cashMovements = [];
+        const existingMovement = snapshot.cashMovements.find(row => String(row?.id ?? "") === String(openingMovement.id));
+        movementAlreadyApplied = Boolean(existingMovement &&
+          (existingMovement.syncOpId === op.opId || existingMovement.opId === op.opId) &&
+          String(existingMovement.type || "").toLowerCase() === "add" &&
+          moneyCents(existingMovement.amount) === openingCentimes &&
+          String(existingMovement.referenceType || "").toLowerCase() === "opening_balance" &&
+          String(existingMovement.referenceId ?? "") === expenseId);
+        if (existingMovement && !movementAlreadyApplied) {
+          review.push({ opId: op.opId, reason: "EXPENSE_OPENING_MOVEMENT_ID_COLLISION", operation: op });
+          continue;
+        }
+        if (movementAlreadyApplied !== expenseAlreadyApplied) {
+          review.push({ opId: op.opId, reason: "EXPENSE_PARTIAL_CLOUD_COMMIT", operation: op });
+          continue;
+        }
+      }
+      if (expenseAlreadyApplied) {
+        markApplied();
+        appliedNow.push({ opId: op.opId, outcome: "already-applied", reason: "EXPENSE_ENTITY_EXISTS" });
+        continue;
+      }
+      const balanceCentimes = moneyCents(snapshot.caisseBalance);
+      if (balanceCentimes === null) {
+        review.push({ opId: op.opId, reason: "INVALID_CASH_BALANCE", operation: op });
+        continue;
+      }
+      const nextBalance = balanceCentimes + balanceDeltaCentimes;
+      if (!Number.isSafeInteger(nextBalance) || nextBalance < 0) {
+        review.push({ opId: op.opId, reason: "EXPENSE_CASH_BALANCE_UNDERFLOW_OR_OVERFLOW", operation: op });
+        continue;
+      }
+      snapshot.expenses.push({ ...structuredClone(expense), opId: op.opId, syncOpId: op.opId });
+      if (openingMovement) {
+        snapshot.cashMovements.push({ ...structuredClone(openingMovement), opId: op.opId, syncOpId: op.opId });
+      }
+      snapshot.caisseBalance = fromMoneyCents(nextBalance);
+      markApplied();
+      appliedNow.push({ opId: op.opId, outcome: "applied" });
+      continue;
+    }
+
     if (op.type === "CASH_MOVEMENT") {
       const movement = payload.movement;
       const direction = String(payload.direction || movement?.type || "").toLowerCase();

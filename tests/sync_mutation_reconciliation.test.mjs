@@ -109,6 +109,89 @@ test("quarantines unsafe collections instead of creating negative customer debt"
   assert.equal(result.review[0].reason, "COLLECTION_EXCEEDS_RECORDED_DEBT_OR_INVALID_DEBT");
 });
 
+test("replays a cash expense atomically and idempotently without inventing a cash movement", () => {
+  const initial = cloud();
+  initial.expenses = [];
+  const op = {
+    opId: "expense-cash-250", type: "EXPENSE_OPERATION",
+    payload: {
+      expense: { id: "EXP-CASH-250", account: "مصاريف عامة", desc: "وقود",
+        amt: 250, date: "2026-12-03T09:00:00.000Z", paymentMethod: "cash", settlementStatus: "settled" },
+      openingMovement: null, balanceDeltaCentimes: -25000
+    }
+  };
+  const once = reconcilePendingMutations(initial, [op]);
+  assert.deepEqual(once.review, []);
+  assert.equal(once.snapshot.caisseBalance, 53750);
+  assert.equal(once.snapshot.expenses.length, 1);
+  assert.equal(once.snapshot.expenses[0].syncOpId, op.opId);
+  assert.equal(once.snapshot.cashMovements.length, initial.cashMovements.length);
+  const twice = reconcilePendingMutations(once.snapshot, [op]);
+  assert.equal(twice.snapshot.caisseBalance, 53750);
+  assert.equal(twice.snapshot.expenses.length, 1);
+  assert.deepEqual(twice.appliedNow, [{ opId: op.opId, outcome: "folded-duplicate" }]);
+});
+
+test("replays driver advances without cash deduction and opening-balance expenses atomically", () => {
+  const initial = cloud();
+  initial.expenses = [];
+  const advance = {
+    opId: "expense-driver-advance", type: "EXPENSE_OPERATION",
+    payload: {
+      expense: { id: "EXP-ADVANCE-1", account: "مصاريف الطريق", desc: "عهدة سائق",
+        amt: 2000, date: "2026-12-03T09:00:00.000Z",
+        paymentMethod: "driver_advance", settlementStatus: "pending" },
+      openingMovement: null, balanceDeltaCentimes: 0
+    }
+  };
+  const advanceResult = reconcilePendingMutations(initial, [advance]);
+  assert.deepEqual(advanceResult.review, []);
+  assert.equal(advanceResult.snapshot.caisseBalance, initial.caisseBalance);
+  assert.equal(advanceResult.snapshot.expenses[0].settlementStatus, "pending");
+
+  const cashInitial = cloud();
+  cashInitial.caisseBalance = 0;
+  cashInitial.expenses = [];
+  const opening = {
+    opId: "expense-opening-then-cash", type: "EXPENSE_OPERATION",
+    payload: {
+      expense: { id: "EXP-OPEN-1", account: "مصاريف عامة", desc: "شراء مستلزمات",
+        amt: 2000, date: "2026-12-03T09:00:00.000Z",
+        paymentMethod: "cash", settlementStatus: "settled" },
+      openingMovement: { id: "CASH-OPEN-EXP-OPEN-1", type: "add", amount: 2000,
+        referenceType: "opening_balance", referenceId: "EXP-OPEN-1", date: "2026-12-03T09:00:00.000Z" },
+      balanceDeltaCentimes: 0
+    }
+  };
+  const openingResult = reconcilePendingMutations(cashInitial, [opening]);
+  assert.deepEqual(openingResult.review, []);
+  assert.equal(openingResult.snapshot.caisseBalance, 0);
+  assert.equal(openingResult.snapshot.cashMovements.filter(row => row.id === "CASH-OPEN-EXP-OPEN-1").length, 1);
+  assert.equal(openingResult.snapshot.expenses.length, 1);
+});
+
+test("quarantines expense ID collisions and cash underflow", () => {
+  const initial = cloud();
+  initial.expenses = [{ id: "EXP-COLLISION", amt: 1, account: "قديم", desc: "قديم" }];
+  const collision = {
+    opId: "expense-id-collision", type: "EXPENSE_OPERATION",
+    payload: { expense: { id: "EXP-COLLISION", account: "جديد", desc: "جديد", amt: 10,
+      date: "2026-12-03T09:00:00.000Z", paymentMethod: "cash", settlementStatus: "settled" },
+      openingMovement: null, balanceDeltaCentimes: -1000 }
+  };
+  const underflow = {
+    opId: "expense-cash-underflow", type: "EXPENSE_OPERATION",
+    payload: { expense: { id: "EXP-UNDERFLOW", account: "مصاريف", desc: "مصروف", amt: 60000,
+      date: "2026-12-03T09:00:00.000Z", paymentMethod: "cash", settlementStatus: "settled" },
+      openingMovement: null, balanceDeltaCentimes: -6000000 }
+  };
+  const result = reconcilePendingMutations(initial, [collision, underflow]);
+  assert.equal(result.snapshot.caisseBalance, initial.caisseBalance);
+  assert.equal(result.snapshot.expenses.length, 1);
+  assert.deepEqual(result.review.map(row => row.reason).sort(),
+    ["EXPENSE_CASH_BALANCE_UNDERFLOW_OR_OVERFLOW", "EXPENSE_ID_COLLISION"]);
+});
+
 test("unknown operation types remain in review and are not silently discarded", () => {
   const result = reconcilePendingMutations(cloud(), [{ opId: "op-future", type: "TRUCK_SETTLEMENT", payload: {} }]);
   assert.equal(result.snapshot.caisseBalance, 54000);

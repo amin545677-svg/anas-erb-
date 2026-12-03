@@ -312,6 +312,69 @@ export function installV42RuntimeWiring({
         return { entity: cashMovement, operation };
       }
     }
+    // General expenses are one atomic mutation: expense row, optional opening-balance movement and centime cash delta.
+    const currentExpenses = Array.isArray(current?.expenses) ? current.expenses : [];
+    const previousExpenses = Array.isArray(previous?.expenses) ? previous.expenses : [];
+    const previousExpensesShapeValid = !Object.prototype.hasOwnProperty.call(previous || {}, "expenses") || Array.isArray(previous.expenses);
+    const expenseIsSingleAppend = previousExpensesShapeValid &&
+      currentExpenses.length === previousExpenses.length + 1 &&
+      previousExpenses.every((row, index) => JSON.stringify(row) === JSON.stringify(currentExpenses[index]));
+    const expense = expenseIsSingleAppend ? currentExpenses[currentExpenses.length - 1] : null;
+    if (expense && !deltas.invoices.length && !deltas.bankMovements.length &&
+        !deltas.stockMovements.length && !deltas.clientMovements.length &&
+        !deltas.settlementAllocations.length && !deltas.auditTrail.length &&
+        deltas.cashMovements.length <= 1) {
+      const parseExpenseCentimes = value => {
+        const match = String(value ?? "").trim().match(/^(0|[1-9][0-9]*)(?:[.]([0-9]{1,2}))?$/);
+        if (!match) return null;
+        const cents = BigInt(match[1]) * 100n + BigInt((match[2] || "").padEnd(2, "0"));
+        return cents > 0n && cents <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(cents) : null;
+      };
+      const parseBalanceCentimes = value => {
+        const match = String(value ?? 0).trim().match(/^(0|[1-9][0-9]*)(?:[.]([0-9]{1,2}))?$/);
+        if (!match) return null;
+        const cents = BigInt(match[1]) * 100n + BigInt((match[2] || "").padEnd(2, "0"));
+        return cents <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(cents) : null;
+      };
+      const amountCentimes = parseExpenseCentimes(expense.amt);
+      const paymentMethod = String(expense.paymentMethod || "");
+      const expectedStatus = paymentMethod === "driver_advance" ? "pending" : "settled";
+      const openingMovement = deltas.cashMovements[0] || null;
+      const openingCentimes = openingMovement ? parseExpenseCentimes(openingMovement.amount) : 0;
+      const beforeBalanceCentimes = parseBalanceCentimes(previous.caisseBalance);
+      const afterBalanceCentimes = parseBalanceCentimes(current.caisseBalance);
+      const expectedDeltaCentimes = (openingCentimes || 0) - (paymentMethod === "cash" ? (amountCentimes || 0) : 0);
+      const actualDeltaCentimes = beforeBalanceCentimes !== null && afterBalanceCentimes !== null
+        ? afterBalanceCentimes - beforeBalanceCentimes : null;
+      const duplicateExpenseId = expense?.id == null || !String(expense.id).trim() ||
+        currentExpenses.slice(0, -1).some(row => String(row?.id ?? "") === String(expense.id));
+      const validOpening = !openingMovement || (
+        openingMovement.id != null && String(openingMovement.id).trim() &&
+        openingCentimes !== null && openingCentimes > 0 &&
+        String(openingMovement.type || "").toLowerCase() === "add" &&
+        String(openingMovement.referenceType || "").toLowerCase() === "opening_balance" &&
+        String(openingMovement.referenceId ?? "") === String(expense.id)
+      );
+      const validExpense = !duplicateExpenseId && amountCentimes !== null &&
+        ["cash", "card", "cheque", "driver_advance"].includes(paymentMethod) &&
+        expense.settlementStatus === expectedStatus &&
+        typeof expense.date === "string" && Number.isFinite(Date.parse(expense.date)) &&
+        typeof expense.account === "string" && expense.account.trim() &&
+        typeof expense.desc === "string" && expense.desc.trim() &&
+        (paymentMethod === "cash" || !openingMovement) && validOpening &&
+        beforeBalanceCentimes !== null && afterBalanceCentimes !== null &&
+        actualDeltaCentimes === expectedDeltaCentimes && afterBalanceCentimes >= 0;
+      if (validExpense) {
+        const operation = createMutationEnvelope({
+          type: "EXPENSE_OPERATION",
+          payload: { expense: structuredClone(expense),
+            openingMovement: openingMovement ? structuredClone(openingMovement) : null,
+            balanceDeltaCentimes: actualDeltaCentimes },
+          now, uuid
+        });
+        return { entity: expense, operation };
+      }
+    }
     if (deltas.bankMovements.length || deltas.stockMovements.length) return null;
     const movement = deltas.cashMovements[0] || null;
     if (deltas.cashMovements.length > 1) return null;
@@ -627,6 +690,8 @@ export function installV42RuntimeWiring({
           "stockMovements", "clientMovements", "settlementAllocations", "auditTrail"])
       : captured.operation.type === "CASH_MOVEMENT"
         ? new Set(["cashMovements"])
+      : captured.operation.type === "EXPENSE_OPERATION"
+        ? new Set(["expenses", "cashMovements"])
       : captured.operation.type === "TRUCK_FLEET_OPERATION"
         ? new Set(["products", "warehouses", "anasFleetState", "trucks", "truckTrips",
             "stockMovements", "expenses", "returns", "warehouseTransfers", "auditTrail",
@@ -675,6 +740,9 @@ export function installV42RuntimeWiring({
     }
     if (captured.operation.type === "DEBT_COLLECTION" && captured.operation.payload.cashMovement) {
       captured.operation.payload.cashMovement = structuredClone(captured.entity);
+    }
+    if (captured.operation.type === "EXPENSE_OPERATION" && captured.operation.payload.expense) {
+      captured.operation.payload.expense = structuredClone(captured.entity);
     }
 
     try {

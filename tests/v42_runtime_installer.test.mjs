@@ -411,6 +411,42 @@ test("runtime wrapper passes every invoice line to reconciliation and quarantine
 });
 
 
+test("runtime wiring captures a general cash expense as one replayable atomic mutation", () => {
+  const initial = fixture();
+  initial.expenses = [];
+  const current = structuredClone(initial);
+  current.caisseBalance -= 250;
+  current.expenses.push({
+    id: "EXP-SYNC-250", account: "مصاريف عامة", desc: "اختبار مزامنة المصروف",
+    amt: 250, date: "2026-12-03T09:00:00.000Z",
+    paymentMethod: "cash", settlementStatus: "settled",
+    userId: "user_1", userName: "مدير"
+  });
+  const storage = new MemoryStorage({
+    [MUTATION_KEYS.appData]: JSON.stringify(initial),
+    [MUTATION_KEYS.pending]: "[]"
+  });
+  const installer = installV42RuntimeWiring({
+    windowObject: {}, storage,
+    orchestrator: { pushCurrent: async () => ({}), reconcileAndSync: async () => ({}) },
+    getAppData: () => current, setAppData: () => {},
+    getSaveDB: () => () => { storage.setItem(MUTATION_KEYS.appData, JSON.stringify(current)); return true; },
+    setSaveDB: () => {},
+    mapMutation: () => { throw new Error("general expenses must not be mapped as debt collections"); },
+    uuid: () => "expense-capture-250",
+    now: () => new Date("2026-12-03T09:00:00.000Z")
+  });
+  installer.install();
+  assert.equal(installer.wrappedSaveDB(), true);
+  const pending = storage.json(MUTATION_KEYS.pending);
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].type, "EXPENSE_OPERATION");
+  assert.equal(pending[0].payload.expense.id, "EXP-SYNC-250");
+  assert.equal(pending[0].payload.balanceDeltaCentimes, -25000);
+  assert.equal(current.expenses[0].syncOpId, pending[0].opId);
+  assert.equal(installer.uninstall(), true);
+});
+
 test("runtime wiring keeps unsupported cash movements local and blocks cloud sync", async () => {
   const initial = fixture();
   const storage = new MemoryStorage({
