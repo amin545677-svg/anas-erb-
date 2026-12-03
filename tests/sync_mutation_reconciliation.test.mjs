@@ -170,6 +170,39 @@ test("replays driver advances without cash deduction and opening-balance expense
   assert.equal(openingResult.snapshot.expenses.length, 1);
 });
 
+test("preserves malformed cloud expense and cash-movement collections instead of overwriting them", () => {
+  const expenseCloud = cloud();
+  expenseCloud.expenses = { corrupted: true };
+  const expenseOp = {
+    opId: "expense-malformed-cloud-ledger", type: "EXPENSE_OPERATION",
+    payload: {
+      expense: { id: "EXP-MALFORMED", account: "مصاريف", desc: "اختبار", amt: 10,
+        date: "2026-12-03T09:00:00.000Z", paymentMethod: "cash", settlementStatus: "settled" },
+      openingMovement: null, balanceDeltaCentimes: -1000
+    }
+  };
+  const expenseResult = reconcilePendingMutations(expenseCloud, [expenseOp]);
+  assert.deepEqual(expenseResult.snapshot.expenses, { corrupted: true });
+  assert.equal(expenseResult.review[0].reason, "INVALID_EXPENSE_COLLECTION");
+
+  const movementCloud = cloud();
+  movementCloud.expenses = [];
+  movementCloud.cashMovements = { corrupted: true };
+  const movementOp = {
+    opId: "expense-malformed-cash-ledger", type: "EXPENSE_OPERATION",
+    payload: {
+      expense: { id: "EXP-MALFORMED-CASH", account: "مصاريف", desc: "اختبار", amt: 10,
+        date: "2026-12-03T09:00:00.000Z", paymentMethod: "cash", settlementStatus: "settled" },
+      openingMovement: { id: "CASH-OPEN-MALFORMED", type: "add", amount: 10,
+        referenceType: "opening_balance", referenceId: "EXP-MALFORMED-CASH" },
+      balanceDeltaCentimes: 0
+    }
+  };
+  const movementResult = reconcilePendingMutations(movementCloud, [movementOp]);
+  assert.deepEqual(movementResult.snapshot.cashMovements, { corrupted: true });
+  assert.equal(movementResult.review[0].reason, "INVALID_EXPENSE_CASH_MOVEMENTS_COLLECTION");
+});
+
 test("quarantines expense ID collisions and cash underflow", () => {
   const initial = cloud();
   initial.expenses = [{ id: "EXP-COLLISION", amt: 1, account: "قديم", desc: "قديم" }];

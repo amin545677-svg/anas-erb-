@@ -784,6 +784,10 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
         review.push({ opId: op.opId, reason: "INVALID_EXPENSE_OPERATION", operation: op });
         continue;
       }
+      if (Object.prototype.hasOwnProperty.call(snapshot, "expenses") && !Array.isArray(snapshot.expenses)) {
+        review.push({ opId: op.opId, reason: "INVALID_EXPENSE_COLLECTION", operation: op });
+        continue;
+      }
       if (!Array.isArray(snapshot.expenses)) snapshot.expenses = [];
       const expenseId = String(expense.id);
       const existingExpense = snapshot.expenses.find(row => String(row?.id ?? "") === expenseId);
@@ -804,6 +808,10 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
       }
       let movementAlreadyApplied = false;
       if (openingMovement) {
+        if (Object.prototype.hasOwnProperty.call(snapshot, "cashMovements") && !Array.isArray(snapshot.cashMovements)) {
+          review.push({ opId: op.opId, reason: "INVALID_EXPENSE_CASH_MOVEMENTS_COLLECTION", operation: op });
+          continue;
+        }
         if (!Array.isArray(snapshot.cashMovements)) snapshot.cashMovements = [];
         const existingMovement = snapshot.cashMovements.find(row => String(row?.id ?? "") === String(openingMovement.id));
         movementAlreadyApplied = Boolean(existingMovement &&
