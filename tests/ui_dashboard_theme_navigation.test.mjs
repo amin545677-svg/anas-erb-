@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const html = fs.readFileSync('index.html', 'utf8');
+const protection = fs.readFileSync('customer-debt-protection.js', 'utf8');
 const css = fs.readFileSync('anas-erp-ui-safe-enhancements.css', 'utf8');
 const dashboard = html.slice(html.indexOf('<section id="view-dashboard"'), html.indexOf('<section id="view-more"'));
 const inventory = html.slice(html.indexOf('<section id="view-inventory"'), html.indexOf('<section id="view-warehouse-transfer"'));
@@ -58,29 +59,20 @@ test('r40 dashboard exposes the eight canonical operational modules exactly once
   assert.match(dashboard, /تنبيهات المخزون والديون/);
 });
 
-test('dashboard alert badge counts the unified inventory and overdue-debt list', () => {
-  assert.match(html, /id="dashboardAlertBadge"/);
-  assert.match(html, /dashboardBadge\.textContent = String\(count\)/);
-  assert.match(html, /dashboardBadge\.hidden = count === 0/);
-  assert.match(html, /const alerts = anasBuildSystemAlerts\(\)/);
+test('dashboard notification badge is wired to the shared customer protection module', () => {
+  assert.match(html, /id="notifBadgeCount"/);
+  assert.match(protection, /function updateSystemAlertBadge\(target, alerts\)/);
+  assert.match(protection, /target\.checkSystemAlerts = \(\) => checkSystemAlerts\(target\)/);
+  assert.match(protection, /target\.renderAlertsList = \(\) => renderAlertsList\(target\)/);
 });
 
-test('unified alerts reject invalid stock/debt data and use one calculation for both badges and list', () => {
-  const calcStart = html.indexOf('function anasBuildSystemAlerts()');
-  const checkStart = html.indexOf('function checkSystemAlerts()', calcStart);
-  const renderStart = html.indexOf('function renderAlertsList(', checkStart);
-  const calculator = html.slice(calcStart, checkStart);
-  const checker = html.slice(checkStart, renderStart);
-  assert.ok(calcStart >= 0 && checkStart > calcStart && renderStart > checkStart);
-  assert.match(calculator, /Array\.isArray\(data\.products\)/);
-  assert.match(calculator, /Array\.isArray\(data\.customers\)/);
-  assert.match(calculator, /validNumber\(product\.stock\)/);
-  assert.match(calculator, /stock === null/);
-  assert.match(calculator, /debt === null \|\| debt <= 0/);
-  assert.match(calculator, /days === null \|\| days <= ANAS_ALERT_DEBT_GRACE_DAYS/);
-  assert.match(checker, /const alerts = anasBuildSystemAlerts\(\)/);
-  assert.match(checker, /dashboardBadge\.textContent = String\(count\)/);
-  assert.match(checker, /if \(modal && modal\.classList\.contains\('active'\)\) renderAlertsList\(alerts\)/);
+test('unified alerts use exact stock validation and canonical customer ledger balances', () => {
+  assert.match(protection, /function anasBuildSystemAlerts\(target = root\)/);
+  assert.match(protection, /Number\.isFinite\(stock\)/);
+  assert.match(protection, /state\.cents <= 0n/);
+  assert.match(protection, /days <= ANAS_ALERT_DEBT_GRACE_DAYS/);
+  assert.match(protection, /escapeCustomerDebtHtml\(alert\.message\)/);
+  assert.match(protection, /updateSystemAlertBadge\(target, alerts\)/);
 });
 
 test('primary modules are on the dashboard while logistics stays in secondary tools', () => {
