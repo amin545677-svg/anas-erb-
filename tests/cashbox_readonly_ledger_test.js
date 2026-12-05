@@ -99,7 +99,7 @@ test('cash operation retry reuses one idempotency key and daily Z close reconcil
   cashAmountInput:{value:'12.50',listeners:{},addEventListener(n,fn){this.listeners[n]=fn;},focus(){}},
   cashDescInput:{value:'تحصيل اختبار',listeners:{},addEventListener(n,fn){this.listeners[n]=fn;}},
   optAddCash:{classList:{contains:()=>true},addEventListener(){}},
-  optSubtractCash:{classList:{contains:()=>false},addEventListener(){}}
+  optSubCash:{classList:{contains:()=>false},addEventListener(){}}
  };
  const store=new Map(),localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
  const ctx={AppData:{caisseBalance:100,cashMovements:[],auditTrail:[],currentUser:{id:'U1',name:'Tester'}},
@@ -239,4 +239,11 @@ test('cash balance UI displays exact centimes and does not disguise invalid stor
   assert.match(block, /رصيد غير صالح/);
   assert.match(block, /minimumFractionDigits:\s*2/);
   assert.doesNotMatch(block, /AppData\.caisseBalance\s*\|\|\s*0/);
+});
+
+
+test('cash operation retry guard listens to the actual subtract button id', () => {
+  assert.match(source, /'optAddCash','optSubCash'/);
+  assert.match(html, /id="optSubCash"/);
+  assert.doesNotMatch(source, /optSubtractCash/);
 });
