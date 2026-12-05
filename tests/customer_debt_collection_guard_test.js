@@ -402,4 +402,77 @@ console.log('PASS: durable POS checkout captures V42 mutation before durable com
 assert.match(html, /typeof window\.saveDBDurably === 'function'/,
   'global application bridge readiness must require durable persistence');
 console.log('PASS: global application bridge readiness requires durable persistence');
+
+
+async function runCustomerSavePersistence({ durableResults = [true], editing = false } = {}) {
+  const originalCustomer = { id: 'C-EXISTING', name: 'Old name', phone: '0550000000', debt: 12.34, debtDate: '2026-01-01' };
+  const appData = { customers: editing ? [originalCustomer] : [] };
+  const fields = {
+    newCustNameInput: { value: editing ? 'Updated name' : 'New customer' },
+    newCustPhoneInput: { value: '0551111111' },
+    newCustPhone2Input: { value: '' },
+    newCustRCInput: { value: '' }, newCustNIFInput: { value: '' },
+    newCustNISInput: { value: '' }, newCustArtInput: { value: '' },
+    newCustAddressInput: { value: 'Tlemcen' }, newCustLocationInput: { value: '' },
+    newCustDebtInput: { value: '99.99', focus() {} },
+    newCustCreditLimitInput: { value: '' }
+  };
+  const alerts = [];
+  let durableCalls = 0;
+  let legacyCalls = 0;
+  const context = {
+    AppData: appData,
+    editingCustomerId: editing ? 'C-EXISTING' : null,
+    window: {
+      anasCustomerDebtForSave: (isEditing, existing, requested) =>
+        isEditing ? existing.debt : requested
+    },
+    document: { getElementById: id => fields[id] || null },
+    alert: message => alerts.push(String(message)),
+    saveDB: () => { legacyCalls++; return true; },
+    saveDBDurably: async () => {
+      const result = durableResults[Math.min(durableCalls, durableResults.length - 1)];
+      durableCalls++;
+      if (result instanceof Error) throw result;
+      return result;
+    },
+    anasToCents: value => Math.round(Number(value) * 100),
+    anasCentsToCurrency: cents => cents / 100,
+    closeModal() {}, renderCustomersDebts() {}, renderCustomerDirectory() {},
+    cancelPendingCustomerGpsRequest() {}, console, Date, Math, Number, String,
+    Object, Array, Set, JSON
+  };
+  vm.createContext(context);
+  const handlerStart = html.indexOf('async function saveNewCustomerMpos()');
+  const handlerEnd = html.indexOf('function openCustomerDirectory()', handlerStart);
+  assert.ok(handlerStart >= 0 && handlerEnd > handlerStart, 'async customer save handler must be isolatable');
+  await vm.runInContext(html.slice(handlerStart, handlerEnd) + '\\nsaveNewCustomerMpos();', context);
+  return { context, alerts, durableCalls, legacyCalls, originalCustomer };
+}
+
+{
+  const result = await runCustomerSavePersistence({ durableResults: [true] });
+  assert.equal(result.durableCalls, 1, 'customer create must wait for durable persistence acknowledgement');
+  assert.equal(result.legacyCalls, 1, 'customer create must preserve the V42 mutation-capture hook');
+  assert.equal(result.context.AppData.customers.length, 1, 'customer is added only on successful persistence');
+  assert.ok(result.alerts.some(message => message.includes('نهائياً')), 'success is reported only after durable acknowledgement');
+  assert.equal(result.context.__ANAS_CUSTOMER_SAVE_LOCKS__.size, 0, 'customer save lock is released after success');
+}
+console.log('PASS: customer creation waits for durable storage acknowledgement and releases its lock');
+
+{
+  const result = await runCustomerSavePersistence({ durableResults: [new Error('simulated durable failure'), true] });
+  assert.equal(result.durableCalls, 2, 'failed customer save must durably persist the rollback snapshot');
+  assert.equal(result.context.AppData.customers.length, 0, 'failed customer creation must restore the original customer collection');
+  assert.equal(result.context.__ANAS_CUSTOMER_SAVE_LOCKS__.size, 0, 'customer save lock is released after rollback');
+  assert.ok(result.alerts.some(message => message.includes('حُفظت')), 'rollback confirmation is reported only after durable rollback acknowledgement');
+}
+console.log('PASS: failed customer creation restores and durably persists the previous state');
+
+{
+  const result = await runCustomerSavePersistence({ durableResults: [true], editing: true });
+  assert.equal(result.context.AppData.customers[0].name, 'Updated name');
+  assert.equal(result.context.AppData.customers[0].debt, 12.34, 'customer profile edits must never overwrite the accounting debt balance');
+}
+console.log('PASS: customer profile edits preserve the accounting debt balance');
 })().catch(error => { console.error(error); process.exitCode = 1; });

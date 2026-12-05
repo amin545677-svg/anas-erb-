@@ -7926,7 +7926,7 @@ function renderPurchasesTable() {
             document.getElementById('addCustomerModal').classList.add('active'); 
         }
 
-        function saveNewCustomerMpos() {
+        async function saveNewCustomerMpos() {
             if (typeof cancelPendingCustomerGpsRequest === 'function') cancelPendingCustomerGpsRequest();
             const name = document.getElementById('newCustNameInput').value.trim();
             const phone = document.getElementById('newCustPhoneInput').value.trim();
@@ -7939,39 +7939,41 @@ function renderPurchasesTable() {
             const location = document.getElementById('newCustLocationInput').value.trim();
             const debtInput = document.getElementById('newCustDebtInput');
             const rawDebt = debtInput ? String(debtInput.value ?? '').trim() : '';
-            const debt = rawDebt === '' ? 0 : Number(rawDebt);
-            const creditLimitInput=document.getElementById('newCustCreditLimitInput');
-            const rawCreditLimit=creditLimitInput?String(creditLimitInput.value??'').trim():'';
-            const creditLimitCents=rawCreditLimit===''?null:anasToCents(rawCreditLimit);
-            const creditLimit=creditLimitCents===null?null:anasCentsToCurrency(creditLimitCents);
+            const debtCents = anasToCents(rawDebt === '' ? '0' : rawDebt);
+            const debt = Number.isSafeInteger(debtCents) && debtCents >= 0
+                ? anasCentsToCurrency(debtCents) : NaN;
+            const creditLimitInput = document.getElementById('newCustCreditLimitInput');
+            const rawCreditLimit = creditLimitInput ? String(creditLimitInput.value ?? '').trim() : '';
+            const creditLimitCents = rawCreditLimit === '' ? null : anasToCents(rawCreditLimit);
+            const creditLimit = creditLimitCents === null ? null : anasCentsToCurrency(creditLimitCents);
 
-            if (!name) { alert('يرجى كتابة اسم العميل / المحل'); return; }
-            if (!Number.isFinite(debt) || debt < 0 || debt > Number.MAX_SAFE_INTEGER) {
+            if (!name) { alert('يرجى كتابة اسم العميل / المحل'); return false; }
+            if (!Number.isSafeInteger(debtCents) || debtCents < 0 || !Number.isFinite(debt)) {
                 if (debtInput && typeof debtInput.focus === 'function') debtInput.focus();
-                alert('رصيد دين العميل يجب أن يكون رقماً صالحاً غير سالب ولا يتجاوز المجال المالي الآمن. لم تُحفظ أي تغييرات.');
-                return;
+                alert('رصيد دين العميل يجب أن يكون مبلغاً صالحاً غير سالب وبدقة السنتيم ضمن المجال المالي الآمن. لم تُحفظ أي تغييرات.');
+                return false;
             }
-            if(rawCreditLimit!==''&&(!Number.isSafeInteger(creditLimitCents)||creditLimitCents<0)){
-                if(creditLimitInput&&typeof creditLimitInput.focus==='function')creditLimitInput.focus();
-                alert('حد الائتمان يجب أن يكون مبلغاً صالحاً بدقة السنتيمتر وغير سالب. لم تُحفظ أي تغييرات.');
-                return;
+            if (rawCreditLimit !== '' && (!Number.isSafeInteger(creditLimitCents) || creditLimitCents < 0)) {
+                if (creditLimitInput && typeof creditLimitInput.focus === 'function') creditLimitInput.focus();
+                alert('حد الائتمان يجب أن يكون مبلغاً صالحاً بدقة السنتيم وغير سالب. لم تُحفظ أي تغييرات.');
+                return false;
             }
             if (!Array.isArray(AppData.customers)) {
                 alert('سجل العملاء غير صالح؛ لم يتم حفظ أي تغييرات.');
-                return;
+                return false;
             }
 
             const customerIds = new Set();
             for (const record of AppData.customers) {
                 if (!record || typeof record !== 'object' || Array.isArray(record)) {
                     alert('سجل العملاء يحتوي على عنصر تالف؛ أُوقف الحفظ لحماية البيانات.');
-                    return;
+                    return false;
                 }
                 if (record.id !== undefined && record.id !== null && String(record.id).trim() !== '') {
                     const recordId = String(record.id);
                     if (customerIds.has(recordId)) {
                         alert('سجل العملاء يحتوي على معرّفات مكررة؛ أصلح السجل قبل إضافة أو تعديل عميل.');
-                        return;
+                        return false;
                     }
                     customerIds.add(recordId);
                 }
@@ -7981,43 +7983,81 @@ function renderPurchasesTable() {
             const matches = editing ? AppData.customers.filter(c => c && c.id != null && String(c.id) === String(editingCustomerId)) : [];
             if (editing && matches.length !== 1) {
                 alert(matches.length ? 'تعذر التعديل: معرّف العميل مكرر؛ أصلح السجلات قبل المتابعة.' : 'تعذر العثور على العميل للتعديل.');
-                return;
+                return false;
             }
             const existing = editing ? matches[0] : null;
-            const previousCustomers = AppData.customers.slice();
-            const previousExisting = existing ? {...existing} : null;
+            const lockSet = globalThis.__ANAS_CUSTOMER_SAVE_LOCKS__ ||
+                (globalThis.__ANAS_CUSTOMER_SAVE_LOCKS__ = new Set());
+            const lockKey = editing
+                ? 'edit:' + String(existing.id)
+                : 'create:' + String(name).trim().toLocaleLowerCase('ar-DZ');
+            if (lockSet.has(lockKey)) {
+                alert('عملية حفظ بيانات هذا العميل قيد التنفيذ بالفعل؛ انتظر تأكيد الحفظ قبل إعادة المحاولة.');
+                return false;
+            }
+
+            let previous;
+            try { previous = JSON.parse(JSON.stringify(AppData)); }
+            catch (_) {
+                alert('تعذر تجهيز نسخة التراجع الآمنة؛ لم يتم تغيير بيانات العميل.');
+                return false;
+            }
+
             const preservedDebt = window.anasCustomerDebtForSave(editing, existing, debt);
-            const preservedDebtDate = editing && existing ? (existing.debtDate ?? "") : (debt > 0 ? new Date().toISOString().slice(0, 10) : "");
-            const data = {name, phone, phone2, rc, nif, nis, art, address, location, debt: preservedDebt, debtDate: preservedDebtDate, credit_limit: creditLimit};
+            const preservedDebtDate = editing && existing
+                ? (existing.debtDate ?? '')
+                : (debt > 0 ? new Date().toISOString().slice(0, 10) : '');
+            const data = {
+                name, phone, phone2, rc, nif, nis, art, address, location,
+                debt: preservedDebt, debtDate: preservedDebtDate, credit_limit: creditLimit
+            };
 
-            if (editing) {
-                Object.assign(existing, data);
-            } else {
-                let id = 'CUST-' + Date.now();
-                while (AppData.customers.some(c => c && c.id != null && String(c.id) === id)) {
-                    id = 'CUST-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+            lockSet.add(lockKey);
+            try {
+                if (editing) {
+                    Object.assign(existing, data);
+                } else {
+                    let id = 'CUST-' + Date.now();
+                    while (AppData.customers.some(c => c && c.id != null && String(c.id) === id)) {
+                        id = 'CUST-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+                    }
+                    AppData.customers.push({ id, ...data });
                 }
-                AppData.customers.push({id, ...data});
+
+                if (typeof saveDB !== 'function' || saveDB() !== true)
+                    throw new Error('تعذر التقاط بيانات العميل للمزامنة.');
+                if (typeof saveDBDurably !== 'function')
+                    throw new Error('واجهة التخزين الدائم غير متاحة؛ لم يتم اعتماد بيانات العميل.');
+                if (await saveDBDurably() !== true)
+                    throw new Error('لم يؤكد التخزين الدائم اعتماد بيانات العميل.');
+            } catch (err) {
+                AppData = previous;
+                let rollbackPersisted = false;
+                try {
+                    if (typeof saveDB !== 'function' || saveDB() !== true)
+                        throw new Error('تعذر تجهيز استرجاع بيانات العميل.');
+                    if (typeof saveDBDurably !== 'function' || await saveDBDurably() !== true)
+                        throw new Error('تعذر تأكيد حفظ استرجاع بيانات العميل.');
+                    rollbackPersisted = true;
+                } catch (rollbackError) {
+                    console.error('ANAS customer save rollback persistence failed', rollbackError);
+                }
+                lockSet.delete(lockKey);
+                alert('تعذر حفظ بيانات العميل: ' + (err?.message || 'فشل الحفظ') +
+                    (rollbackPersisted
+                        ? '؛ أُعيدت البيانات السابقة وحُفظت.'
+                        : '؛ أُعيدت البيانات في الذاكرة لكن تعذر تأكيد حفظ الاسترجاع.'));
+                return false;
             }
 
-            let saved = false;
-            let saveError = null;
-            try { saved = saveDB() === true; }
-            catch (err) { saveError = err; }
-            if (!saved) {
-                if (existing && previousExisting) Object.assign(existing, previousExisting);
-                AppData.customers = previousCustomers;
-                const reason = saveError && saveError.message ? ' (' + saveError.message + ')' : '';
-                alert('تعذر حفظ بيانات العميل' + reason + '؛ أُعيدت البيانات السابقة ولم يتم اعتماد التغيير.');
-                return;
-            }
-
+            lockSet.delete(lockKey);
             closeModal('addCustomerModal');
-            alert(editing ? 'تم تحديث بيانات العميل بنجاح ✅' : 'تمت إضافة العميل بكافة البيانات بنجاح ✅');
+            alert(editing ? 'تم تحديث بيانات العميل وحفظها نهائياً بنجاح ✅' : 'تمت إضافة العميل وحفظ بياناته نهائياً بنجاح ✅');
             editingCustomerId = null;
-            renderCustomersDebts(); renderCustomerDirectory();
+            renderCustomersDebts();
+            renderCustomerDirectory();
+            return true;
         }
-
         function openCustomerDirectory() {
             // عرض دليل العملاء فوراً، مع تحديث البيانات قبل إظهارها
             openView('customers');
