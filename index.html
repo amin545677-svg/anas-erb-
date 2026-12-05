@@ -7661,22 +7661,26 @@ function renderPurchasesTable() {
             if (!cont) return;
             cont.replaceChildren();
             const customers = Array.isArray(AppData?.customers) ? AppData.customers : [];
+            const malformedCustomerCount = customers.filter(c => !c || typeof c !== 'object' || Array.isArray(c)).length;
+            const validCustomers = customers.filter(c => c && typeof c === 'object' && !Array.isArray(c));
             const query = window.anasNormalizeQueryText(document.getElementById('customerDebtSearch')?.value || '');
-            const filteredCustomers = customers.filter(c => c && window.anasQueryMatches([
+            const filteredCustomers = validCustomers.filter(c => window.anasQueryMatches([
                 c.name, c.phone, c.phone2, c.address, c.rc, c.nif, c.nis, c.art, c.debt
             ], query));
             const filterStatus = document.getElementById('customerDebtFilterStatus');
             if (filterStatus) filterStatus.textContent = query
-                ? 'نتائج البحث: ' + filteredCustomers.length + ' من ' + customers.length + ' عميلاً.'
-                : 'إجمالي العملاء: ' + customers.length + '.';
+                ? 'نتائج البحث: ' + filteredCustomers.length + ' من ' + validCustomers.length + ' عميلاً صالحاً.'
+                : 'إجمالي العملاء الصالحين: ' + validCustomers.length + (malformedCustomerCount ? ' · سجلات تالفة: ' + malformedCustomerCount : '') + '.';
             if (!customers.length) {
                 cont.innerHTML = '<div class="card" style="padding:16px;text-align:center">لا يوجد عملاء مسجلون بعد. استخدم «إضافة عميل جديد» أولاً.</div>';
                 return;
             }
             if (!filteredCustomers.length) {
-                cont.innerHTML = '<div class="card" style="padding:16px;text-align:center">لا توجد حسابات عملاء مطابقة. غيّر كلمات البحث أو امسحها.</div>';
+                cont.innerHTML = '<div class="card" style="padding:16px;text-align:center">لا توجد حسابات عملاء صالحة مطابقة. غيّر كلمات البحث أو امسحها.</div>';
+                if (malformedCustomerCount) { const warning = document.createElement('div'); warning.className = 'card'; warning.setAttribute('role', 'alert'); warning.textContent = 'توجد ' + malformedCustomerCount + ' سجلات عملاء تالفة لم تُعرض. احتفظ بها وراجع النسخة الاحتياطية أو سجل التدقيق.'; cont.appendChild(warning); }
                 return;
             }
+            if (malformedCustomerCount) { const warning = document.createElement('div'); warning.className = 'card'; warning.setAttribute('role', 'alert'); warning.style.cssText = 'padding:10px;margin-bottom:8px;color:#b45309;'; warning.textContent = 'تنبيه: توجد ' + malformedCustomerCount + ' سجلات عملاء تالفة لم تُعرض ولم تُحذف.'; cont.appendChild(warning); }
             const esc = value => anasEscapeHTML(String(value ?? ''));
             filteredCustomers.forEach((c, idx) => {
                 const days = getDebtAgeDays(c.debtDate);
@@ -7684,7 +7688,7 @@ function renderPurchasesTable() {
                 const debt = ((typeof debtRaw === 'number' || typeof debtRaw === 'string') &&
                     String(debtRaw).trim() !== '' && Number.isFinite(Number(debtRaw)) && Number(debtRaw) >= 0)
                     ? Number(debtRaw) : null;
-                const isOverdue = days > 30 && debt !== null && debt > 0;
+                const isOverdue = days !== null && days > 30 && debt !== null && debt > 0;
                 const detailsId = 'cust-details-' + idx;
                 const card = document.createElement('article');
                 card.className = 'menu-action-card';
@@ -7708,7 +7712,7 @@ function renderPurchasesTable() {
                 if (debt > 0) {
                     const age = document.createElement('small');
                     age.style.cssText = 'color:' + (isOverdue ? '#ef4444' : '#64748b') + ';font-weight:800;';
-                    age.textContent = '(منذ ' + days + ' يوم)';
+                    age.textContent = days === null ? '(تاريخ الدين غير محدد)' : '(منذ ' + days + ' يوم)';
                     balance.append(document.createElement('br'), age);
                 }
                 top.append(identity, balance);
@@ -7742,15 +7746,23 @@ function renderPurchasesTable() {
             });
         }
         function getDebtAgeDays(debtDate) {
-            if(!debtDate) return 0;
-            const diff = new Date() - new Date(debtDate);
-            return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
+            if (debtDate === null || debtDate === undefined || String(debtDate).trim() === '') return null;
+            const parsed = new Date(debtDate);
+            if (!Number.isFinite(parsed.getTime())) return null;
+            const diff = Date.now() - parsed.getTime();
+            return Number.isFinite(diff) ? Math.max(0, Math.floor(diff / 86400000)) : null;
         }
 
         function sendSocialMsg(cId, channel) {
-            const c = AppData.customers.find(x => x.id === cId);
-            if (!c) return false;
-            const msg = `مرحبا ${c.name}، يرجى العلم بأن رصيد حسابكم الحالي لدى مؤسسة ${AppData.storeConfig.name} هو: ${c.debt} د.ج. شكراً لتعاملكم معنا.`;
+            const matches = Array.isArray(AppData?.customers) ? AppData.customers.filter(x => x && typeof x === 'object' && !Array.isArray(x) && x.id != null && String(x.id) === String(cId)) : [];
+            if (matches.length !== 1) { alert(matches.length ? 'معرّف العميل مكرر؛ أوقفنا إرسال كشف الحساب.' : 'تعذر العثور على العميل أو أن سجله غير صالح.'); return false; }
+            const c = matches[0];
+            const storeName = String(AppData.storeConfig?.name || 'المؤسسة');
+            const customerName = String(c.name || 'عميل');
+            const debtCents = anasToCents(c.debt ?? 0);
+            if (!Number.isSafeInteger(debtCents) || debtCents < 0) { alert('رصيد العميل غير صالح؛ أوقفنا إرسال كشف الحساب.'); return false; }
+            const debtLabel = anasCentsToCurrency(debtCents).toFixed(2);
+            const msg = `مرحبا ${customerName}، يرجى العلم بأن رصيد حسابكم الحالي لدى مؤسسة ${storeName} هو: ${debtLabel} د.ج. شكراً لتعاملكم معنا.`;
             const rawPhone = String(c.phone || '');
             const phone = rawPhone.replace(/[^0-9]/g, '');
             if (channel === 'whatsapp') {
