@@ -3890,8 +3890,10 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
         }
 
         function openNotificationModal() {
-            renderAlertsList();
-            document.getElementById('alertModal').classList.add('active');
+            const modal = document.getElementById('alertModal');
+            if (!modal) return;
+            modal.classList.add('active');
+            refreshSystemAlerts();
         }
 
         let anasViewHistory = [];
