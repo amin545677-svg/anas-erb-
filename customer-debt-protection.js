@@ -490,7 +490,17 @@
     const originalEdit = target.editCustomer;
     if (typeof originalEdit === 'function') {
       target.editCustomer = function (id, ...args) {
-        activeEditingId = id == null ? null : String(id);
+        const matches = Array.isArray(target.AppData?.customers)
+          ? target.AppData.customers.filter(customer => customer && typeof customer === 'object' &&
+              !Array.isArray(customer) && customer.id != null && String(customer.id) === String(id))
+          : [];
+        if (matches.length !== 1) {
+          if (typeof target.alert === 'function') target.alert(matches.length
+            ? 'معرّف العميل مكرر؛ أوقفنا التعديل لحماية الحساب الصحيح.'
+            : 'العميل غير موجود أو سجله غير صالح.');
+          return false;
+        }
+        activeEditingId = String(id);
         return originalEdit.call(this, id, ...args);
       };
     }
@@ -530,6 +540,30 @@
           if (typeof target.alert === 'function') target.alert('عملية حفظ العميل قيد التنفيذ؛ انتظر تأكيدها.');
           return false;
         }
+        const currentCustomers = Array.isArray(target.AppData?.customers) ? target.AppData.customers : null;
+        if (!currentCustomers) {
+          if (typeof target.alert === 'function') target.alert('سجل العملاء غير صالح؛ أوقفنا الحفظ لحماية البيانات.');
+          return false;
+        }
+        const seenCustomerIds = new Set();
+        for (const customer of currentCustomers) {
+          if (!customer || typeof customer !== 'object' || Array.isArray(customer)) {
+            if (typeof target.alert === 'function') target.alert('سجل العملاء يحتوي على عنصر تالف؛ أصلح السجل قبل الحفظ.');
+            return false;
+          }
+          if (customer.id !== undefined && customer.id !== null && String(customer.id).trim() !== '') {
+            const id = String(customer.id);
+            if (seenCustomerIds.has(id)) {
+              if (typeof target.alert === 'function') target.alert('سجل العملاء يحتوي على معرّفات مكررة؛ أوقفنا الحفظ لحماية الحسابات.');
+              return false;
+            }
+            seenCustomerIds.add(id);
+          }
+        }
+        if (activeEditingId !== null && currentCustomers.filter(customer => customer.id != null && String(customer.id) === activeEditingId).length !== 1) {
+          if (typeof target.alert === 'function') target.alert('تعذر تعديل العميل: هويته غير فريدة.');
+          return false;
+        }
         let snapshot;
         try { snapshot = cloneData(target.AppData); }
         catch (error) {
@@ -548,6 +582,22 @@
         try {
           const result = await originalSave.apply(this, args);
           if (!successMessage) return result;
+          if (activeEditingId !== null) {
+            const previousCustomer = Array.isArray(snapshot.customers)
+              ? snapshot.customers.find(customer => customer && customer.id != null && String(customer.id) === activeEditingId)
+              : null;
+            const matches = Array.isArray(target.AppData?.customers)
+              ? target.AppData.customers.filter(customer => customer && customer.id != null && String(customer.id) === activeEditingId)
+              : [];
+            if (!previousCustomer || matches.length !== 1) throw new Error('تعذر التحقق من هوية العميل بعد التعديل.');
+            const current = matches[0];
+            if (Object.prototype.hasOwnProperty.call(previousCustomer, 'debt')) current.debt = previousCustomer.debt;
+            else delete current.debt;
+            if (Object.prototype.hasOwnProperty.call(previousCustomer, 'debtDate')) current.debtDate = previousCustomer.debtDate;
+            else delete current.debtDate;
+            if (typeof target.saveDB !== 'function' || target.saveDB() !== true)
+              throw new Error('تعذر حفظ بيانات العميل مع حماية رصيده المحاسبي.');
+          }
           if (typeof target.saveDBDurably !== 'function' || await target.saveDBDurably() !== true)
             throw new Error('لم يؤكد التخزين الدائم اعتماد بيانات العميل.');
           saveBusy = false;
@@ -586,6 +636,16 @@
     const originalCollect = target.collectCustDebt;
     if (typeof originalCollect === 'function' && !originalCollect.__anasDurableRollbackWrapped) {
       const wrapped = async function (customerId, ...args) {
+        const matches = Array.isArray(target.AppData?.customers)
+          ? target.AppData.customers.filter(customer => customer && typeof customer === 'object' &&
+              !Array.isArray(customer) && customer.id != null && String(customer.id) === String(customerId))
+          : [];
+        if (matches.length !== 1) {
+          if (typeof target.alert === 'function') target.alert(matches.length
+            ? 'معرّف العميل مكرر؛ أوقفنا القبض لحماية الدفتر.'
+            : 'العميل غير موجود أو سجله غير صالح.');
+          return false;
+        }
         let snapshot;
         try { snapshot = cloneData(target.AppData); }
         catch (error) {
