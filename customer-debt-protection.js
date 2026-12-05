@@ -352,7 +352,11 @@
     const customers = Array.isArray(data.customers) ? data.customers : [];
     products.forEach((product, index) => {
       if (!product || typeof product !== 'object' || Array.isArray(product)) return;
-      const stock = Number(product.stock);
+      const rawStock = product.stock;
+      if (rawStock === null || rawStock === undefined || typeof rawStock === 'boolean' ||
+          (typeof rawStock !== 'number' && typeof rawStock !== 'string') ||
+          (typeof rawStock === 'string' && rawStock.trim() === '')) return;
+      const stock = Number(rawStock);
       const rawThreshold = Number(product.minAlert);
       const threshold = Number.isFinite(rawThreshold) && rawThreshold > 0 ? rawThreshold : 5;
       if (!Number.isFinite(stock) || stock > threshold) return;
