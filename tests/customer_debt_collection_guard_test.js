@@ -496,6 +496,8 @@ console.log('PASS: failed customer collection explicitly reports an unconfirmed 
   assert.ok(directory.includes('validCustomers.filter'), 'directory must skip malformed rows safely');
   assert.ok(directory.includes('let totalDebtCents = 0n'), 'directory totals must use exact BigInt centimes');
   assert.ok(directory.includes('رصيد غير صالح'), 'invalid customer debt must not display as zero');
+  assert.ok(directory.includes('const debtSnapshot = anasGetCustomerDebtSnapshot()'), 'customer directory must derive balances from the canonical reconciliation snapshot');
+  assert.ok(directory.includes('const exactDebt ='), 'WhatsApp statement links must preserve exact centimes from the canonical ledger');
   const editStart = html.indexOf('function editCustomer(id)');
   const editEnd = html.indexOf('function renderSuppliersDebts()', editStart);
   assert.ok(editStart >= 0 && editEnd > editStart, 'customer edit handler must be isolatable');
@@ -599,4 +601,21 @@ console.log('PASS: customer views prefer canonical ledger, preserve legacy openi
   assert.ok(decodeURIComponent(openedUrl).includes('123,45 د.ج'), 'outbound statement must use reconciled debt instead of stale customer.debt');
 }
 console.log('PASS: WhatsApp customer statement uses canonical reconciled debt rather than stale summary');
+
+{
+  const helperStart = html.indexOf('function anasGetCustomerSnapshot');
+  const actualStart = html.indexOf('function anasGetCustomerDebtSnapshot()');
+  const helperEnd = html.indexOf('function renderCustomersDebts()', actualStart);
+  assert.ok(actualStart >= 0 && helperEnd > actualStart, 'customer debt snapshot helper must be present');
+  const context = {
+    AppData: { customers: [{ id: 'V2', ledgerVersion: 2, debt: 50 }], invoices: [], clientMovements: [] },
+    window: {}, anasToCents: value => Math.round(Number(value) * 100),
+    console, Map, Set, BigInt, Number, String, Array, Object
+  };
+  vm.createContext(context);
+  vm.runInContext(html.slice(actualStart, helperEnd) + '\nthis.anasGetCustomerEffectiveDebt = anasGetCustomerEffectiveDebt;', context);
+  const result = context.anasGetCustomerEffectiveDebt(context.AppData.customers[0], { available: false });
+  assert.equal(result.valid, false, 'version-2 customer debt must not fall back to a stale summary when the ledger engine is unavailable');
+}
+console.log('PASS: version-2 customer debt fails closed when canonical reconciliation is unavailable');
 })().catch(error => { console.error(error); process.exitCode = 1; });
