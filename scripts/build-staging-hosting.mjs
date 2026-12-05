@@ -448,7 +448,9 @@ export async function buildStagingHosting(options = {}) {
     "            } catch (error) {\n" +
     "                if (typeof window.__ANAS_FLEET_DEBT_ROLLBACK__ === 'function') {\n" +
     "                    try { window.__ANAS_FLEET_DEBT_ROLLBACK__(); } finally { window.__ANAS_FLEET_DEBT_ROLLBACK__ = null; }\n" +
-    "                }\n                collectionLocks.delete(collectionLockKey);");
+    "                }\n" +
+    "                restoreDebtObjectGraph(AppData, debtRollbackSnapshot);\n" +
+    "                collectionLocks.delete(collectionLockKey);");
 
   const fleetPosFinalizeAnchor = "            finalizeSale();\n            return true;";
   if (stagedHtml.split(fleetPosFinalizeAnchor).length - 1 !== 1) {
