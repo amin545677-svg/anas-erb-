@@ -323,7 +323,7 @@ export function installV42RuntimeWiring({
     if (expense && !deltas.invoices.length &&
         !deltas.bankMovements.length && !deltas.stockMovements.length &&
         !deltas.clientMovements.length && !deltas.settlementAllocations.length &&
-        !deltas.auditTrail.length && deltas.cashMovements.length <= 2) {
+        deltas.auditTrail.length <= 1 && deltas.cashMovements.length <= 2) {
       const parseExpenseCentimes = value => {
         const match = String(value ?? "").trim().match(/^(0|[1-9][0-9]*)(?:[.]([0-9]{1,2}))?$/);
         if (!match) return null;
