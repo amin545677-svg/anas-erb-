@@ -2449,10 +2449,8 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <div class="pill-select-btn" id="optSubCash" onclick="selectCashOp('sub')">خصم من الصندوق</div>
                 </div>
 
-                <div class="pills-group-row" style="margin-bottom:10px;">
-                    <div class="pill-select-btn active" onclick="selectPayPill(this)">نقداً</div>
-                    <div class="pill-select-btn" onclick="selectPayPill(this)">بطاقه</div>
-                    <div class="pill-select-btn" onclick="selectPayPill(this)">شيك</div>
+                <div class="cashbox-channel-note" role="note">
+                    الصندوق يسجل النقد الفعلي فقط. مدفوعات البطاقة والشيك والتحويل تُسجل في قنواتها البنكية ولا تغيّر رصيد النقد.
                 </div>
 
                 <div class="field-group">
@@ -2465,19 +2463,8 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <input type="text" id="cashDescInput" class="field-input" placeholder="اكتب البيان...">
                 </div>
 
-                <div style="margin:14px 0 8px;">
-                    <div class="toggle-switch-row">
-                        <span>اضافة مبالغ المبيعات والعملاء للصندوق</span>
-                        <input type="checkbox" checked>
-                    </div>
-                    <div class="toggle-switch-row">
-                        <span>خصم مبالغ المشتريات والموردين من الصندوق</span>
-                        <input type="checkbox" checked>
-                    </div>
-                    <div class="toggle-switch-row">
-                        <span>خصم مبالغ المصروفات من الصندوق</span>
-                        <input type="checkbox" checked>
-                    </div>
+                <div class="cashbox-channel-note" role="note">
+                    تُربط المقبوضات والمدفوعات النقدية بالفواتير والمصروفات تلقائياً؛ لا توجد مفاتيح تعطيل شكلية قد تفصل الرصيد عن دفتر الحركات.
                 </div>
 
                 <button class="btn-full-submit" onclick="submitCashOperation()">أضافة المبلغ للصندوق</button>
