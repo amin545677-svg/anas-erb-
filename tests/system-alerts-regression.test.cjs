@@ -25,6 +25,9 @@ test('zero stock is critical and invalid or missing stock is never reported as z
   const result = calculate({ products: [
     { id: 'empty', name: 'Empty', stock: 0, minAlert: 0 },
     { id: 'bad', name: 'Bad', stock: 'not-a-number', minAlert: 2 },
+    { id: 'null', name: 'Null stock', stock: null, minAlert: 2 },
+    { id: 'blank', name: 'Blank stock', stock: '', minAlert: 2 },
+    { id: 'boolean', name: 'Boolean stock', stock: false, minAlert: 2 },
     { id: 'missing', name: 'Missing', minAlert: 2 }
   ] });
   assert.equal(result.length, 1);
