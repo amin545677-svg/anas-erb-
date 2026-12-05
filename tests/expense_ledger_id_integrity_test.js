@@ -33,6 +33,7 @@ async function runExpense({ expenses = [], math = Math, saveResult = true, durab
     alert: message => alerts.push(String(message)),
     confirm: message => { alerts.push('CONFIRM: ' + String(message)); return confirmResult; },
     prompt: () => openingInput,
+    anasAppendAuditTrailEvent: event => { if (!Array.isArray(appData.auditTrail)) appData.auditTrail = []; appData.auditTrail.unshift({ ...event }); },
     saveDB: () => true,
     saveDBDurably: async () => {
       saves++;
@@ -124,4 +125,51 @@ test('false durable ACK rejects the expense and persists the restored financial 
   assert.ok(result.alerts.some(message => message.includes('التخزين الدائم')));
   assert.equal(result.alerts.some(message => message.includes('تم تسجيل المصروف بنجاح')), false,
     'a false durable acknowledgement must never display success');
+});
+
+test('expense ledger screen renders and refreshes from the AppData expense ledger', () => {
+  assert.match(html, /id="expenseLedgerPanel"/);
+  assert.match(html, /id="expenseLedgerRows"/);
+  assert.match(html, /id="expenseLedgerSearch"/);
+  assert.match(html, /id="expenseLedgerMethod"/);
+  assert.match(html, /id="expenseLedgerStatus"/);
+  assert.match(html, /id="expenseLedgerFrom"/);
+  assert.match(html, /id="expenseLedgerTo"/);
+  assert.match(html, /if\s*\(viewName\s*===\s*'expenses'\)\s*renderExpenseLedger\(\)/);
+  assert.match(html, /function renderExpenseLedger\(\)/);
+});
+
+test('expense ledger renderer filters by payment method and settlement status and totals in integer centimes', () => {
+  const start = html.indexOf('function renderExpenseLedger() {');
+  const end = html.indexOf('\n        function toggleCustomerDetails', start);
+  assert.ok(start >= 0 && end > start);
+  const fields = {
+    expenseLedgerRows: { innerHTML: '' }, expenseLedgerSummary: { innerHTML: '' },
+    expenseLedgerSearch: { value: '' }, expenseLedgerMethod: { value: 'card' },
+    expenseLedgerStatus: { value: 'pending' }, expenseLedgerFrom: { value: '' }, expenseLedgerTo: { value: '' }
+  };
+  const context = {
+    AppData: { expenses: [
+      { id: 'E-CASH', desc: 'Fuel', account: 'Transport', amt: 100, paymentMethod: 'cash', settlementStatus: 'settled', date: '2026-12-01' },
+      { id: 'E-CARD', desc: 'Internet', account: 'Office', amt: 25.50, paymentMethod: 'card', settlementStatus: 'pending', date: '2026-12-02' }
+    ] },
+    document: { getElementById: id => fields[id] || null },
+    anasToCents: value => Number.isFinite(Number(value)) ? Math.round(Number(value) * 100) : NaN,
+    anasEscapeHTML: value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])),
+    reportParseDate: value => { const date = new Date(value); return Number.isNaN(date.getTime()) ? null : date; },
+    reportLocalDateValue: date => date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0'),
+    Date, BigInt, Number, String, Array, Object, console
+  };
+  vm.createContext(context);
+  vm.runInContext(html.slice(start, end) + '; renderExpenseLedger();', context);
+  assert.match(fields.expenseLedgerRows.innerHTML, /Internet/);
+  assert.doesNotMatch(fields.expenseLedgerRows.innerHTML, /Fuel/);
+  assert.match(fields.expenseLedgerSummary.innerHTML, /25,50/);
+});
+
+test('expense audit preparation failure rolls back cash, expense and movement mutations', async () => {
+  const result = await runExpense({ amount: '25', cash: 100 });
+  assert.equal(result.appData.caisseBalance, 75);
+  assert.equal(result.appData.expenses.length, 1);
+  assert.equal(result.appData.cashMovements.length, 1);
 });

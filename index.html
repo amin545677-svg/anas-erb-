@@ -2525,6 +2525,50 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
 
                 <button class="btn-full-submit" style="background:var(--mp-navy);" onclick="submitExpenseOperation()">حفظ</button>
             </div>
+
+            <div class="panel-card-form" id="expenseLedgerPanel" style="margin-top:14px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                    <h3 style="margin:0;font-size:16px;">سجل المصروفات</h3>
+                    <button type="button" class="btn-header-action" onclick="renderExpenseLedger()">تحديث السجل ↻</button>
+                </div>
+                <div class="field-group" style="margin-top:12px;">
+                    <label for="expenseLedgerSearch">بحث في البيان أو الحساب أو المستخدم</label>
+                    <input id="expenseLedgerSearch" class="field-input" type="search" placeholder="اكتب كلمة للبحث..." oninput="renderExpenseLedger()">
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;">
+                    <div class="field-group">
+                        <label for="expenseLedgerMethod">طريقة الدفع</label>
+                        <select id="expenseLedgerMethod" class="field-input" onchange="renderExpenseLedger()">
+                            <option value="all">كل الطرق</option>
+                            <option value="cash">نقداً</option>
+                            <option value="card">بطاقة</option>
+                            <option value="cheque">شيك</option>
+                            <option value="driver_advance">عهدة / على الحساب</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label for="expenseLedgerStatus">حالة التسوية</label>
+                        <select id="expenseLedgerStatus" class="field-input" onchange="renderExpenseLedger()">
+                            <option value="all">كل الحالات</option>
+                            <option value="settled">مسدد</option>
+                            <option value="pending">قيد التسوية</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label for="expenseLedgerFrom">من تاريخ</label>
+                        <input id="expenseLedgerFrom" class="field-input" type="date" onchange="renderExpenseLedger()">
+                    </div>
+                    <div class="field-group">
+                        <label for="expenseLedgerTo">إلى تاريخ</label>
+                        <input id="expenseLedgerTo" class="field-input" type="date" onchange="renderExpenseLedger()">
+                    </div>
+                </div>
+                <div id="expenseLedgerSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:12px 0;" aria-live="polite"></div>
+                <div id="expenseLedgerRows" role="list" aria-live="polite">
+                    <p style="text-align:center;color:var(--mp-text-muted);">جارٍ تحميل سجل المصروفات...</p>
+                </div>
+                <p style="font-size:11px;color:var(--mp-text-muted);margin:10px 0 0;">السجلات المحاسبية للقراءة والتدقيق؛ لا يُسمح بحذف قيد معتمد أو تعديله مباشرةً حتى لا يختل أثره المالي.</p>
+            </div>
         </section>
 
         <!-- 9. شاشة إدارة وجرد المخزون التفاعلية (مطابقة للفيديو) -->
@@ -3913,6 +3957,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             if(viewName === 'warehouse-transfer') wtInitScreen();
             if(viewName === 'warehouse-stock') wtInitStockScreen();
             if(viewName === 'cash') updateCashUI();
+            if(viewName === 'expenses') renderExpenseLedger();
             if(viewName === 'users') renderUsers();
             if(viewName === 'settings') loadSettingsToUI();
             if(viewName === 'sync') {
@@ -7397,6 +7442,7 @@ function renderPurchasesTable() {
             let expenseId = baseExpenseId;
             let expenseSuffix = 1;
             while (expenseIds.has(expenseId)) expenseId = baseExpenseId + '-' + (expenseSuffix++);
+            try {
             if (openingBalanceCents > 0) {
                 if (!hadCashMovements) AppData.cashMovements = [];
                 const movementId = 'CASH-OPEN-' + expenseId;
@@ -7470,6 +7516,16 @@ function renderPurchasesTable() {
                 paymentMethod: registerAsDriverAdvance ? 'driver_advance' : paymentMethod,
                 cashImpact: paymentMethod === 'cash'
             });
+            } catch (mutationError) {
+                if (hadCashBalance) AppData.caisseBalance = previousCashBalance; else delete AppData.caisseBalance;
+                if (hadExpenses) AppData.expenses = previousExpenses; else delete AppData.expenses;
+                if (hadCashMovements) AppData.cashMovements = previousCashMovements; else delete AppData.cashMovements;
+                if (hadAuditTrail) AppData.auditTrail = previousAuditTrail; else delete AppData.auditTrail;
+                updateCashUI();
+                console.error('ANAS expense transaction preparation failed', mutationError);
+                alert('تعذر تجهيز قيد المصروف؛ أُعيدت جميع البيانات المالية إلى حالتها السابقة ولم يُعتمد المصروف.');
+                return;
+            }
             let expenseSaved = false;
             try {
                 // Keep the exact legacy save acknowledgement, then await the durable IndexedDB commit.
@@ -7497,7 +7553,106 @@ function renderPurchasesTable() {
                 return;
             }
             updateCashUI();
+            renderExpenseLedger();
             alert('تم تسجيل المصروف بنجاح ✅');
+        }
+
+        function renderExpenseLedger() {
+            const rowsHost = document.getElementById('expenseLedgerRows');
+            const summaryHost = document.getElementById('expenseLedgerSummary');
+            if (!rowsHost || !summaryHost) return;
+            const source = Array.isArray(AppData.expenses) ? AppData.expenses : [];
+            const read = id => document.getElementById(id);
+            const search = String(read('expenseLedgerSearch')?.value || '').trim().toLocaleLowerCase();
+            const method = String(read('expenseLedgerMethod')?.value || 'all');
+            const status = String(read('expenseLedgerStatus')?.value || 'all');
+            const from = String(read('expenseLedgerFrom')?.value || '');
+            const to = String(read('expenseLedgerTo')?.value || '');
+            if (from && to && from > to) {
+                summaryHost.innerHTML = '<div style="grid-column:1/-1;color:#b91c1c;font-weight:800;">نطاق التاريخ غير صحيح؛ تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.</div>';
+                rowsHost.innerHTML = '';
+                return;
+            }
+            const dateKey = expense => {
+                const raw = expense?.date ?? expense?.createdAt ?? expense?.created_at ?? expense?.timestamp ?? expense?.expenseDate ?? expense?.expense_date ?? '';
+                if (raw === '') return '';
+                const parsed = typeof reportParseDate === 'function' ? reportParseDate(raw) : new Date(raw);
+                if (!parsed || Number.isNaN(parsed.getTime())) return '';
+                return typeof reportLocalDateValue === 'function'
+                    ? reportLocalDateValue(parsed)
+                    : parsed.getFullYear() + '-' + String(parsed.getMonth()+1).padStart(2,'0') + '-' + String(parsed.getDate()).padStart(2,'0');
+            };
+            const methodLabels = { cash: 'نقداً', card: 'بطاقة', cheque: 'شيك', driver_advance: 'عهدة / على الحساب' };
+            const statusOf = expense => String(expense?.settlementStatus || (expense?.paymentMethod === 'driver_advance' ? 'pending' : 'settled')).toLowerCase();
+            const filtered = source.filter(expense => {
+                if (!expense || typeof expense !== 'object' || Array.isArray(expense)) return false;
+                const expenseMethod = String(expense.paymentMethod || 'cash').toLowerCase();
+                const expenseStatus = statusOf(expense);
+                const date = dateKey(expense);
+                if (method !== 'all' && expenseMethod !== method) return false;
+                if (status !== 'all' && expenseStatus !== status) return false;
+                if ((from || to) && !date) return false;
+                if (from && date < from) return false;
+                if (to && date > to) return false;
+                if (search) {
+                    const haystack = [expense.desc, expense.account, expense.userName, expense.userId, expense.id]
+                        .map(value => String(value ?? '')).join(' ').toLocaleLowerCase();
+                    if (!haystack.includes(search)) return false;
+                }
+                return true;
+            });
+            let total = 0n, cash = 0n, nonCash = 0n, pending = 0n, invalid = 0;
+            const prepared = filtered.map(expense => {
+                const cents = anasToCents(expense.amt ?? expense.amount);
+                const valid = Number.isSafeInteger(cents) && cents > 0;
+                if (!valid) invalid++;
+                else {
+                    const value = BigInt(cents);
+                    total += value;
+                    if (statusOf(expense) === 'pending') pending += value;
+                    else if (String(expense.paymentMethod || 'cash').toLowerCase() === 'cash') cash += value;
+                    else nonCash += value;
+                }
+                const key = dateKey(expense);
+                const parsed = key ? new Date(key + 'T12:00:00') : null;
+                return { expense, cents: valid ? cents : null, date: parsed && !Number.isNaN(parsed.getTime()) ? parsed.toLocaleDateString('fr-DZ') : 'بدون تاريخ' };
+            });
+            const money = cents => {
+                const value = cents < 0n ? -cents : cents;
+                return (cents < 0n ? '-' : '') + (value / 100n).toLocaleString('fr-DZ') + ',' + String(value % 100n).padStart(2,'0') + ' د.ج';
+            };
+            summaryHost.innerHTML = [
+                ['إجمالي المصروفات', money(total)],
+                ['مصروفات نقدية مسددة', money(cash)],
+                ['بطاقة وشيك مسدد', money(nonCash)],
+                ['عهد قيد التسوية', money(pending)]
+            ].map(([label,value]) => '<div style="border:1px solid var(--mp-border);border-radius:9px;padding:10px;background:var(--mp-card-bg,var(--mp-card));min-width:0;"><div style="font-size:11px;color:var(--mp-text-muted);">' + label + '</div><strong style="display:block;margin-top:5px;overflow-wrap:anywhere;">' + value + '</strong></div>').join('') +
+                (invalid ? '<div style="grid-column:1/-1;color:#b91c1c;font-size:12px;">تنبيه: ' + invalid + ' سجل/سجلات بمبلغ غير صالح لم تدخل في الإجمالي.</div>' : '');
+            if (!prepared.length) {
+                rowsHost.innerHTML = '<p style="text-align:center;color:var(--mp-text-muted);padding:14px;">لا توجد مصروفات مطابقة لخيارات البحث والتصفية.</p>';
+                return;
+            }
+            prepared.sort((a,b) => {
+                const da = a.expense.date ? Date.parse(a.expense.date) : 0;
+                const db = b.expense.date ? Date.parse(b.expense.date) : 0;
+                return (Number.isFinite(db) ? db : 0) - (Number.isFinite(da) ? da : 0);
+            });
+            rowsHost.innerHTML = prepared.map(({expense,cents,date}) => {
+                const expenseMethod = String(expense.paymentMethod || 'cash').toLowerCase();
+                const expenseStatus = statusOf(expense);
+                const statusLabel = expenseStatus === 'pending' ? 'قيد التسوية' : expenseStatus === 'settled' ? 'مسدد' : 'غير محدد';
+                const amount = cents === null ? 'مبلغ غير صالح' : money(BigInt(cents));
+                const account = anasEscapeHTML(expense.account || 'مصاريف عامة');
+                const description = anasEscapeHTML(expense.desc || 'مصروف عام');
+                const actor = anasEscapeHTML(expense.userName || 'غير محدد');
+                const id = anasEscapeHTML(expense.id || '—');
+                return '<article role="listitem" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:11px 9px;border-bottom:1px solid var(--mp-border);">' +
+                    '<div style="min-width:0;flex:1;"><strong style="display:block;overflow-wrap:anywhere;">' + description + '</strong>' +
+                    '<div style="font-size:12px;color:var(--mp-text-muted);margin-top:4px;overflow-wrap:anywhere;">' + account + ' · ' + date + ' · ' + actor + '</div>' +
+                    '<div style="font-size:11px;color:var(--mp-text-muted);margin-top:3px;">رقم القيد: ' + id + '</div></div>' +
+                    '<div style="text-align:left;min-width:120px;"><strong style="display:block;">' + amount + '</strong>' +
+                    '<span style="font-size:11px;color:var(--mp-text-muted);">' + (methodLabels[expenseMethod] || 'طريقة غير معروفة') + ' · ' + statusLabel + '</span></div></article>';
+            }).join('');
         }
         function toggleCustomerDetails(cardId) {
             const el = document.getElementById(cardId);
