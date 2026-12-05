@@ -24,4 +24,4 @@ jobs:
         with:
           node-version: "22"
       - name: Run expense ledger integrity, rollback and view tests
-        run: node --test tests/expense_ledger_id_integrity_test.js
+        run: node --test tests/expense_ledger_id_integrity_test.js tests/v42_runtime_installer.test.mjs tests/sync_mutation_reconciliation.test.mjs

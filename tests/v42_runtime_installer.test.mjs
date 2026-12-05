@@ -422,6 +422,13 @@ test("runtime wiring captures a general cash expense as one replayable atomic mu
     paymentMethod: "cash", settlementStatus: "settled",
     userId: "user_1", userName: "مدير"
   });
+  current.cashMovements.push({
+    id: "CASH-EXP-EXP-SYNC-250", idempotencyKey: "EXP-CASH-EXP-SYNC-250",
+    type: "subtract", amount: 250, balanceBeforeCentimes: 5400000,
+    balanceAfterCentimes: 5375000, cashImpact: true, paymentChannel: "cash",
+    referenceType: "expense", referenceId: "EXP-SYNC-250",
+    date: "2026-12-03T09:00:00.000Z"
+  });
   const storage = new MemoryStorage({
     [MUTATION_KEYS.appData]: JSON.stringify(initial),
     [MUTATION_KEYS.pending]: "[]"
@@ -443,6 +450,8 @@ test("runtime wiring captures a general cash expense as one replayable atomic mu
   assert.equal(pending[0].type, "EXPENSE_OPERATION");
   assert.equal(pending[0].payload.expense.id, "EXP-SYNC-250");
   assert.equal(pending[0].payload.balanceDeltaCentimes, -25000);
+  assert.equal(pending[0].payload.expenseMovement.id, "CASH-EXP-EXP-SYNC-250");
+  assert.equal(pending[0].payload.openingMovement, null);
   assert.equal(current.expenses[0].syncOpId, pending[0].opId);
   assert.equal(installer.uninstall(), true);
 });

@@ -170,6 +170,39 @@ test("replays driver advances without cash deduction and opening-balance expense
   assert.equal(openingResult.snapshot.expenses.length, 1);
 });
 
+
+test("replays a cash expense with its cash-outflow and opening-balance rows atomically and idempotently", () => {
+  const initial = cloud();
+  initial.caisseBalance = 0;
+  initial.expenses = [];
+  const op = {
+    opId: "expense-with-two-cash-rows", type: "EXPENSE_OPERATION",
+    payload: {
+      expense: { id: "EXP-TWO-ROWS", account: "مصاريف عامة", desc: "شراء وقود",
+        amt: 2000, date: "2026-12-03T09:00:00.000Z", paymentMethod: "cash", settlementStatus: "settled" },
+      openingMovement: { id: "CASH-OPEN-EXP-TWO-ROWS", type: "add", amount: 2000,
+        balanceBeforeCentimes: 0, balanceAfterCentimes: 200000,
+        referenceType: "opening_balance", referenceId: "EXP-TWO-ROWS", date: "2026-12-03T09:00:00.000Z" },
+      expenseMovement: { id: "CASH-EXP-EXP-TWO-ROWS", idempotencyKey: "EXP-CASH-EXP-TWO-ROWS",
+        type: "subtract", amount: 2000, balanceBeforeCentimes: 200000, balanceAfterCentimes: 0,
+        cashImpact: true, paymentChannel: "cash", referenceType: "expense",
+        referenceId: "EXP-TWO-ROWS", date: "2026-12-03T09:00:00.000Z" },
+      balanceDeltaCentimes: 0
+    }
+  };
+  const once = reconcilePendingMutations(initial, [op]);
+  assert.deepEqual(once.review, []);
+  assert.equal(once.snapshot.caisseBalance, 0);
+  assert.equal(once.snapshot.expenses.length, 1);
+  assert.equal(once.snapshot.cashMovements.length, 2);
+  assert.equal(once.snapshot.cashMovements.filter(row => row.referenceType === "opening_balance").length, 1);
+  assert.equal(once.snapshot.cashMovements.filter(row => row.referenceType === "expense").length, 1);
+  const twice = reconcilePendingMutations(once.snapshot, [op]);
+  assert.equal(twice.snapshot.expenses.length, 1);
+  assert.equal(twice.snapshot.cashMovements.length, 2);
+  assert.deepEqual(twice.appliedNow, [{ opId: op.opId, outcome: "folded-duplicate" }]);
+});
+
 test("preserves malformed cloud expense and cash-movement collections instead of overwriting them", () => {
   const expenseCloud = cloud();
   expenseCloud.expenses = { corrupted: true };

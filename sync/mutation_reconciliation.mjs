@@ -761,7 +761,9 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
       const expectedStatus = paymentMethod === "driver_advance" ? "pending" : "settled";
       const balanceDeltaCentimes = payload.balanceDeltaCentimes;
       const openingMovement = payload.openingMovement || null;
+      const expenseMovement = payload.expenseMovement || null;
       const openingCentimes = openingMovement ? moneyCents(openingMovement.amount) : 0;
+      const expenseMovementCentimes = expenseMovement ? moneyCents(expenseMovement.amount) : null;
       if (!expense || typeof expense !== "object" || Array.isArray(expense) ||
           expense.id == null || !String(expense.id).trim() ||
           amountCentimes === null || amountCentimes <= 0 ||
@@ -771,15 +773,33 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
           typeof expense.account !== "string" || !expense.account.trim() ||
           typeof expense.desc !== "string" || !expense.desc.trim() ||
           !Number.isSafeInteger(balanceDeltaCentimes) ||
-          (paymentMethod !== "cash" && openingMovement) ||
+          (paymentMethod !== "cash" && (openingMovement || expenseMovement)) ||
           (openingMovement && (
             openingMovement.id == null || !String(openingMovement.id).trim() ||
             !Number.isSafeInteger(openingCentimes) || openingCentimes <= 0 ||
             String(openingMovement.type || "").toLowerCase() !== "add" ||
             String(openingMovement.referenceType || "").toLowerCase() !== "opening_balance" ||
             String(openingMovement.referenceId ?? "") !== String(expense.id) ||
+            (openingMovement.balanceBeforeCentimes !== undefined &&
+              !Number.isSafeInteger(openingMovement.balanceBeforeCentimes)) ||
+            (openingMovement.balanceAfterCentimes !== undefined &&
+              !Number.isSafeInteger(openingMovement.balanceAfterCentimes)) ||
             openingCentimes - amountCentimes !== balanceDeltaCentimes
           )) ||
+          (expenseMovement && (
+            expenseMovement.id == null || !String(expenseMovement.id).trim() ||
+            expenseMovementCentimes !== amountCentimes ||
+            String(expenseMovement.type || "").toLowerCase() !== "subtract" ||
+            String(expenseMovement.referenceType || "").toLowerCase() !== "expense" ||
+            String(expenseMovement.referenceId ?? "") !== String(expense.id) ||
+            String(expenseMovement.paymentChannel || "").toLowerCase() !== "cash" ||
+            expenseMovement.cashImpact !== true ||
+            !Number.isSafeInteger(expenseMovement.balanceBeforeCentimes) ||
+            !Number.isSafeInteger(expenseMovement.balanceAfterCentimes) ||
+            (expenseMovement.idempotencyKey != null &&
+              String(expenseMovement.idempotencyKey) !== "EXP-CASH-" + String(expense.id))
+          )) ||
+          (expenseMovement && paymentMethod !== "cash") ||
           (!openingMovement && balanceDeltaCentimes !== (paymentMethod === "cash" ? -amountCentimes : 0))) {
         review.push({ opId: op.opId, reason: "INVALID_EXPENSE_OPERATION", operation: op });
         continue;
@@ -806,25 +826,39 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
         review.push({ opId: op.opId, reason: "APPLIED_OPERATION_ENTITY_MISSING", operation: op });
         continue;
       }
-      let movementAlreadyApplied = false;
-      if (openingMovement) {
+      const movementRows = [openingMovement, expenseMovement].filter(Boolean);
+      let anyMovementAlreadyApplied = false;
+      let allMovementRowsAlreadyApplied = movementRows.length > 0;
+      if (movementRows.length) {
         if (Object.prototype.hasOwnProperty.call(snapshot, "cashMovements") && !Array.isArray(snapshot.cashMovements)) {
           review.push({ opId: op.opId, reason: "INVALID_EXPENSE_CASH_MOVEMENTS_COLLECTION", operation: op });
           continue;
         }
         if (!Array.isArray(snapshot.cashMovements)) snapshot.cashMovements = [];
-        const existingMovement = snapshot.cashMovements.find(row => String(row?.id ?? "") === String(openingMovement.id));
-        movementAlreadyApplied = Boolean(existingMovement &&
-          (existingMovement.syncOpId === op.opId || existingMovement.opId === op.opId) &&
-          String(existingMovement.type || "").toLowerCase() === "add" &&
-          moneyCents(existingMovement.amount) === openingCentimes &&
-          String(existingMovement.referenceType || "").toLowerCase() === "opening_balance" &&
-          String(existingMovement.referenceId ?? "") === expenseId);
-        if (existingMovement && !movementAlreadyApplied) {
-          review.push({ opId: op.opId, reason: "EXPENSE_OPENING_MOVEMENT_ID_COLLISION", operation: op });
+        let movementCollision = false;
+        for (const movement of movementRows) {
+          const existingMovement = snapshot.cashMovements.find(row => String(row?.id ?? "") === String(movement.id));
+          const expectedType = String(movement.type || "").toLowerCase();
+          const expectedAmount = moneyCents(movement.amount);
+          const alreadyApplied = Boolean(existingMovement &&
+            (existingMovement.syncOpId === op.opId || existingMovement.opId === op.opId) &&
+            String(existingMovement.type || "").toLowerCase() === expectedType &&
+            moneyCents(existingMovement.amount) === expectedAmount &&
+            String(existingMovement.referenceType || "").toLowerCase() === String(movement.referenceType || "").toLowerCase() &&
+            String(existingMovement.referenceId ?? "") === String(movement.referenceId ?? ""));
+          if (existingMovement && !alreadyApplied) {
+            movementCollision = true;
+            break;
+          }
+          anyMovementAlreadyApplied = anyMovementAlreadyApplied || alreadyApplied;
+          allMovementRowsAlreadyApplied = allMovementRowsAlreadyApplied && alreadyApplied;
+        }
+        if (movementCollision) {
+          review.push({ opId: op.opId, reason: "EXPENSE_CASH_MOVEMENT_ID_COLLISION", operation: op });
           continue;
         }
-        if (movementAlreadyApplied !== expenseAlreadyApplied) {
+        if (anyMovementAlreadyApplied !== expenseAlreadyApplied ||
+            (expenseAlreadyApplied && !allMovementRowsAlreadyApplied)) {
           review.push({ opId: op.opId, reason: "EXPENSE_PARTIAL_CLOUD_COMMIT", operation: op });
           continue;
         }
@@ -844,9 +878,25 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
         review.push({ opId: op.opId, reason: "EXPENSE_CASH_BALANCE_UNDERFLOW_OR_OVERFLOW", operation: op });
         continue;
       }
+      const expectedExpenseMovementBefore = balanceCentimes + (openingCentimes || 0);
+      if (openingMovement && (
+          (openingMovement.balanceBeforeCentimes !== undefined &&
+            openingMovement.balanceBeforeCentimes !== balanceCentimes) ||
+          (openingMovement.balanceAfterCentimes !== undefined &&
+            openingMovement.balanceAfterCentimes !== expectedExpenseMovementBefore))) {
+        review.push({ opId: op.opId, reason: "EXPENSE_OPENING_BALANCE_MOVEMENT_MISMATCH", operation: op });
+        continue;
+      }
+      if (expenseMovement && (
+          expenseMovement.balanceBeforeCentimes !== expectedExpenseMovementBefore ||
+          expenseMovement.balanceAfterCentimes !== nextBalance)) {
+        review.push({ opId: op.opId, reason: "EXPENSE_CASH_MOVEMENT_BALANCE_MISMATCH", operation: op });
+        continue;
+      }
       snapshot.expenses.push({ ...structuredClone(expense), opId: op.opId, syncOpId: op.opId });
-      if (openingMovement) {
-        snapshot.cashMovements.push({ ...structuredClone(openingMovement), opId: op.opId, syncOpId: op.opId });
+      if (movementRows.length) {
+        if (!Array.isArray(snapshot.cashMovements)) snapshot.cashMovements = [];
+        snapshot.cashMovements.push(...movementRows.map(row => ({ ...structuredClone(row), opId: op.opId, syncOpId: op.opId })));
       }
       snapshot.caisseBalance = fromMoneyCents(nextBalance);
       markApplied();
