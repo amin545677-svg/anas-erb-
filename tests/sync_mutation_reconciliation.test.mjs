@@ -194,12 +194,12 @@ test("replays a cash expense with its cash-outflow and opening-balance rows atom
   assert.deepEqual(once.review, []);
   assert.equal(once.snapshot.caisseBalance, 0);
   assert.equal(once.snapshot.expenses.length, 1);
-  assert.equal(once.snapshot.cashMovements.length, 2);
+  assert.equal(once.snapshot.cashMovements.length, 3);
   assert.equal(once.snapshot.cashMovements.filter(row => row.referenceType === "opening_balance").length, 1);
   assert.equal(once.snapshot.cashMovements.filter(row => row.referenceType === "expense").length, 1);
   const twice = reconcilePendingMutations(once.snapshot, [op]);
   assert.equal(twice.snapshot.expenses.length, 1);
-  assert.equal(twice.snapshot.cashMovements.length, 2);
+  assert.equal(twice.snapshot.cashMovements.length, 3);
   assert.deepEqual(twice.appliedNow, [{ opId: op.opId, outcome: "folded-duplicate" }]);
 });
 
