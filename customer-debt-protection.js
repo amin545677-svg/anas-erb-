@@ -659,6 +659,13 @@
           if (typeof target.alert === 'function') target.alert('تعذر إنشاء نسخة حماية قبل القبض؛ لم يتم تنفيذ العملية.');
           return false;
         }
+        const customer = matches[0];
+        const debtState = anasGetCustomerEffectiveDebt(customer, anasGetCustomerDebtSnapshot(target), target);
+        if (!debtState.valid || debtState.cents <= 0n || debtState.cents > BigInt(Number.MAX_SAFE_INTEGER)) {
+          if (typeof target.alert === 'function') target.alert('رصيد العميل غير صالح أو غير قابل للتحصيل وفق الدفتر؛ لم يتم تسجيل القبض.');
+          return false;
+        }
+        if (debtState.source === 'ledger') customer.debt = exactDecimal(debtState.cents);
         const originalAlert = target.alert;
         const originalDurable = target.saveDBDurably;
         let failureMessage = null, durableAcknowledged = false, thrown = null;
@@ -684,7 +691,10 @@
           if (typeof originalAlert === 'function') originalAlert.call(target, 'تم حفظ سند القبض، لكن تعذر إكمال عرض ما بعد الحفظ. لا تعاود القبض؛ راجع السجل أولاً.');
           return false;
         }
-        if (!failureMessage && !thrown) return true;
+        if (!failureMessage && !thrown) {
+          if (!durableAcknowledged) target.AppData = snapshot;
+          return durableAcknowledged;
+        }
         target.AppData = snapshot;
         let rollbackPersisted = false;
         try {
