@@ -1,8 +1,10 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import fs from 'node:fs';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 
-const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const start = html.indexOf('        const ANAS_ALERT_DEBT_GRACE_DAYS = 30;');
 const end = html.indexOf('\n        function checkSystemAlerts()', start);
 assert.ok(start >= 0 && end > start, 'unified alert calculation block must exist');
@@ -10,11 +12,6 @@ const source = html.slice(start, end);
 
 function calculate(data) {
   const sandbox = { AppData: data, Date, Number, String, Array, Math, BigInt };
-  return requireFunction(sandbox);
-}
-function requireFunction(sandbox) {
-  // Execute only the pure alert calculator; no DOM, storage, or network access.
-  const vm = require('node:vm');
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
   return sandbox.anasBuildSystemAlerts();
