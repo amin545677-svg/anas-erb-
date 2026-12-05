@@ -207,3 +207,36 @@ test('cash-paid expense creates exactly one linked cash movement with a reconcil
   );
   assert.equal(closing.matches, true);
 });
+
+
+test('all cash-affecting sales, purchases and settlements carry exact before/after centime balances', () => {
+  const anchors = [
+    'تحصيل نقدي من فاتورة البيع',
+    'دفع نقدي لفاتورة شراء',
+    'تحصيل دين موزع تلقائياً FIFO',
+    'تسديد مستحقات المورد',
+    'مصروف نقدي:'
+  ];
+  for (const anchor of anchors) {
+    const at = html.indexOf(anchor);
+    assert.ok(at >= 0, 'missing cash flow: ' + anchor);
+    const movementStart = html.lastIndexOf('AppData.cashMovements.', at);
+    assert.ok(movementStart >= 0 && at - movementStart < 1800, 'cash movement block not found for ' + anchor);
+    const block = html.slice(movementStart, at + anchor.length);
+    assert.match(block, /balanceBeforeCentimes/);
+    assert.match(block, /balanceAfterCentimes/);
+    assert.match(block, /paymentChannel:\s*'cash'/);
+    assert.match(block, /cashImpact:\s*true/);
+  }
+});
+
+test('cash balance UI displays exact centimes and does not disguise invalid stored values as zero', () => {
+  const start = html.indexOf('function updateCashUI()');
+  const end = html.indexOf('function selectCashOp', start);
+  assert.ok(start >= 0 && end > start);
+  const block = html.slice(start, end);
+  assert.match(block, /Number\.isSafeInteger\(balanceCents\)/);
+  assert.match(block, /رصيد غير صالح/);
+  assert.match(block, /minimumFractionDigits:\s*2/);
+  assert.doesNotMatch(block, /AppData\.caisseBalance\s*\|\|\s*0/);
+});
