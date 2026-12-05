@@ -3858,6 +3858,11 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             document.getElementById('drawerMenu').classList.remove('active');
         }
 
+        // Kept in the inline app scope for strict HTML handler validation; the protection module
+        // replaces this compatibility entry point with its ledger-aware implementation.
+        function refreshSystemAlerts() {
+            return typeof checkSystemAlerts === 'function' ? checkSystemAlerts() : [];
+        }
         function openNotificationModal() {
             refreshSystemAlerts();
             document.getElementById('alertModal').classList.add('active');
