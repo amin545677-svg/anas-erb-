@@ -87,9 +87,9 @@ test('credit ceiling form persists a validated centime-safe limit and restores i
   const html = readFileSync('index.html', 'utf8');
   assert.match(html, /id="newCustCreditLimitInput"[^>]*min="0"[^>]*step="0\.01"/,
     'customer form must expose a non-negative DA credit-limit input');
-  assert.match(html, /const rawCreditLimit=creditLimitInput\?String\(creditLimitInput\.value\?\?''\)\.trim\(\):'';/,
+  assert.match(html, /const\s+rawCreditLimit\s*=\s*creditLimitInput\s*\?\s*String\(creditLimitInput\.value\s*\?\?\s*''\)\.trim\(\)\s*:\s*'';/,
     'blank credit limit must remain an explicit no-limit value');
-  assert.match(html, /!Number\.isSafeInteger\(creditLimitCents\)\|\|creditLimitCents<0/,
+  assert.match(html, /!Number\.isSafeInteger\(creditLimitCents\)\s*\|\|\s*creditLimitCents\s*<\s*0/,
     'invalid, negative, or unsafe credit limits must fail closed');
   assert.match(html, /credit_limit: creditLimit/,
     'customer save must persist the credit limit under the canonical field');
@@ -132,7 +132,7 @@ test('r40 dashboard exposes eight primary destinations and preserves six persist
     'inventory, finance and AI shortcuts must not recreate secondary dashboard groups');
   assert.match(html, /id="anasQuickBottomNav"[\s\S]*?data-nav-view="dashboard"[\s\S]*?data-nav-view="pos"[\s\S]*?data-nav-view="inventory"[\s\S]*?data-nav-view="invoices-list"[\s\S]*?data-nav-view="customers"[\s\S]*?المزيد/,
     'six primary navigation destinations must remain present and ordered');
-  assert.match(html, /dashboardAlertBadge[\s\S]*?dashboardBadge\.hidden = alerts\.length === 0/,
+  assert.match(html, /const alerts = anasBuildSystemAlerts\(\);[\s\S]*?const count = alerts\.length;[\s\S]*?dashboardBadge\.hidden = count === 0/,
     'combined stock and overdue-debt alert count must be refreshed from the shared alert calculation');
 });
 
