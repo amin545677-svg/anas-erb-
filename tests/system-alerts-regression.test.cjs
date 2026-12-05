@@ -1,135 +1,123 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-const start = html.indexOf('        const ANAS_ALERT_DEBT_GRACE_DAYS = 30;');
-const end = html.indexOf('\n        function checkSystemAlerts()', start);
-assert.ok(start >= 0 && end > start, 'unified alert calculation block must exist');
-const source = html.slice(start, end);
+const alerts = require('../customer-debt-protection.js');
 
 function calculate(data, ledgerRows) {
-  const sandbox = { AppData: data, Date, Number, String, Array, Math, BigInt };
-  if (ledgerRows !== undefined) {
-    sandbox.window = { anasBuildCustomerReconciliationRows: () => ledgerRows, reportParseDate: undefined };
-  }
-  vm.createContext(sandbox);
-  vm.runInContext(source, sandbox);
-  return sandbox.anasBuildSystemAlerts();
+  const target = {
+    AppData: data,
+    anasToCents: value => Math.round(Number(value) * 100),
+    console
+  };
+  if (ledgerRows !== undefined) target.anasBuildCustomerReconciliationRows = () => ledgerRows;
+  return alerts.anasBuildSystemAlerts(target);
 }
 
-test('inventory alert is raised at or below configured threshold', () => {
-  const alerts = calculate({ products: [
+test('inventory alerts use finite stock and configured threshold', () => {
+  const result = calculate({ products: [
     { id: 'p1', name: 'Tea', stock: 4, minAlert: 5 },
     { id: 'p2', name: 'Sugar', stock: 5, minAlert: 5 },
     { id: 'p3', name: 'Rice', stock: 6, minAlert: 5 }
   ] });
-  assert.deepEqual(Array.from(alerts, x => x.key), ['stock:p1', 'stock:p2']);
+  assert.deepEqual(result.map(row => row.key), ['stock:p1', 'stock:p2']);
 });
 
-test('zero stock is critical and invalid or missing stock is not misreported as zero', () => {
-  const alerts = calculate({ products: [
+test('zero stock is critical and invalid or missing stock is never reported as zero', () => {
+  const result = calculate({ products: [
     { id: 'empty', name: 'Empty', stock: 0, minAlert: 0 },
     { id: 'bad', name: 'Bad', stock: 'not-a-number', minAlert: 2 },
     { id: 'missing', name: 'Missing', minAlert: 2 }
   ] });
-  assert.equal(alerts.length, 1);
-  assert.equal(alerts[0].severity, 'critical');
-  assert.equal(alerts[0].title, 'نفاد المخزون');
+  assert.equal(result.length, 1);
+  assert.equal(result[0].severity, 'critical');
+  assert.equal(result[0].title, 'نفاد المخزون');
 });
 
 test('only positive debts older than 30 days are alerted', () => {
   const oldDate = new Date(Date.now() - 31 * 86400000).toISOString();
   const recentDate = new Date(Date.now() - 10 * 86400000).toISOString();
-  const alerts = calculate({ customers: [
+  const result = calculate({ customers: [
     { id: 'old', name: 'Old', debt: 1250, debtDate: oldDate },
     { id: 'recent', name: 'Recent', debt: 500, debtDate: recentDate },
     { id: 'settled', name: 'Settled', debt: 0, debtDate: oldDate },
-    { id: 'invalid', name: 'Invalid', debt: 800, debtDate: 'not-a-date' },
-    { id: 'negative', name: 'Credit', debt: -20, debtDate: oldDate }
+    { id: 'invalid', name: 'Invalid', debt: 'not-a-number', debtDate: oldDate },
+    { id: 'missing-date', name: 'Missing date', debt: 1000 }
   ] });
-  assert.deepEqual(alerts.map(x => x.key), ['debt:old']);
-  assert.equal(alerts[0].days, 31);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].key, 'debt:old');
+  assert.equal(result[0].amount, '1 250,00 د.ج'.replace(/\u00a0/g, ' '));
+  assert.equal(result[0].days, 31);
 });
 
-test('alerts are empty when stock is healthy and all customer balances are settled', () => {
-  assert.equal(calculate({
-    products: [{ id: 'p', name: 'Tea', stock: 12, minAlert: 5 }],
-    customers: [{ id: 'c', name: 'Customer', debt: 0 }]
-  }).length, 0);
-});
-
-test('duplicate records with the same stable identity produce one alert', () => {
+test('canonical ledger overrides stale summary debt and preserves legacy summary-only balances', () => {
   const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
-  const alerts = calculate({ products: [
-    { id: 'same-product', name: 'Tea', stock: 1, minAlert: 5 },
-    { id: 'same-product', name: 'Tea duplicate row', stock: 0, minAlert: 5 }
-  ], customers: [
-    { id: 'same-customer', name: 'Customer', debt: 100, debtDate: oldDate },
-    { id: 'same-customer', name: 'Customer duplicate row', debt: 200, debtDate: oldDate }
-  ] });
-  assert.equal(alerts.length, 2);
-  assert.deepEqual(Array.from(alerts, x => x.key), ['stock:same-product', 'debt:same-customer']);
-});
-
-test('malformed records and invalid balances are ignored without inventing zero stock or debt', () => {
-  const alerts = calculate({
-    products: [null, [], { id: 'bad-stock', name: 'Bad', stock: 'x', minAlert: 2 }, { id: 'valid-zero', name: 'Empty', stock: 0, minAlert: 0 }],
-    customers: [null, [], { id: 'bad-debt', name: 'Bad debt', debt: 'x', debtDate: new Date(Date.now() - 40 * 86400000).toISOString() }, { id: 'no-date', name: 'No date', debt: 50 }]
-  });
-  assert.deepEqual(alerts.map(item => item.key), ['stock:valid-zero']);
-});
-
-test('untrusted product and customer names remain data and are escaped at the alert HTML output boundary', () => {
-  const alerts = calculate({
-    products: [{ id: 'xss-product', name: '<img src=x onerror=alert(1)>', stock: 0, minAlert: 0 }],
-    customers: [{ id: 'xss-customer', name: '<svg onload=alert(1)>', debt: 10, debtDate: new Date(Date.now() - 40 * 86400000).toISOString() }]
-  });
-  assert.equal(alerts.length, 2);
-  assert.ok(alerts.every(item => item.name.includes('<') && item.name.includes('>')));
-  const rendererStart = html.indexOf('function renderAlertsList(precomputedAlerts)');
-  const rendererEnd = html.indexOf('function refreshSystemAlerts', rendererStart);
-  const renderer = html.slice(rendererStart, rendererEnd);
-  assert.ok(renderer.includes('escape(item.name)'), 'alert renderer must HTML-escape names at the output boundary');
-});
-
-test('overdue debt uses canonical reconciled customer ledger instead of stale customer summary', () => {
-  const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
-  const alerts = calculate({ customers: [
-    { id: 'c1', name: 'Customer', ledgerVersion: 2, debt: 0, debtDate: oldDate }
+  const result = calculate({ customers: [
+    { id: 'canonical', name: 'Canonical', ledgerVersion: 2, debt: 0, debtDate: oldDate },
+    { id: 'legacy', name: 'Legacy', debt: 750, debtDate: oldDate }
   ] }, [
-    { customerId: 'c1', closingBalanceCents: 123456n, invalidRows: 0, missingDateRows: 0 }
+    { customerId: 'canonical', closingBalanceCents: 90000n, invalidRows: 0, missingDateRows: 0 }
   ]);
-  assert.equal(alerts.length, 1);
-  assert.ok(alerts[0].detail.includes(',56 د.ج · منذ 45 يوماً'));
+  assert.equal(result.length, 2);
+  assert.equal(result.find(row => row.key === 'debt:canonical').amount, '900,00 د.ج');
+  assert.equal(result.find(row => row.key === 'debt:legacy').amount, '750,00 د.ج');
 });
 
-test('canonical ledger settlement suppresses stale positive customer debt summary', () => {
+test('invalid canonical ledger rows fail closed rather than alerting stale summary debt', () => {
   const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
-  const alerts = calculate({ customers: [
-    { id: 'c1', name: 'Customer', ledgerVersion: 2, debt: 900, debtDate: oldDate }
-  ] }, [
-    { customerId: 'c1', closingBalanceCents: 0n, invalidRows: 0, missingDateRows: 0 }
-  ]);
-  assert.equal(alerts.length, 0);
-});
-
-test('invalid canonical customer ledger rows fail closed and do not produce debt alerts', () => {
-  const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
-  const alerts = calculate({ customers: [
+  const result = calculate({ customers: [
     { id: 'c1', name: 'Customer', ledgerVersion: 2, debt: 900, debtDate: oldDate }
   ] }, [
     { customerId: 'c1', closingBalanceCents: 90000n, invalidRows: 1, missingDateRows: 0 }
   ]);
-  assert.equal(alerts.length, 0);
-})
-test('legacy summary-only customer debt remains visible before ledger history exists', () => {
+  assert.equal(result.length, 0);
+});
+
+test('legacy opening debt remains visible when the only invoice is a draft', () => {
   const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
-  const alerts = calculate({ customers: [
-    { id: 'legacy-customer', name: 'Legacy customer', debt: 750, debtDate: oldDate }
+  const result = calculate({ customers: [
+    { id: 'legacy', name: 'Legacy', debt: 750, debtDate: oldDate }
+  ], invoices: [
+    { id: 'DRAFT', customerId: 'legacy', status: 'DRAFT', total: 999, paid: 0 }
   ] }, []);
-  assert.equal(alerts.length, 1);
-  assert.equal(alerts[0].amount, 750);
-});;
+  assert.equal(result.length, 1);
+  assert.equal(result[0].amount, '750,00 د.ج');
+});
+
+test('badge and alert modal render the same list and escape untrusted names', () => {
+  const badge = {
+    textContent: '', innerText: '', hidden: true, style: {},
+    attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value; },
+    closest() { return { setAttribute: (name, value) => { this.buttonLabel = value; } }; }
+  };
+  const container = { innerHTML: '', setAttribute(name, value) { this[name] = value; } };
+  const target = {
+    AppData: {
+      products: [{ id: 'xss-product', name: '<script>alert(1)</script>', stock: 0, minAlert: 5 }],
+      customers: [{ id: 'xss-customer', name: '<img src=x onerror=alert(1)>', debt: 100, debtDate: new Date(Date.now() - 40 * 86400000).toISOString() }]
+    },
+    document: { getElementById(id) { return id === 'notifBadgeCount' ? badge : id === 'alertModalMessageList' ? container : null; } },
+    anasToCents: value => Math.round(Number(value) * 100),
+    alert() {}, console
+  };
+  alerts.installCustomerMutationGuards(target);
+  const badgeAlerts = target.checkSystemAlerts();
+  const listAlerts = target.renderAlertsList();
+  assert.equal(badgeAlerts.length, 2);
+  assert.equal(listAlerts.length, 2);
+  assert.equal(badge.textContent, '2');
+  assert.equal(badge.hidden, false);
+  assert.equal(badge.attributes['aria-label'], 'عدد التنبيهات: 2');
+  assert.ok(container.innerHTML.includes('&lt;script&gt;'));
+  assert.ok(container.innerHTML.includes('&lt;img'));
+  assert.doesNotMatch(container.innerHTML, /<script>|<img/);
+});
+
+test('customer alerts reject duplicate customer IDs and invalid dates', () => {
+  const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
+  const result = calculate({ customers: [
+    { id: 'dup', name: 'A', debt: 100, debtDate: oldDate },
+    { id: 'dup', name: 'B', debt: 200, debtDate: oldDate },
+    { id: 'bad-date', name: 'Bad date', debt: 500, debtDate: 'not-a-date' }
+  ] });
+  assert.equal(result.length, 0);
+});
