@@ -11302,12 +11302,17 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             if (value) {
                 try {
                     const parsed = new URL(value);
-                    if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
-                        alert('لأمان بيانات الزبائن والفواتير، استخدم رابط HTTPS صالحًا.');
+                    const localHost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+                    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && localHost)) {
+                        alert('لأمان بيانات الزبائن والفواتير، استخدم HTTPS أو HTTP محليًا للاختبار فقط.');
+                        return;
+                    }
+                    if (parsed.username || parsed.password) {
+                        alert('لا تضع اسم المستخدم أو كلمة المرور داخل رابط المزامنة.');
                         return;
                     }
                 } catch (_) {
-                    alert('أدخل رابط API كاملًا يبدأ بـ https://');
+                    alert('أدخل رابط API كاملًا وصالحًا يبدأ بـ https://');
                     return;
                 }
             }
