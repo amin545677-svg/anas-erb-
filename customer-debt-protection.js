@@ -68,13 +68,481 @@
     return true;
   }
 
+  function cloneData(value) {
+    if (typeof root.structuredClone === 'function') return root.structuredClone(value);
+    if (typeof structuredClone === 'function') return structuredClone(value);
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function hasActiveInvoice(row, customerId) {
+    if (!row || row.approved === false || row.isApproved === false || row.posted === false ||
+        row.financiallyPosted === false || row.cancelled || row.isCancelled || row.reversed) return false;
+    const status = String(row.status || '').toLowerCase();
+    if (['cancelled', 'canceled', 'void', 'voided', 'draft', 'pending', 'awaiting_approval', 'unconfirmed'].includes(status)) return false;
+    const id = row.customerId ?? row.clientId ?? row.customerObj?.id ?? row.customer?.id ?? row.client?.id ?? '';
+    return String(id) === String(customerId);
+  }
+
+  function anasGetCustomerDebtSnapshot(target = root) {
+    const data = target.AppData || {};
+    const rawCustomers = Array.isArray(data.customers) ? data.customers : [];
+    const duplicateIds = new Set(), seen = new Set();
+    for (const customer of rawCustomers) {
+      const id = customer && customer.id != null ? String(customer.id).trim() : '';
+      if (!id) continue;
+      if (seen.has(id)) duplicateIds.add(id);
+      else seen.add(id);
+    }
+    const builder = target.anasBuildCustomerReconciliationRows;
+    if (typeof builder !== 'function') return { available: false, failed: false, byId: new Map(), duplicateIds };
+    try {
+      const rows = builder(data, { from: '', to: '' }, target.reportParseDate);
+      if (!Array.isArray(rows)) throw new Error('نتيجة مصادقة دفتر العملاء غير صالحة.');
+      const byId = new Map();
+      for (const row of rows) {
+        if (!row || row.customerId === undefined || row.customerId === null || String(row.customerId).trim() === '') continue;
+        const id = String(row.customerId);
+        if (byId.has(id)) duplicateIds.add(id);
+        else byId.set(id, row);
+      }
+      return { available: true, failed: false, byId, duplicateIds };
+    } catch (error) {
+      if (target.console && typeof target.console.error === 'function') target.console.error('ANAS customer debt snapshot failed closed:', error);
+      return { available: true, failed: true, byId: new Map(), duplicateIds };
+    }
+  }
+
+  function anasGetCustomerEffectiveDebt(customer, snapshot, target = root) {
+    const data = target.AppData || {};
+    const id = customer && customer.id != null ? String(customer.id) : '';
+    const hasMovements = !!id && Array.isArray(data.clientMovements) &&
+      data.clientMovements.some(row => row && String(row.clientId ?? '') === id);
+    const hasInvoices = !!id && Array.isArray(data.invoices) &&
+      data.invoices.some(row => hasActiveInvoice(row, id));
+    const canonicalRequired = !!customer && (customer.ledgerVersion === 2 || hasMovements || hasInvoices);
+    if (snapshot && id && snapshot.duplicateIds && snapshot.duplicateIds.has(id))
+      return { valid: false, cents: null, source: 'ambiguous' };
+    if (canonicalRequired && (!snapshot || !snapshot.available))
+      return { valid: false, cents: null, source: 'ledger-unavailable' };
+    if (snapshot && snapshot.available && canonicalRequired) {
+      const row = id && snapshot.byId.get(id);
+      if (snapshot.failed || !row || Number(row.invalidRows || 0) > 0 ||
+          Number(row.missingDateRows || 0) > 0 || typeof row.closingBalanceCents !== 'bigint')
+        return { valid: false, cents: null, source: 'ledger' };
+      return { valid: true, cents: row.closingBalanceCents, source: 'ledger' };
+    }
+    const raw = customer && customer.debt != null ? customer.debt : 0;
+    if (raw === '' || (typeof raw === 'string' && raw.trim() === ''))
+      return { valid: true, cents: 0n, source: 'summary' };
+    try {
+      const cents = typeof target.anasToCents === 'function'
+        ? target.anasToCents(raw) : Math.round(Number(raw) * 100);
+      if (!Number.isSafeInteger(cents) || cents < 0) return { valid: false, cents: null, source: 'summary' };
+      return { valid: true, cents: BigInt(cents), source: 'summary' };
+    } catch (_) { return { valid: false, cents: null, source: 'summary' }; }
+  }
+
+  function anasFormatCustomerDebtCents(cents) {
+    const value = typeof cents === 'bigint' ? cents : BigInt(cents);
+    const absolute = value < 0n ? -value : value;
+    return (absolute / 100n).toLocaleString('fr-DZ') + ',' + String(absolute % 100n).padStart(2, '0') + ' د.ج';
+  }
+
+  function exactDecimal(cents) {
+    const value = typeof cents === 'bigint' ? cents : BigInt(cents);
+    const absolute = value < 0n ? -value : value;
+    return (value < 0n ? '-' : '') + (absolute / 100n).toString() + '.' + String(absolute % 100n).padStart(2, '0');
+  }
+
+  function createCustomerView(target) {
+    const data = target.AppData || {};
+    const raw = Array.isArray(data.customers) ? data.customers : [];
+    const valid = raw.filter(c => c && typeof c === 'object' && !Array.isArray(c));
+    const snapshot = anasGetCustomerDebtSnapshot(target);
+    const seen = new Set();
+    let ambiguousIdentityCount = 0;
+    const rows = valid.map(customer => {
+      const id = customer.id == null ? '' : String(customer.id).trim();
+      if (!id || seen.has(id)) ambiguousIdentityCount++;
+      if (id) seen.add(id);
+      const state = anasGetCustomerEffectiveDebt(customer, snapshot, target);
+      const safeForNumericView = state.valid &&
+        state.cents <= BigInt(Number.MAX_SAFE_INTEGER) &&
+        state.cents >= BigInt(-Number.MAX_SAFE_INTEGER);
+      const view = { ...customer, debt: safeForNumericView ? exactDecimal(state.cents) : 'invalid' };
+      return { customer, view, state };
+    });
+    return {
+      data, raw, rows, snapshot,
+      malformedCount: raw.length - valid.length,
+      ambiguousIdentityCount
+    };
+  }
+
+  function queryMatches(target, fields, query) {
+    if (!query) return true;
+    return typeof target.anasQueryMatches === 'function'
+      ? target.anasQueryMatches(fields, query)
+      : fields.some(value => String(value ?? '').toLowerCase().includes(String(query).toLowerCase()));
+  }
+
+  function insertWarning(target, container, message, beforeNode) {
+    if (!message || !target.document || !container) return;
+    const warning = target.document.createElement('div');
+    warning.className = 'card';
+    warning.setAttribute('role', 'alert');
+    warning.style.cssText = 'padding:10px;margin:8px 0;color:#b45309;';
+    warning.textContent = message;
+    if (beforeNode && beforeNode.parentNode === container) container.insertBefore(warning, beforeNode);
+    else container.appendChild(warning);
+  }
+
+  function renderCustomerDebtsWithLedger(target, original) {
+    return function (...args) {
+      const view = createCustomerView(target);
+      const previous = view.data.customers;
+      view.data.customers = view.rows.map(row => row.view);
+      let result;
+      try { result = original.apply(this, args); }
+      finally { view.data.customers = previous; }
+      const container = target.document && target.document.getElementById('custDebtsContainer');
+      if (!container) return result;
+      const queryText = target.document.getElementById('customerDebtSearch')?.value || '';
+      const query = typeof target.anasNormalizeQueryText === 'function' ? target.anasNormalizeQueryText(queryText) : String(queryText).toLowerCase();
+      const visible = view.rows.filter(row => queryMatches(target, [
+        row.view.name, row.view.phone, row.view.phone2, row.view.address, row.view.rc,
+        row.view.nif, row.view.nis, row.view.art, row.view.debt
+      ], query));
+      const cards = Array.from(container.querySelectorAll('article.menu-action-card'));
+      cards.forEach((card, index) => {
+        const row = visible[index];
+        if (!row) return;
+        const amount = card.querySelector('div[style*="text-align"] strong');
+        if (amount) {
+          const state = row.state;
+          amount.textContent = !state.valid ? 'رصيد غير صالح' :
+            state.cents > 0n ? anasFormatCustomerDebtCents(state.cents) :
+            state.cents < 0n ? 'رصيد دائن: ' + anasFormatCustomerDebtCents(-state.cents) : 'خالص ✅';
+          amount.style.color = !state.valid ? '#b45309' : state.cents > 0n ? '#ef4444' : state.cents < 0n ? '#2563eb' : '#15803d';
+        }
+        const age = card.querySelector('small');
+        if (row.state.valid && row.state.cents > 0n && age) {
+          const rawDate = row.customer.debtDate;
+          const stamp = rawDate ? new Date(rawDate).getTime() : NaN;
+          if (!Number.isFinite(stamp)) {
+            age.textContent = '(تاريخ الدين غير محدد)';
+            age.style.color = '#b45309';
+          } else {
+            const days = Math.max(0, Math.floor((Date.now() - stamp) / 86400000));
+            age.textContent = '(منذ ' + days + ' يوم)';
+            age.style.color = days > 30 ? '#ef4444' : '#64748b';
+          }
+        }
+      });
+      const filterStatus = target.document.getElementById('customerDebtFilterStatus');
+      if (filterStatus) filterStatus.textContent = query
+        ? 'نتائج البحث: ' + visible.length + ' من ' + view.rows.length + ' عميلاً صالحاً.'
+        : 'إجمالي العملاء الصالحين: ' + view.rows.length + '.';
+      const invalidCount = visible.filter(row => !row.state.valid).length;
+      const warnings = [];
+      if (view.malformedCount) warnings.push('سجلات عملاء تالفة لم تُعرض: ' + view.malformedCount);
+      if (view.ambiguousIdentityCount) warnings.push('سجلات بهوية عميل ناقصة أو مكررة: ' + view.ambiguousIdentityCount);
+      if (invalidCount) warnings.push('أرصدة غير صالحة أو غير قابلة للمصادقة: ' + invalidCount);
+      if (warnings.length) insertWarning(target, container, warnings.join(' · '), container.firstChild);
+      return result;
+    };
+  }
+
+  function renderCustomerDirectoryWithLedger(target, original) {
+    return function (...args) {
+      const view = createCustomerView(target);
+      const previous = view.data.customers;
+      view.data.customers = view.rows.map(row => row.view);
+      let result;
+      try { result = original.apply(this, args); }
+      finally { view.data.customers = previous; }
+      const box = target.document && target.document.getElementById('customerDirectoryList');
+      if (!box) return result;
+      const queryText = target.document.getElementById('customerDirectorySearch')?.value || '';
+      const query = typeof target.anasNormalizeQueryText === 'function' ? target.anasNormalizeQueryText(queryText) : String(queryText).toLowerCase();
+      const filter = target.anasCustomerDirectoryDebtFilter || 'all';
+      const visible = view.rows.filter(row =>
+        anasCustomerDebtFilterMatches(row.view, filter) &&
+        queryMatches(target, [row.view.name,row.view.phone,row.view.phone2,row.view.address,row.view.rc,row.view.nif,row.view.nis,row.view.art], query));
+      const cards = Array.from(box.querySelectorAll('article.card'));
+      cards.forEach((card, index) => {
+        const row = visible[index];
+        if (!row) return;
+        const amount = card.querySelector('div[style*="text-align:left"] strong') || card.querySelector('div[style*="text-align"] strong');
+        if (!amount) return;
+        const state = row.state;
+        amount.textContent = !state.valid ? 'رصيد غير صالح' :
+          state.cents < 0n ? 'رصيد دائن: ' + anasFormatCustomerDebtCents(-state.cents) :
+          anasFormatCustomerDebtCents(state.cents);
+        amount.style.color = !state.valid ? '#b45309' : state.cents > 0n ? '#dc2626' : state.cents < 0n ? '#2563eb' : '#16a34a';
+      });
+      const summary = Array.from(box.querySelectorAll('div[style*="grid-template-columns"] .card strong'));
+      let total = 0n;
+      for (const row of visible) if (row.state.valid && row.state.cents > 0n) total += row.state.cents;
+      if (summary.length > 1) summary[1].textContent = anasFormatCustomerDebtCents(total);
+      const invalidCount = visible.filter(row => !row.state.valid).length;
+      const warnings = [];
+      if (view.malformedCount) warnings.push('سجلات عملاء تالفة لم تُعرض: ' + view.malformedCount);
+      if (view.ambiguousIdentityCount) warnings.push('سجلات بهوية عميل ناقصة أو مكررة: ' + view.ambiguousIdentityCount);
+      if (invalidCount) warnings.push('أرصدة غير صالحة أو غير قابلة للمصادقة: ' + invalidCount);
+      const grid = box.querySelector('div[style*="grid-template-columns"]');
+      if (warnings.length) insertWarning(target, box, warnings.join(' · '), grid ? grid.nextSibling : null);
+      return result;
+    };
+  }
+
+  function sendCustomerSocialMessage(target, customerId, channel) {
+    const data = target.AppData || {};
+    const customers = Array.isArray(data.customers) ? data.customers : [];
+    const matches = customers.filter(c => c && typeof c === 'object' && !Array.isArray(c) &&
+      c.id != null && String(c.id) === String(customerId));
+    if (matches.length !== 1) {
+      if (typeof target.alert === 'function') target.alert(matches.length ? 'معرّف العميل مكرر؛ أوقفنا إرسال كشف الحساب.' : 'تعذر العثور على العميل أو أن سجله غير صالح.');
+      return false;
+    }
+    const customer = matches[0];
+    const state = anasGetCustomerEffectiveDebt(customer, anasGetCustomerDebtSnapshot(target), target);
+    if (!state.valid) {
+      if (typeof target.alert === 'function') target.alert('رصيد العميل غير صالح أو غير مطابق للدفتر؛ أوقفنا إرسال كشف الحساب.');
+      return false;
+    }
+    const debtLabel = state.cents < 0n
+      ? 'رصيد دائن ' + anasFormatCustomerDebtCents(-state.cents)
+      : anasFormatCustomerDebtCents(state.cents);
+    const message = 'مرحبا ' + String(customer.name || 'عميل') +
+      '، يرجى العلم بأن رصيد حسابكم الحالي لدى مؤسسة ' + String(data.storeConfig?.name || 'المؤسسة') +
+      ' هو: ' + debtLabel + '. شكراً لتعاملكم معنا.';
+    const rawPhone = String(customer.phone || '');
+    const phone = rawPhone.replace(/[^0-9]/g, '');
+    if (channel === 'whatsapp') {
+      const core = target.ANASMicroPOSCore;
+      const intlPhone = core && typeof core.normalizeAlgeriaPhone === 'function'
+        ? core.normalizeAlgeriaPhone(rawPhone)
+        : (phone.startsWith('0') && phone.length === 10 ? '213' + phone.slice(1) : (/^213[567]\d{8}$/.test(phone) ? phone : ''));
+      if (!intlPhone) {
+        if (typeof target.alert === 'function') target.alert('رقم الهاتف غير صالح لواتساب. أدخل رقماً جزائرياً محمولاً صحيحاً يبدأ بـ 05 أو 06 أو 07.');
+        return false;
+      }
+      target.open('https://wa.me/' + intlPhone + '?text=' + encodeURIComponent(message), '_blank', 'noopener');
+      return true;
+    }
+    if (channel === 'messenger') { target.open('https://m.me/', '_blank'); return true; }
+    if (channel === 'sms') {
+      if (!phone) {
+        if (typeof target.alert === 'function') target.alert('لا يوجد رقم هاتف مسجل لهذا العميل.');
+        return false;
+      }
+      target.open('sms:' + phone + '?body=' + encodeURIComponent(message), '_blank');
+      return true;
+    }
+    return false;
+  }
+
+  function installCustomerMutationGuards(target = root) {
+    if (!target || target.__ANAS_CUSTOMER_MUTATION_GUARDS_INSTALLED__) return false;
+    target.__ANAS_CUSTOMER_MUTATION_GUARDS_INSTALLED__ = true;
+    target.anasGetCustomerDebtSnapshot = () => anasGetCustomerDebtSnapshot(target);
+    target.anasGetCustomerEffectiveDebt = (customer, snapshot) => anasGetCustomerEffectiveDebt(customer, snapshot || anasGetCustomerDebtSnapshot(target), target);
+    target.anasFormatCustomerDebtCents = anasFormatCustomerDebtCents;
+
+    if (typeof target.renderCustomersDebts === 'function' && !target.renderCustomersDebts.__anasLedgerWrapped) {
+      const original = target.renderCustomersDebts;
+      const wrapped = renderCustomerDebtsWithLedger(target, original);
+      wrapped.__anasLedgerWrapped = true;
+      target.renderCustomersDebts = wrapped;
+    }
+    if (typeof target.renderCustomerDirectory === 'function' && !target.renderCustomerDirectory.__anasLedgerWrapped) {
+      const original = target.renderCustomerDirectory;
+      const wrapped = renderCustomerDirectoryWithLedger(target, original);
+      wrapped.__anasLedgerWrapped = true;
+      target.renderCustomerDirectory = wrapped;
+    }
+    if (typeof target.sendSocialMsg === 'function' && !target.sendSocialMsg.__anasLedgerWrapped) {
+      const wrapped = function (customerId, channel) { return sendCustomerSocialMessage(target, customerId, channel); };
+      wrapped.__anasLedgerWrapped = true;
+      target.sendSocialMsg = wrapped;
+    }
+    if (typeof target.getDebtAgeDays === 'function' && !target.getDebtAgeDays.__anasLedgerWrapped) {
+      const wrapped = function (value) {
+        if (value === null || value === undefined || String(value).trim() === '') return null;
+        const stamp = new Date(value).getTime();
+        return Number.isFinite(stamp) ? Math.max(0, Math.floor((Date.now() - stamp) / 86400000)) : null;
+      };
+      wrapped.__anasLedgerWrapped = true;
+      target.getDebtAgeDays = wrapped;
+    }
+
+    let saveBusy = false, activeEditingId = null, deferredClose = false, deferredDebtRender = false, deferredDirectoryRender = false;
+    const originalEdit = target.editCustomer;
+    if (typeof originalEdit === 'function') {
+      target.editCustomer = function (id, ...args) {
+        activeEditingId = id == null ? null : String(id);
+        return originalEdit.call(this, id, ...args);
+      };
+    }
+    const originalOpen = target.openAddCustomerModal;
+    if (typeof originalOpen === 'function') {
+      target.openAddCustomerModal = function (...args) {
+        activeEditingId = null;
+        return originalOpen.apply(this, args);
+      };
+    }
+    const originalClose = target.closeModal;
+    if (typeof originalClose === 'function') {
+      target.closeModal = function (id, ...args) {
+        if (saveBusy && id === 'addCustomerModal') { deferredClose = true; return; }
+        return originalClose.call(this, id, ...args);
+      };
+    }
+    const originalDebtRender = target.renderCustomersDebts;
+    if (typeof originalDebtRender === 'function') {
+      target.renderCustomersDebts = function (...args) {
+        if (saveBusy) { deferredDebtRender = true; return; }
+        return originalDebtRender.apply(this, args);
+      };
+    }
+    const originalDirectoryRender = target.renderCustomerDirectory;
+    if (typeof originalDirectoryRender === 'function') {
+      target.renderCustomerDirectory = function (...args) {
+        if (saveBusy) { deferredDirectoryRender = true; return; }
+        return originalDirectoryRender.apply(this, args);
+      };
+    }
+
+    const originalSave = target.saveNewCustomerMpos;
+    if (typeof originalSave === 'function') {
+      target.saveNewCustomerMpos = async function (...args) {
+        if (saveBusy) {
+          if (typeof target.alert === 'function') target.alert('عملية حفظ العميل قيد التنفيذ؛ انتظر تأكيدها.');
+          return false;
+        }
+        let snapshot;
+        try { snapshot = cloneData(target.AppData); }
+        catch (error) {
+          if (typeof target.alert === 'function') target.alert('تعذر إنشاء نسخة حماية لبيانات العميل؛ لم يتم الحفظ.');
+          return false;
+        }
+        const originalAlert = target.alert;
+        let successMessage = null;
+        saveBusy = true;
+        deferredClose = deferredDebtRender = deferredDirectoryRender = false;
+        target.alert = function (message) {
+          const text = String(message ?? '');
+          if (text.includes('تم تحديث بيانات العميل') || text.includes('تمت إضافة العميل')) successMessage = text;
+          else if (typeof originalAlert === 'function') originalAlert.call(target, message);
+        };
+        try {
+          const result = await originalSave.apply(this, args);
+          if (!successMessage) return result;
+          if (typeof target.saveDBDurably !== 'function' || await target.saveDBDurably() !== true)
+            throw new Error('لم يؤكد التخزين الدائم اعتماد بيانات العميل.');
+          saveBusy = false;
+          if (deferredClose && typeof originalClose === 'function') originalClose.call(target, 'addCustomerModal');
+          if (deferredDebtRender && typeof originalDebtRender === 'function') originalDebtRender.call(target);
+          if (deferredDirectoryRender && typeof originalDirectoryRender === 'function') originalDirectoryRender.call(target);
+          if (typeof originalAlert === 'function') originalAlert.call(target, successMessage);
+          activeEditingId = null;
+          return true;
+        } catch (error) {
+          target.AppData = snapshot;
+          let rollbackPersisted = false;
+          try {
+            if (typeof target.saveDB !== 'function' || target.saveDB() !== true) throw new Error('تعذر تجهيز استرجاع بيانات العميل.');
+            if (typeof target.saveDBDurably !== 'function' || await target.saveDBDurably() !== true) throw new Error('تعذر تأكيد حفظ استرجاع بيانات العميل.');
+            rollbackPersisted = true;
+          } catch (rollbackError) {
+            if (target.console && typeof target.console.error === 'function') target.console.error('ANAS customer profile rollback failed', rollbackError);
+          }
+          saveBusy = false;
+          if (activeEditingId !== null && typeof originalEdit === 'function') originalEdit.call(target, activeEditingId);
+          if (typeof originalDebtRender === 'function') originalDebtRender.call(target);
+          if (typeof originalDirectoryRender === 'function') originalDirectoryRender.call(target);
+          if (typeof originalAlert === 'function') originalAlert.call(target,
+            'تعذر حفظ بيانات العميل: ' + String(error?.message || 'فشل الحفظ') +
+            (rollbackPersisted ? '؛ أُعيدت البيانات السابقة وحُفظت دائماً.' : '؛ أُعيدت البيانات في الذاكرة لكن تعذر تأكيد حفظ التراجع.'));
+          return false;
+        } finally {
+          target.alert = originalAlert;
+          saveBusy = false;
+          deferredClose = deferredDebtRender = deferredDirectoryRender = false;
+        }
+      };
+    }
+
+    const originalCollect = target.collectCustDebt;
+    if (typeof originalCollect === 'function' && !originalCollect.__anasDurableRollbackWrapped) {
+      const wrapped = async function (customerId, ...args) {
+        let snapshot;
+        try { snapshot = cloneData(target.AppData); }
+        catch (error) {
+          if (typeof target.alert === 'function') target.alert('تعذر إنشاء نسخة حماية قبل القبض؛ لم يتم تنفيذ العملية.');
+          return false;
+        }
+        const originalAlert = target.alert;
+        const originalDurable = target.saveDBDurably;
+        let failureMessage = null, durableAcknowledged = false, thrown = null;
+        target.alert = function (message) {
+          const text = String(message ?? '');
+          if (text.includes('لم يتم اعتماد القبض')) failureMessage = text;
+          else if (typeof originalAlert === 'function') originalAlert.call(target, message);
+        };
+        if (typeof originalDurable === 'function') {
+          target.saveDBDurably = async function (...saveArgs) {
+            const result = await originalDurable.apply(this, saveArgs);
+            if (result === true) durableAcknowledged = true;
+            return result;
+          };
+        }
+        try { await originalCollect.call(this, customerId, ...args); }
+        catch (error) { thrown = error; }
+        finally {
+          target.alert = originalAlert;
+          if (originalDurable) target.saveDBDurably = originalDurable;
+        }
+        if (durableAcknowledged && (failureMessage || thrown)) {
+          if (typeof originalAlert === 'function') originalAlert.call(target, 'تم حفظ سند القبض، لكن تعذر إكمال عرض ما بعد الحفظ. لا تعاود القبض؛ راجع السجل أولاً.');
+          return false;
+        }
+        if (!failureMessage && !thrown) return true;
+        target.AppData = snapshot;
+        let rollbackPersisted = false;
+        try {
+          if (typeof target.saveDB !== 'function' || target.saveDB() !== true) throw new Error('تعذر تجهيز استرجاع بيانات القبض.');
+          if (typeof originalDurable !== 'function' || await originalDurable.call(target) !== true) throw new Error('تعذر تأكيد حفظ استرجاع بيانات القبض.');
+          rollbackPersisted = true;
+        } catch (rollbackError) {
+          if (target.console && typeof target.console.error === 'function') target.console.error('ANAS customer collection durable rollback failed', rollbackError);
+        }
+        if (typeof target.updateCashUI === 'function') target.updateCashUI();
+        if (typeof target.renderCustomersDebts === 'function') target.renderCustomersDebts();
+        if (typeof originalAlert === 'function') originalAlert.call(target,
+          (failureMessage || 'لم يتم اعتماد القبض: ' + String(thrown?.message || 'فشل الحفظ')) +
+          (rollbackPersisted ? '؛ أُعيدت الحالة السابقة وحُفظت دائماً.' : '؛ أُعيدت الحالة في الذاكرة لكن تعذر تأكيد حفظ التراجع؛ لا تعاود العملية قبل فحص التخزين.'));
+        return false;
+      };
+      wrapped.__anasDurableRollbackWrapped = true;
+      target.collectCustDebt = wrapped;
+    }
+    return true;
+  }
+
   const api = Object.freeze({
     anasCustomerDebtForSave,
     anasCustomerDebtFilterMatches,
     anasGetCustomerDebtCollections,
     anasRenderCustomerDebtCollections,
-    setCustomerDirectoryDebtFilter
+    setCustomerDirectoryDebtFilter,
+    anasGetCustomerDebtSnapshot,
+    anasGetCustomerEffectiveDebt,
+    anasFormatCustomerDebtCents,
+    installCustomerMutationGuards
   });
   Object.assign(root, api);
+  installCustomerMutationGuards(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
