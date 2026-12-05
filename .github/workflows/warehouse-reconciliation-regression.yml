@@ -1,0 +1,29 @@
+name: Warehouse Reconciliation Regression
+
+on:
+  push:
+    branches:
+      - staging/unified-release-candidate
+    paths:
+      - "truck-warehouse-reconciliation.js"
+      - "fleet/truck-settlement-engine.mjs"
+      - "tests/truck-warehouse-reconciliation.test.mjs"
+      - ".github/workflows/warehouse-reconciliation-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  warehouse-reconciliation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test warehouse transfer and truck custody invariants
+        run: node --test tests/truck-warehouse-reconciliation.test.mjs
