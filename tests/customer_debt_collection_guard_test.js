@@ -552,7 +552,7 @@ console.log('PASS: customer messaging rejects duplicate IDs before opening exter
         { id: 'DUP', name: 'Duplicate A', debt: 1 },
         { id: 'DUP', name: 'Duplicate B', debt: 2 },
         { id: 'INVALID', name: 'Invalid ledger', ledgerVersion: 2, debt: 5 }
-      ], invoices: [], clientMovements: []
+      ], invoices: [{ id: 'DRAFT-LEGACY', customerId: 'LEGACY', status: 'DRAFT', total: 999, paid: 0 }], clientMovements: []
     },
     window: {
       reportParseDate: undefined,
