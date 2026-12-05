@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { buildCashLedger } = require('../cashbox-readonly-ledger.js');
+const { buildCashLedger, parseCashCentimes } = require('../cashbox-readonly-ledger.js');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const source = fs.readFileSync(path.join(__dirname, '..', 'cashbox-readonly-ledger.js'), 'utf8');
@@ -246,4 +246,13 @@ test('cash operation retry guard listens to the actual subtract button id', () =
   assert.match(source, /'optAddCash','optSubCash'/);
   assert.match(html, /id="optSubCash"/);
   assert.doesNotMatch(source, /optSubtractCash/);
+});
+
+
+test('cash and expense entry paths reject fractions smaller than one centime', () => {
+  assert.equal(typeof globalThis.anasParseCashCentimes, 'undefined');
+  const { parseCashCentimes } = require('../cashbox-readonly-ledger.js');
+  assert.equal(parseCashCentimes('1.005'), null);
+  assert.equal(parseCashCentimes('1.01'), 101);
+  assert.equal((html.match(/window\\.anasParseCashCentimes\\(rawAmount\\)/g) || []).length, 2);
 });
