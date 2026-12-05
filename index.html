@@ -5431,6 +5431,8 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     immediateCashMovementId = cashMovementId;
                     AppData.cashMovements.unshift({
                         id: cashMovementId, type: 'add', amount: anasCentsToCurrency(paidCents),
+                        balanceBeforeCentimes: currentCashCents, balanceAfterCentimes: newCashCents,
+                        cashImpact: true, paymentChannel: 'cash',
                         description: 'تحصيل نقدي من فاتورة البيع ' + invObj.id,
                         referenceType: 'sales_invoice', referenceId: invObj.id,
                         date: new Date().toISOString(),
@@ -5930,6 +5932,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     immediateCashMovementId = cashMovementId;
                     AppData.cashMovements.unshift({
                         id: cashMovementId, type: 'add', amount: anasCentsToCurrency(paidCents),
+                        balanceBeforeCentimes: currentCashCents, balanceAfterCentimes: newCashCents,
                         paymentChannel: 'cash', cashImpact: true,
                         description: 'تحصيل نقدي من فاتورة البيع ' + invObj.id,
                         referenceType: 'sales_invoice', referenceId: invObj.id,
@@ -7030,6 +7033,8 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 if (paidCents > 0) {
                     AppData.cashMovements.unshift({
                         id: cashMovementId, type: 'subtract', amount: anasPurchaseCentsToCurrency(paidCents),
+                        balanceBeforeCentimes: currentCashCents, balanceAfterCentimes: nextCashCents,
+                        cashImpact: true, paymentChannel: 'cash',
                         description: 'دفع نقدي لفاتورة شراء ' + purchaseId + ' — ' + supplierName,
                         referenceType: 'purchase_invoice', referenceId: purchaseId,
                         date: new Date().toISOString(),
@@ -7765,6 +7770,8 @@ function renderPurchasesTable() {
                 if (!Array.isArray(AppData.cashMovements)) AppData.cashMovements = [];
                 AppData.cashMovements.unshift({
                     id: movementId, type: 'add', amount: anasCentsToCurrency(amountCents),
+                    balanceBeforeCentimes: cashCents, balanceAfterCentimes: nextCashCents,
+                    cashImpact: true, paymentChannel: 'cash',
                     description: 'تحصيل دين موزع تلقائياً FIFO من أقدم فاتورة إلى أحدث فاتورة للعميل ' + String(customer.name || customer.id),
                     referenceType: 'customer_debt', referenceId: String(customer.id),
                     date: new Date().toISOString(),
@@ -8459,6 +8466,8 @@ function renderPurchasesTable() {
                 });
                 AppData.cashMovements.unshift({
                     id: cashId, type: 'subtract', amount: anasPurchaseCentsToCurrency(amountCents),
+                    balanceBeforeCentimes: cashCents, balanceAfterCentimes: nextCashCents,
+                    cashImpact: true, paymentChannel: 'cash',
                     description: 'تسديد مستحقات المورد ' + String(supplier.name || supplier.id),
                     referenceType: 'supplier_payment', referenceId: movementId,
                     date: timestamp,
