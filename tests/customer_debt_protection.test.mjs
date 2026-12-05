@@ -79,12 +79,15 @@ test('debt filter updates shared state, active styling and accessible button sta
     render: globalThis.renderCustomerDirectory,
     filter: globalThis.anasCustomerDirectoryDebtFilter
   };
-  const buttons = ['all', 'debt', 'clear'].map(value => ({
-    value, pressed: '', style: {}, active: false,
-    getAttribute(name) { return name === 'data-customer-debt-filter' ? this.value : null; },
-    setAttribute(name, next) { if (name === 'aria-pressed') this.pressed = next; },
-    classList: { toggle(name, state) { if (name === 'active') this.active = state; } }
-  }));
+  const buttons = ['all', 'debt', 'clear'].map(value => {
+    const button = {
+      value, pressed: '', style: {}, active: false,
+      getAttribute(name) { return name === 'data-customer-debt-filter' ? this.value : null; },
+      setAttribute(name, next) { if (name === 'aria-pressed') this.pressed = next; }
+    };
+    button.classList = { toggle(name, state) { if (name === 'active') button.active = state; } };
+    return button;
+  });
   let renders = 0;
   try {
     globalThis.document = { querySelectorAll: selector => selector === '[data-customer-debt-filter]' ? buttons : [] };
