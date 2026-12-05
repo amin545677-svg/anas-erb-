@@ -578,7 +578,7 @@
           return false;
         }
         const originalAlert = target.alert;
-        let successMessage = null;
+        let successMessage = null, durableAcknowledged = false;
         saveBusy = true;
         deferredClose = deferredDebtRender = deferredDirectoryRender = false;
         target.alert = function (message) {
@@ -607,6 +607,7 @@
           }
           if (typeof target.saveDBDurably !== 'function' || await target.saveDBDurably() !== true)
             throw new Error('لم يؤكد التخزين الدائم اعتماد بيانات العميل.');
+          durableAcknowledged = true;
           saveBusy = false;
           if (deferredClose && typeof originalClose === 'function') originalClose.call(target, 'addCustomerModal');
           if (deferredDebtRender && typeof originalDebtRender === 'function') originalDebtRender.call(target);
@@ -615,6 +616,11 @@
           activeEditingId = null;
           return true;
         } catch (error) {
+          if (durableAcknowledged) {
+            saveBusy = false;
+            if (typeof originalAlert === 'function') originalAlert.call(target, 'تم حفظ بيانات العميل نهائياً، لكن تعذر تحديث العرض. لا تعاود الحفظ؛ أعد فتح سجل العميل أو حدّث الصفحة.');
+            return true;
+          }
           target.AppData = snapshot;
           let rollbackPersisted = false;
           try {
