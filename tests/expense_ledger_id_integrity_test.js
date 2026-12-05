@@ -41,6 +41,7 @@ async function runExpense({ expenses = [], math = Math, saveResult = true, durab
       return Array.isArray(durableResults) && durableResults.length ? durableResults.shift() : true;
     },
     updateCashUI() {},
+    renderExpenseLedger() {},
     Date: FixedDate,
     Math: math,
     Number, String, Object, Array, Set, console
