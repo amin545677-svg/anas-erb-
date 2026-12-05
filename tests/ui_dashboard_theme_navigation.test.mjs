@@ -68,7 +68,7 @@ test('dashboard alert badge counts the unified inventory and overdue-debt list',
 test('unified alerts reject invalid stock/debt data and use one calculation for both badges and list', () => {
   const calcStart = html.indexOf('function anasBuildSystemAlerts()');
   const checkStart = html.indexOf('function checkSystemAlerts()', calcStart);
-  const renderStart = html.indexOf('function renderAlertsList()', checkStart);
+  const renderStart = html.indexOf('function renderAlertsList(', checkStart);
   const calculator = html.slice(calcStart, checkStart);
   const checker = html.slice(checkStart, renderStart);
   assert.ok(calcStart >= 0 && checkStart > calcStart && renderStart > checkStart);
