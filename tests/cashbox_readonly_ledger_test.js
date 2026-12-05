@@ -186,7 +186,7 @@ test('cash-paid expense creates exactly one linked cash movement with a reconcil
     updateCashUI() {}, alert() {}, confirm() { throw new Error('unexpected confirmation'); },
     console: { error() {} }
   };
-  vm.runInNewContext(html.slice(start, end) + '\\nthis.submitExpenseOperation = submitExpenseOperation;', ctx);
+  vm.runInNewContext(html.slice(start, end) + '\nthis.submitExpenseOperation = submitExpenseOperation;', ctx);
   await ctx.submitExpenseOperation();
   assert.equal(ctx.AppData.caisseBalance, 89.75);
   assert.equal(ctx.AppData.expenses.length, 1);
