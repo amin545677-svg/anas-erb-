@@ -188,6 +188,9 @@ function makeRoot({ durableResults = [true], editing = false } = {}) {
     assert.equal(duplicate.valid, false, 'duplicate IDs must be rejected');
     assert.equal(invalid.valid, false, 'invalid canonical rows must not fall back to summary');
     assert.equal(active.cents, 0n, 'posted invoice history makes canonical ledger authoritative');
+    assert.equal(debt.anasGetCustomerEffectiveDebt({ id: 'BOOL', debt: false }, snapshot, target).valid, false,
+      'boolean debt values must not be coerced to a zero balance');
+    assert.equal(debt.anasCustomerDebtFilterMatches({ debt: false }, 'clear'), false);
     assert.equal(debt.anasFormatCustomerDebtCents(12345n).includes('123,45'), true);
   }
   console.log('PASS: customer views prefer canonical ledger, preserve legacy opening balances and fail closed on corrupt rows');
