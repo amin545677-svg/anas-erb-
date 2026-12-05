@@ -451,6 +451,13 @@
     target.anasGetCustomerDebtSnapshot = () => anasGetCustomerDebtSnapshot(target);
     target.anasGetCustomerEffectiveDebt = (customer, snapshot) => anasGetCustomerEffectiveDebt(customer, snapshot || anasGetCustomerDebtSnapshot(target), target);
     target.anasFormatCustomerDebtCents = anasFormatCustomerDebtCents;
+    if (target.document && typeof target.document.querySelectorAll === 'function') {
+      target.document.querySelectorAll('[data-customer-debt-filter]').forEach(button => {
+        const active = (target.anasCustomerDirectoryDebtFilter || 'all') === button.getAttribute('data-customer-debt-filter');
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (button.classList && typeof button.classList.toggle === 'function') button.classList.toggle('active', active);
+      });
+    }
     target.anasBuildSystemAlerts = () => anasBuildSystemAlerts(target);
     target.checkSystemAlerts = () => checkSystemAlerts(target);
     target.renderAlertsList = () => renderAlertsList(target);
