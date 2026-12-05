@@ -243,9 +243,9 @@ def main():
     # Customer data and imported product images must be safe at HTML output boundaries.
     safety_guards = [
         "phone.textContent = '📞 ' + String(c.phone || 'بدون هاتف')",
-        "const debtRaw = c.debt;",
-        "Number.isFinite(Number(debtRaw)) && Number(debtRaw) >= 0",
-        "amount.textContent = debt === null ? 'رصيد غير صالح' : (debt > 0 ? debt.toLocaleString() + ' د.ج' : 'خالص ✅');",
+        "const debtState = anasGetCustomerEffectiveDebt(c, debtSnapshot);",
+        "const canonicalRequired = !!customer && (customer.ledgerVersion === 2 || hasMovements || hasInvoices);",
+        "amount.textContent = debt === null ? 'رصيد غير صالح' : debt > 0n ? anasFormatCustomerDebtCents(debt) : debt < 0n ? 'رصيد دائن: ' + anasFormatCustomerDebtCents(-debt) : 'خالص ✅';",
         "const safeStoredImage = /^(https:\\/\\/|data:image\\/(?:png|jpeg|jpg|gif|webp);base64,)/i.test(storedImage) ? storedImage : '';",
         'src="${anasEscapeHTML(safeStoredImage)}"',
         "${i.remaining !== null && i.remaining !== undefined && i.remaining !== '' && Number.isFinite(Number(i.remaining)) ? Number(i.remaining) : 'غير صالح'}",
