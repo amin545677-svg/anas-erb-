@@ -167,3 +167,55 @@ test('alert refresh hooks recompute badges after durable writes and app hydratio
   assert.equal(target.refreshSystemAlerts().length, 1);
   assert.match(stamp.textContent, /آخر تحديث:/);
 });
+
+test('manual alert refresh control is installed safely and refreshes the visible list', () => {
+  const nodes = new Map();
+  const makeNode = tagName => ({
+    tagName, id: '', textContent: '', innerHTML: '', style: {}, attributes: {}, children: [], listeners: {},
+    setAttribute(name, value) { this.attributes[name] = value; },
+    addEventListener(name, handler) { this.listeners[name] = handler; },
+    appendChild(child) { this.children.push(child); child.parentNode = this; if (child.id) nodes.set(child.id, child); }
+  });
+  const parent = {
+    children: [],
+    insertBefore(node, before) {
+      const index = this.children.indexOf(before);
+      this.children.splice(index < 0 ? this.children.length : index, 0, node);
+      node.parentNode = this;
+      if (node.id) nodes.set(node.id, node);
+    }
+  };
+  const list = makeNode('div');
+  list.id = 'alertModalMessageList';
+  list.parentNode = parent;
+  parent.children.push(list);
+  nodes.set(list.id, list);
+  const badge = { textContent: '', innerText: '', hidden: true, style: {}, setAttribute() {}, closest() { return null; } };
+  const modal = { classList: { contains: () => true } };
+  const document = {
+    readyState: 'complete',
+    getElementById(id) {
+      return id === 'notifBadgeCount' ? badge : id === 'alertModal' ? modal : nodes.get(id) || null;
+    },
+    createElement: makeNode,
+    addEventListener() {},
+    querySelectorAll() { return []; }
+  };
+  const target = {
+    AppData: { products: [{ id: 'p1', name: 'شاي', stock: 7, minAlert: 5 }], customers: [] },
+    document,
+    addEventListener() {},
+    console
+  };
+  alerts.installCustomerMutationGuards(target);
+  const controls = document.getElementById('alertRefreshControls');
+  assert.ok(controls, 'manual refresh controls should be added to the existing alert modal');
+  const button = controls.children[0];
+  assert.equal(button.textContent, '↻ تحديث التنبيهات');
+  assert.equal(typeof button.listeners.click, 'function');
+  target.AppData.products[0].stock = 0;
+  button.listeners.click();
+  assert.equal(badge.textContent, '1');
+  assert.match(list.innerHTML, /نفاد المخزون/);
+  assert.match(document.getElementById('alertLastUpdated').textContent, /آخر تحديث:/);
+});
