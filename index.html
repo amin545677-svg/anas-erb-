@@ -7675,8 +7675,11 @@ function anasGetCustomerDebtSnapshot() {
     }
 }
 function anasGetCustomerEffectiveDebt(customer, snapshot) {
-    if (snapshot && snapshot.available) {
-        const id = customer && customer.id != null ? String(customer.id) : '';
+    const id = customer && customer.id != null ? String(customer.id) : '';
+    const hasMovements = !!id && Array.isArray(AppData?.clientMovements) && AppData.clientMovements.some(row => row && String(row.clientId ?? '') === id);
+    const hasInvoices = !!id && Array.isArray(AppData?.invoices) && AppData.invoices.some(row => row && String(row.customerId ?? row.customerObj?.id ?? row.customer?.id ?? '') === id);
+    const canonicalRequired = !!customer && (customer.ledgerVersion === 2 || hasMovements || hasInvoices);
+    if (snapshot && snapshot.available && canonicalRequired) {
         const row = id && snapshot.byId.get(id);
         if (snapshot.failed || !row || snapshot.duplicateIds.has(id) || Number(row.invalidRows || 0) > 0 ||
             Number(row.missingDateRows || 0) > 0 || typeof row.closingBalanceCents !== 'bigint')
