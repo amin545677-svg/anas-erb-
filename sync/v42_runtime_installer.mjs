@@ -344,6 +344,7 @@ export function installV42RuntimeWiring({
         String(row?.referenceType || "").toLowerCase() === "opening_balance") || null;
       const expenseMovement = cashRows.find(row =>
         String(row?.referenceType || "").toLowerCase() === "expense") || null;
+      const auditRow = deltas.auditTrail[0] || null;
       const unexpectedCashRows = cashRows.filter(row => row !== openingMovement && row !== expenseMovement);
       const openingCentimes = openingMovement ? parseExpenseCentimes(openingMovement.amount) : 0;
       const expenseMovementCentimes = expenseMovement ? parseExpenseCentimes(expenseMovement.amount) : null;
@@ -375,6 +376,17 @@ export function installV42RuntimeWiring({
         expenseMovement.balanceBeforeCentimes === beforeBalanceCentimes + (openingCentimes || 0) &&
         expenseMovement.balanceAfterCentimes === afterBalanceCentimes
       );
+      const validAuditRow = !auditRow || (
+        auditRow.id != null && String(auditRow.id).trim() &&
+        String(auditRow.eventType || "") === "EXPENSE_COMMITTED" &&
+        String(auditRow.entityType || "") === "expense" &&
+        String(auditRow.entityId ?? "") === String(expense.id) &&
+        String(auditRow.referenceType || "") === "expense" &&
+        String(auditRow.referenceId ?? "") === String(expense.id) &&
+        auditRow.amountCentimes === amountCentimes &&
+        String(auditRow.paymentMethod || "") === paymentMethod &&
+        auditRow.cashImpact === (paymentMethod === "cash")
+      );
       const expectedCashRows = (openingMovement ? 1 : 0) + (paymentMethod === "cash" ? 1 : 0);
       const validExpense = !duplicateExpenseId && amountCentimes !== null &&
         ["cash", "card", "cheque", "driver_advance"].includes(paymentMethod) &&
@@ -384,7 +396,7 @@ export function installV42RuntimeWiring({
         typeof expense.desc === "string" && expense.desc.trim() &&
         (paymentMethod === "cash" || !openingMovement) &&
         cashRows.length === expectedCashRows && unexpectedCashRows.length === 0 &&
-        validOpening && validExpenseMovement &&
+        validOpening && validExpenseMovement && validAuditRow &&
         beforeBalanceCentimes !== null && afterBalanceCentimes !== null &&
         Number.isSafeInteger(expectedDeltaCentimes) &&
         actualDeltaCentimes === expectedDeltaCentimes && afterBalanceCentimes >= 0;
@@ -395,11 +407,16 @@ export function installV42RuntimeWiring({
             expense: structuredClone(expense),
             openingMovement: openingMovement ? structuredClone(openingMovement) : null,
             expenseMovement: expenseMovement ? structuredClone(expenseMovement) : null,
+            auditRow: auditRow ? structuredClone(auditRow) : null,
             balanceDeltaCentimes: actualDeltaCentimes
           },
           now, uuid
         });
-        return { entity: expense, operation };
+        return {
+          entity: expense, operation,
+          auditRows: auditRow ? [auditRow] : [],
+          auditOpIdsBefore: auditRow ? [auditRow.opId] : []
+        };
       }
     }
     if (deltas.bankMovements.length || deltas.stockMovements.length) return null;
@@ -718,7 +735,7 @@ export function installV42RuntimeWiring({
       : captured.operation.type === "CASH_MOVEMENT"
         ? new Set(["cashMovements"])
       : captured.operation.type === "EXPENSE_OPERATION"
-        ? new Set(["expenses", "cashMovements"])
+        ? new Set(["expenses", "cashMovements", "auditTrail"])
       : captured.operation.type === "TRUCK_FLEET_OPERATION"
         ? new Set(["products", "warehouses", "anasFleetState", "trucks", "truckTrips",
             "stockMovements", "expenses", "returns", "warehouseTransfers", "auditTrail",
@@ -770,6 +787,9 @@ export function installV42RuntimeWiring({
     }
     if (captured.operation.type === "EXPENSE_OPERATION" && captured.operation.payload.expense) {
       captured.operation.payload.expense = structuredClone(captured.entity);
+      if (auditRows.length && captured.operation.payload.auditRow) {
+        captured.operation.payload.auditRow = structuredClone(auditRows[0]);
+      }
     }
 
     try {

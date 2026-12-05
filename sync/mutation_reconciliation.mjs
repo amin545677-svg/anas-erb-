@@ -762,6 +762,7 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
       const balanceDeltaCentimes = payload.balanceDeltaCentimes;
       const openingMovement = payload.openingMovement || null;
       const expenseMovement = payload.expenseMovement || null;
+      const auditRow = payload.auditRow || null;
       const openingCentimes = openingMovement ? moneyCents(openingMovement.amount) : 0;
       const expenseMovementCentimes = expenseMovement ? moneyCents(expenseMovement.amount) : null;
       if (!expense || typeof expense !== "object" || Array.isArray(expense) ||
@@ -800,6 +801,18 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
               String(expenseMovement.idempotencyKey) !== "EXP-CASH-" + String(expense.id))
           )) ||
           (expenseMovement && paymentMethod !== "cash") ||
+          (auditRow && (
+            typeof auditRow !== "object" || Array.isArray(auditRow) ||
+            auditRow.id == null || !String(auditRow.id).trim() ||
+            String(auditRow.eventType || "") !== "EXPENSE_COMMITTED" ||
+            String(auditRow.entityType || "") !== "expense" ||
+            String(auditRow.entityId ?? "") !== String(expense.id) ||
+            String(auditRow.referenceType || "") !== "expense" ||
+            String(auditRow.referenceId ?? "") !== String(expense.id) ||
+            auditRow.amountCentimes !== amountCentimes ||
+            String(auditRow.paymentMethod || "") !== paymentMethod ||
+            auditRow.cashImpact !== (paymentMethod === "cash")
+          )) ||
           (!openingMovement && balanceDeltaCentimes !== (paymentMethod === "cash" ? -amountCentimes : 0))) {
         review.push({ opId: op.opId, reason: "INVALID_EXPENSE_OPERATION", operation: op });
         continue;
@@ -827,25 +840,39 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
         continue;
       }
       const movementRows = [openingMovement, expenseMovement].filter(Boolean);
+      const associatedRows = [...movementRows, ...(auditRow ? [auditRow] : [])];
       let anyMovementAlreadyApplied = false;
-      let allMovementRowsAlreadyApplied = movementRows.length > 0;
-      if (movementRows.length) {
+      let allMovementRowsAlreadyApplied = associatedRows.length > 0;
+      if (associatedRows.length) {
         if (Object.prototype.hasOwnProperty.call(snapshot, "cashMovements") && !Array.isArray(snapshot.cashMovements)) {
           review.push({ opId: op.opId, reason: "INVALID_EXPENSE_CASH_MOVEMENTS_COLLECTION", operation: op });
           continue;
         }
         if (!Array.isArray(snapshot.cashMovements)) snapshot.cashMovements = [];
         let movementCollision = false;
-        for (const movement of movementRows) {
-          const existingMovement = snapshot.cashMovements.find(row => String(row?.id ?? "") === String(movement.id));
-          const expectedType = String(movement.type || "").toLowerCase();
-          const expectedAmount = moneyCents(movement.amount);
+        for (const movement of associatedRows) {
+          const isAudit = movement === auditRow;
+          const targetCollection = isAudit ? snapshot.auditTrail : snapshot.cashMovements;
+          if (isAudit && Object.prototype.hasOwnProperty.call(snapshot, "auditTrail") && !Array.isArray(snapshot.auditTrail)) {
+            review.push({ opId: op.opId, reason: "INVALID_EXPENSE_AUDIT_COLLECTION", operation: op });
+            movementCollision = true;
+            break;
+          }
+          if (isAudit && !Array.isArray(snapshot.auditTrail)) snapshot.auditTrail = [];
+          const collection = isAudit ? snapshot.auditTrail : snapshot.cashMovements;
+          const existingMovement = collection.find(row => String(row?.id ?? "") === String(movement.id));
           const alreadyApplied = Boolean(existingMovement &&
             (existingMovement.syncOpId === op.opId || existingMovement.opId === op.opId) &&
-            String(existingMovement.type || "").toLowerCase() === expectedType &&
-            moneyCents(existingMovement.amount) === expectedAmount &&
-            String(existingMovement.referenceType || "").toLowerCase() === String(movement.referenceType || "").toLowerCase() &&
-            String(existingMovement.referenceId ?? "") === String(movement.referenceId ?? ""));
+            (isAudit
+              ? String(existingMovement.eventType || "") === String(movement.eventType || "") &&
+                String(existingMovement.entityType || "") === "expense" &&
+                String(existingMovement.entityId ?? "") === String(expense.id) &&
+                existingMovement.amountCentimes === amountCentimes &&
+                String(existingMovement.paymentMethod || "") === paymentMethod
+              : String(existingMovement.type || "").toLowerCase() === String(movement.type || "").toLowerCase() &&
+                moneyCents(existingMovement.amount) === moneyCents(movement.amount) &&
+                String(existingMovement.referenceType || "").toLowerCase() === String(movement.referenceType || "").toLowerCase() &&
+                String(existingMovement.referenceId ?? "") === String(movement.referenceId ?? "")));
           if (existingMovement && !alreadyApplied) {
             movementCollision = true;
             break;
@@ -897,6 +924,14 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
       if (movementRows.length) {
         if (!Array.isArray(snapshot.cashMovements)) snapshot.cashMovements = [];
         snapshot.cashMovements.push(...movementRows.map(row => ({ ...structuredClone(row), opId: op.opId, syncOpId: op.opId })));
+      }
+      if (auditRow) {
+        if (Object.prototype.hasOwnProperty.call(snapshot, "auditTrail") && !Array.isArray(snapshot.auditTrail)) {
+          review.push({ opId: op.opId, reason: "INVALID_EXPENSE_AUDIT_COLLECTION", operation: op });
+          continue;
+        }
+        if (!Array.isArray(snapshot.auditTrail)) snapshot.auditTrail = [];
+        snapshot.auditTrail.push({ ...structuredClone(auditRow), opId: op.opId, syncOpId: op.opId });
       }
       snapshot.caisseBalance = fromMoneyCents(nextBalance);
       markApplied();

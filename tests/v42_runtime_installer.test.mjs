@@ -429,6 +429,14 @@ test("runtime wiring captures a general cash expense as one replayable atomic mu
     referenceType: "expense", referenceId: "EXP-SYNC-250",
     date: "2026-12-03T09:00:00.000Z"
   });
+  current.auditTrail = [{
+    id: "AUD-EXPENSE-EXP-SYNC-250", eventType: "EXPENSE_COMMITTED",
+    entityType: "expense", entityId: "EXP-SYNC-250",
+    referenceType: "expense", referenceId: "EXP-SYNC-250",
+    amountCentimes: 25000, paymentMethod: "cash", cashImpact: true,
+    opId: null, actorId: "user_1", actorName: "مدير",
+    createdAt: "2026-12-03T09:00:00.000Z"
+  }];
   const storage = new MemoryStorage({
     [MUTATION_KEYS.appData]: JSON.stringify(initial),
     [MUTATION_KEYS.pending]: "[]"
@@ -452,6 +460,8 @@ test("runtime wiring captures a general cash expense as one replayable atomic mu
   assert.equal(pending[0].payload.balanceDeltaCentimes, -25000);
   assert.equal(pending[0].payload.expenseMovement.id, "CASH-EXP-EXP-SYNC-250");
   assert.equal(pending[0].payload.openingMovement, null);
+  assert.equal(pending[0].payload.auditRow.id, "AUD-EXPENSE-EXP-SYNC-250");
+  assert.equal(current.auditTrail[0].opId, pending[0].opId);
   assert.equal(current.expenses[0].syncOpId, pending[0].opId);
   assert.equal(installer.uninstall(), true);
 });

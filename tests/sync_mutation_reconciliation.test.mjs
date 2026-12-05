@@ -203,6 +203,39 @@ test("replays a cash expense with its cash-outflow and opening-balance rows atom
   assert.deepEqual(twice.appliedNow, [{ opId: op.opId, outcome: "folded-duplicate" }]);
 });
 
+
+test("replays the expense audit event with its expense and cash movements as one idempotent unit", () => {
+  const initial = cloud();
+  initial.expenses = [];
+  initial.auditTrail = [];
+  const op = {
+    opId: "expense-audit-atomic", type: "EXPENSE_OPERATION",
+    payload: {
+      expense: { id: "EXP-AUDIT-1", account: "مصاريف", desc: "اختبار التدقيق",
+        amt: 12.5, date: "2026-12-03T09:00:00.000Z", paymentMethod: "cash", settlementStatus: "settled" },
+      openingMovement: null,
+      expenseMovement: { id: "CASH-EXP-EXP-AUDIT-1", idempotencyKey: "EXP-CASH-EXP-AUDIT-1",
+        type: "subtract", amount: 12.5, balanceBeforeCentimes: 5400000,
+        balanceAfterCentimes: 5398750, cashImpact: true, paymentChannel: "cash",
+        referenceType: "expense", referenceId: "EXP-AUDIT-1" },
+      auditRow: { id: "AUD-EXPENSE-EXP-AUDIT-1", eventType: "EXPENSE_COMMITTED",
+        entityType: "expense", entityId: "EXP-AUDIT-1", referenceType: "expense",
+        referenceId: "EXP-AUDIT-1", amountCentimes: 1250, paymentMethod: "cash", cashImpact: true },
+      balanceDeltaCentimes: -1250
+    }
+  };
+  const once = reconcilePendingMutations(initial, [op]);
+  assert.deepEqual(once.review, []);
+  assert.equal(once.snapshot.expenses.length, 1);
+  assert.equal(once.snapshot.cashMovements.length, initial.cashMovements.length + 1);
+  assert.equal(once.snapshot.auditTrail.length, 1);
+  assert.equal(once.snapshot.auditTrail[0].syncOpId, op.opId);
+  const twice = reconcilePendingMutations(once.snapshot, [op]);
+  assert.equal(twice.snapshot.expenses.length, 1);
+  assert.equal(twice.snapshot.auditTrail.length, 1);
+  assert.equal(twice.snapshot.cashMovements.length, initial.cashMovements.length + 1);
+});
+
 test("preserves malformed cloud expense and cash-movement collections instead of overwriting them", () => {
   const expenseCloud = cloud();
   expenseCloud.expenses = { corrupted: true };
