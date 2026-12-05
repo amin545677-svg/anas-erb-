@@ -2387,9 +2387,9 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 <p style="font-size:12px;color:var(--text-muted,#64748b);margin:0 0 10px">ابحث بالاسم أو الهاتف أو العنوان، ثم عدّل بيانات العميل عند الحاجة.</p>
                 <input id="customerDirectorySearch" class="field-input" placeholder="🔎 ابحث بالاسم أو الهاتف أو الرقم الجبائي..." oninput="renderCustomerDirectory()">
                 <div role="group" aria-label="تصفية العملاء حسب الرصيد" style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px">
-                    <button type="button" class="pill-select-btn active" data-customer-debt-filter="all" aria-pressed="true" onclick="setCustomerDirectoryDebtFilter('all')">كل العملاء</button>
-                    <button type="button" class="pill-select-btn" data-customer-debt-filter="debt" aria-pressed="false" onclick="setCustomerDirectoryDebtFilter('debt')">عليهم ديون</button>
-                    <button type="button" class="pill-select-btn" data-customer-debt-filter="clear" aria-pressed="false" onclick="setCustomerDirectoryDebtFilter('clear')">بدون ديون</button>
+                    <button type="button" class="pill-select-btn" data-customer-debt-filter="all" onclick="setCustomerDirectoryDebtFilter('all')">كل العملاء</button>
+                    <button type="button" class="pill-select-btn" data-customer-debt-filter="debt" onclick="setCustomerDirectoryDebtFilter('debt')">عليهم ديون</button>
+                    <button type="button" class="pill-select-btn" data-customer-debt-filter="clear" onclick="setCustomerDirectoryDebtFilter('clear')">بدون ديون</button>
                 </div>
                 <div id="customerDirectoryList" style="margin-top:10px"></div>
             </div>
@@ -2449,8 +2449,10 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <div class="pill-select-btn" id="optSubCash" onclick="selectCashOp('sub')">خصم من الصندوق</div>
                 </div>
 
-                <div class="cashbox-channel-note" role="note">
-                    الصندوق يسجل النقد الفعلي فقط. مدفوعات البطاقة والشيك والتحويل تُسجل في قنواتها البنكية ولا تغيّر رصيد النقد.
+                <div class="pills-group-row" style="margin-bottom:10px;">
+                    <div class="pill-select-btn active" onclick="selectPayPill(this)">نقداً</div>
+                    <div class="pill-select-btn" onclick="selectPayPill(this)">بطاقه</div>
+                    <div class="pill-select-btn" onclick="selectPayPill(this)">شيك</div>
                 </div>
 
                 <div class="field-group">
@@ -2463,8 +2465,19 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <input type="text" id="cashDescInput" class="field-input" placeholder="اكتب البيان...">
                 </div>
 
-                <div class="cashbox-channel-note" role="note">
-                    تُربط المقبوضات والمدفوعات النقدية بالفواتير والمصروفات تلقائياً؛ لا توجد مفاتيح تعطيل شكلية قد تفصل الرصيد عن دفتر الحركات.
+                <div style="margin:14px 0 8px;">
+                    <div class="toggle-switch-row">
+                        <span>اضافة مبالغ المبيعات والعملاء للصندوق</span>
+                        <input type="checkbox" checked>
+                    </div>
+                    <div class="toggle-switch-row">
+                        <span>خصم مبالغ المشتريات والموردين من الصندوق</span>
+                        <input type="checkbox" checked>
+                    </div>
+                    <div class="toggle-switch-row">
+                        <span>خصم مبالغ المصروفات من الصندوق</span>
+                        <input type="checkbox" checked>
+                    </div>
                 </div>
 
                 <button class="btn-full-submit" onclick="submitCashOperation()">أضافة المبلغ للصندوق</button>
@@ -2511,50 +2524,6 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 </div>
 
                 <button class="btn-full-submit" style="background:var(--mp-navy);" onclick="submitExpenseOperation()">حفظ</button>
-            </div>
-
-            <div class="panel-card-form" id="expenseLedgerPanel" style="margin-top:14px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                    <h3 style="margin:0;font-size:16px;">سجل المصروفات</h3>
-                    <button type="button" class="btn-header-action" onclick="renderExpenseLedger()">تحديث السجل ↻</button>
-                </div>
-                <div class="field-group" style="margin-top:12px;">
-                    <label for="expenseLedgerSearch">بحث في البيان أو الحساب أو المستخدم</label>
-                    <input id="expenseLedgerSearch" class="field-input" type="search" placeholder="اكتب كلمة للبحث..." oninput="renderExpenseLedger()">
-                </div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;">
-                    <div class="field-group">
-                        <label for="expenseLedgerMethod">طريقة الدفع</label>
-                        <select id="expenseLedgerMethod" class="field-input" onchange="renderExpenseLedger()">
-                            <option value="all">كل الطرق</option>
-                            <option value="cash">نقداً</option>
-                            <option value="card">بطاقة</option>
-                            <option value="cheque">شيك</option>
-                            <option value="driver_advance">عهدة / على الحساب</option>
-                        </select>
-                    </div>
-                    <div class="field-group">
-                        <label for="expenseLedgerStatus">حالة التسوية</label>
-                        <select id="expenseLedgerStatus" class="field-input" onchange="renderExpenseLedger()">
-                            <option value="all">كل الحالات</option>
-                            <option value="settled">مسدد</option>
-                            <option value="pending">قيد التسوية</option>
-                        </select>
-                    </div>
-                    <div class="field-group">
-                        <label for="expenseLedgerFrom">من تاريخ</label>
-                        <input id="expenseLedgerFrom" class="field-input" type="date" onchange="renderExpenseLedger()">
-                    </div>
-                    <div class="field-group">
-                        <label for="expenseLedgerTo">إلى تاريخ</label>
-                        <input id="expenseLedgerTo" class="field-input" type="date" onchange="renderExpenseLedger()">
-                    </div>
-                </div>
-                <div id="expenseLedgerSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:12px 0;" aria-live="polite"></div>
-                <div id="expenseLedgerRows" role="list" aria-live="polite">
-                    <p style="text-align:center;color:var(--mp-text-muted);">جارٍ تحميل سجل المصروفات...</p>
-                </div>
-                <p style="font-size:11px;color:var(--mp-text-muted);margin:10px 0 0;">السجلات المحاسبية للقراءة والتدقيق؛ لا يُسمح بحذف قيد معتمد أو تعديله مباشرةً حتى لا يختل أثره المالي.</p>
             </div>
         </section>
 
@@ -3125,15 +3094,11 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
     <div class="modal-bg-backdrop" id="alertModal">
         <div class="modal-dialog-white">
             <div style="font-size:2rem; margin-bottom:6px;">✉️</div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                <div style="font-size:1.1rem;font-weight:900;">تنبيهات المخزون والديون</div>
-                <button type="button" id="anasAlertsRefreshButton" onclick="refreshSystemAlerts(this)" style="min-height:40px;padding:7px 12px;border:1px solid var(--mp-border,#cbd5e1);border-radius:9px;background:var(--mp-card,#fff);color:var(--mp-text,#172033);font-weight:800;">↻ تحديث</button>
+            <div style="font-size:1.1rem; font-weight:900; margin-bottom:8px;">التنبيهات!</div>
+            <div id="alertModalMessageList" style="color:#64748b; font-size:0.9rem; margin-bottom:8px; text-align:right;">
+                <p style="text-align:center;">لا يوجد تنبيهات حالياً</p>
             </div>
-            <div id="anasAlertsUpdatedAt" role="status" aria-live="polite" style="font-size:11px;color:var(--mp-text-muted,#64748b);margin-bottom:8px;">آخر تحديث: —</div>
-            <div id="alertModalMessageList" style="color:var(--mp-text,#172033);font-size:0.9rem;margin-bottom:8px;text-align:right;">
-                <p style="text-align:center;">لا توجد تنبيهات حالياً</p>
-            </div>
-            <button class="btn-full-submit" style="margin:0;padding:8px 24px;width:auto;" onclick="closeModal('alertModal')">حسناً</button>
+            <button class="btn-full-submit" style="margin:0; padding:8px 24px; width:auto;" onclick="closeModal('alertModal')">حسناً</button>
         </div>
     </div>
 
@@ -3877,10 +3842,8 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
         }
 
         function openNotificationModal() {
-            const modal = document.getElementById('alertModal');
-            if (!modal) return;
-            modal.classList.add('active');
-            refreshSystemAlerts();
+            renderAlertsList();
+            document.getElementById('alertModal').classList.add('active');
         }
 
         let anasViewHistory = [];
@@ -3950,7 +3913,6 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             if(viewName === 'warehouse-transfer') wtInitScreen();
             if(viewName === 'warehouse-stock') wtInitStockScreen();
             if(viewName === 'cash') updateCashUI();
-            if(viewName === 'expenses') renderExpenseLedger();
             if(viewName === 'users') renderUsers();
             if(viewName === 'settings') loadSettingsToUI();
             if(viewName === 'sync') {
@@ -5469,8 +5431,6 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     immediateCashMovementId = cashMovementId;
                     AppData.cashMovements.unshift({
                         id: cashMovementId, type: 'add', amount: anasCentsToCurrency(paidCents),
-                        balanceBeforeCentimes: currentCashCents, balanceAfterCentimes: newCashCents,
-                        cashImpact: true, paymentChannel: 'cash',
                         description: 'تحصيل نقدي من فاتورة البيع ' + invObj.id,
                         referenceType: 'sales_invoice', referenceId: invObj.id,
                         date: new Date().toISOString(),
@@ -5970,7 +5930,6 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     immediateCashMovementId = cashMovementId;
                     AppData.cashMovements.unshift({
                         id: cashMovementId, type: 'add', amount: anasCentsToCurrency(paidCents),
-                        balanceBeforeCentimes: currentCashCents, balanceAfterCentimes: newCashCents,
                         paymentChannel: 'cash', cashImpact: true,
                         description: 'تحصيل نقدي من فاتورة البيع ' + invObj.id,
                         referenceType: 'sales_invoice', referenceId: invObj.id,
@@ -7071,8 +7030,6 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 if (paidCents > 0) {
                     AppData.cashMovements.unshift({
                         id: cashMovementId, type: 'subtract', amount: anasPurchaseCentsToCurrency(paidCents),
-                        balanceBeforeCentimes: currentCashCents, balanceAfterCentimes: nextCashCents,
-                        cashImpact: true, paymentChannel: 'cash',
                         description: 'دفع نقدي لفاتورة شراء ' + purchaseId + ' — ' + supplierName,
                         referenceType: 'purchase_invoice', referenceId: purchaseId,
                         date: new Date().toISOString(),
@@ -7184,20 +7141,8 @@ function renderPurchasesTable() {
 
         // ================= الصندوق والمصروفات =================
         function updateCashUI() {
-            const display = document.getElementById('cashCurrentBalanceDisplay');
-            if (!display) return;
-            const rawBalance = Object.prototype.hasOwnProperty.call(AppData, 'caisseBalance')
-                ? AppData.caisseBalance : 0;
-            const balanceCents = anasToCents(rawBalance);
-            if (!Number.isSafeInteger(balanceCents) || balanceCents < 0) {
-                display.textContent = 'رصيد غير صالح — يلزم فحص الحركات';
-                display.setAttribute('aria-invalid', 'true');
-                return;
-            }
-            display.removeAttribute('aria-invalid');
-            display.textContent = anasCentsToCurrency(balanceCents).toLocaleString('fr-DZ', {
-                minimumFractionDigits: 2, maximumFractionDigits: 2
-            }) + ' د.ج';
+            const balance = anasRoundCurrency(AppData.caisseBalance || 0);
+            document.getElementById('cashCurrentBalanceDisplay').innerText = (Number.isFinite(balance) ? balance : 0).toLocaleString() + ' د.ج';
         }
 
         function selectCashOp(op) {
@@ -7214,7 +7159,7 @@ function renderPurchasesTable() {
             const amountInput = document.getElementById('cashAmountInput');
             const rawAmount = amountInput ? String(amountInput.value).trim() : '';
             const parsedAmount = Number(rawAmount.replace(',', '.'));
-            const amountCents = typeof globalThis.anasParseCashCentimes === 'function' ? globalThis.anasParseCashCentimes(rawAmount) : (/^\d+(?:\.\d{1,2})?$/.test(rawAmount.replace(',', '.')) ? anasToCents(parsedAmount) : null);
+            const amountCents = anasToCents(parsedAmount);
             const amt = anasCentsToCurrency(amountCents);
             const descInput = document.getElementById('cashDescInput');
             const desc = (descInput ? String(descInput.value || '').trim() : '') || 'حركة نقدية';
@@ -7342,7 +7287,7 @@ function renderPurchasesTable() {
             const amountInput = document.getElementById('expAmountInput');
             const rawAmount = amountInput ? String(amountInput.value).trim() : '';
             const parsedAmount = Number(rawAmount.replace(',', '.'));
-            const amountCents = typeof globalThis.anasParseCashCentimes === 'function' ? globalThis.anasParseCashCentimes(rawAmount) : (/^\d+(?:\.\d{1,2})?$/.test(rawAmount.replace(',', '.')) ? anasToCents(parsedAmount) : null);
+            const amountCents = anasToCents(parsedAmount);
             const amt = anasCentsToCurrency(amountCents);
             const descInput = document.getElementById('expDescInput');
             const desc = (descInput ? String(descInput.value || '').trim() : '') || 'مصروف عام';
@@ -7429,13 +7374,10 @@ function renderPurchasesTable() {
             const previousExpenses = hadExpenses ? AppData.expenses.slice() : null;
             const hadCashMovements = Array.isArray(AppData.cashMovements);
             const previousCashMovements = hadCashMovements ? AppData.cashMovements.slice() : null;
-            const hadAuditTrail = Object.prototype.hasOwnProperty.call(AppData, 'auditTrail');
-            const previousAuditTrail = hadAuditTrail ? (Array.isArray(AppData.auditTrail) ? AppData.auditTrail.slice() : AppData.auditTrail) : null;
             const baseExpenseId = 'EXP-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 7).toUpperCase();
             let expenseId = baseExpenseId;
             let expenseSuffix = 1;
             while (expenseIds.has(expenseId)) expenseId = baseExpenseId + '-' + (expenseSuffix++);
-            try {
             if (openingBalanceCents > 0) {
                 if (!hadCashMovements) AppData.cashMovements = [];
                 const movementId = 'CASH-OPEN-' + expenseId;
@@ -7445,11 +7387,7 @@ function renderPurchasesTable() {
                     return;
                 }
                 AppData.cashMovements.push({
-                    id: movementId, idempotencyKey: 'OPENING-' + expenseId,
-                    type: 'add', amount: anasCentsToCurrency(openingBalanceCents),
-                    balanceBeforeCentimes: previousBalanceCents,
-                    balanceAfterCentimes: previousBalanceCents + openingBalanceCents,
-                    cashImpact: true, paymentChannel: 'cash',
+                    id: movementId, type: 'add', amount: anasCentsToCurrency(openingBalanceCents),
                     description: 'رصيد افتتاحي سريع قبل المصروف ' + expenseId,
                     referenceType: 'opening_balance', referenceId: expenseId,
                     date: new Date().toISOString(),
@@ -7469,57 +7407,6 @@ function renderPurchasesTable() {
                 userId: AppData.currentUser && AppData.currentUser.id != null ? String(AppData.currentUser.id) : null,
                 userName: AppData.currentUser && AppData.currentUser.name ? String(AppData.currentUser.name) : 'غير محدد'
             });
-            // A cash-paid expense must have a matching cash-ledger entry in the same durable transaction.
-            // Card, cheque and driver advances affect their own settlement channels, not physical cash.
-            if (paymentMethod === 'cash') {
-                // An opening-balance row may already have created this array earlier in the same transaction.
-                if (!Array.isArray(AppData.cashMovements)) AppData.cashMovements = [];
-                const cashMovementId = 'CASH-EXP-' + expenseId;
-                if (AppData.cashMovements.some(row => String(row.id ?? '') === cashMovementId ||
-                    String(row.idempotencyKey ?? '') === 'EXP-CASH-' + expenseId)) {
-                    throw new Error('قيد الصندوق لهذا المصروف موجود مسبقاً؛ أُوقف التسجيل لمنع الخصم المزدوج.');
-                }
-                const cashBeforeExpenseCents = previousBalanceCents + openingBalanceCents;
-                AppData.cashMovements.push({
-                    id: cashMovementId,
-                    idempotencyKey: 'EXP-CASH-' + expenseId,
-                    type: 'subtract',
-                    amount: amt,
-                    balanceBeforeCentimes: cashBeforeExpenseCents,
-                    balanceAfterCentimes: nextBalanceCents,
-                    cashImpact: true,
-                    paymentChannel: 'cash',
-                    description: 'مصروف نقدي: ' + desc + ' — ' + acc,
-                    referenceType: 'expense',
-                    referenceId: expenseId,
-                    date: new Date().toISOString(),
-                    userId: AppData.currentUser && AppData.currentUser.id != null ? String(AppData.currentUser.id) : null,
-                    userName: AppData.currentUser && AppData.currentUser.name ? String(AppData.currentUser.name) : 'غير محدد'
-                });
-            }
-            if (typeof anasAppendAuditTrailEvent !== 'function')
-                throw new Error('سجل التدقيق غير متاح؛ أُوقف اعتماد المصروف.');
-            anasAppendAuditTrailEvent({
-                id: 'AUD-EXPENSE-' + expenseId,
-                eventType: 'EXPENSE_COMMITTED',
-                entityType: 'expense',
-                entityId: String(expenseId),
-                referenceType: 'expense',
-                referenceId: String(expenseId),
-                amountCentimes: amountCents,
-                paymentMethod: registerAsDriverAdvance ? 'driver_advance' : paymentMethod,
-                cashImpact: paymentMethod === 'cash'
-            });
-            } catch (mutationError) {
-                if (hadCashBalance) AppData.caisseBalance = previousCashBalance; else delete AppData.caisseBalance;
-                if (hadExpenses) AppData.expenses = previousExpenses; else delete AppData.expenses;
-                if (hadCashMovements) AppData.cashMovements = previousCashMovements; else delete AppData.cashMovements;
-                if (hadAuditTrail) AppData.auditTrail = previousAuditTrail; else delete AppData.auditTrail;
-                updateCashUI();
-                console.error('ANAS expense transaction preparation failed', mutationError);
-                alert('تعذر تجهيز قيد المصروف؛ أُعيدت جميع البيانات المالية إلى حالتها السابقة ولم يُعتمد المصروف.');
-                return;
-            }
             let expenseSaved = false;
             try {
                 // Keep the exact legacy save acknowledgement, then await the durable IndexedDB commit.
@@ -7535,7 +7422,6 @@ function renderPurchasesTable() {
                 if (hadCashBalance) AppData.caisseBalance = previousCashBalance; else delete AppData.caisseBalance;
                 if (hadExpenses) AppData.expenses = previousExpenses; else delete AppData.expenses;
                 if (hadCashMovements) AppData.cashMovements = previousCashMovements; else delete AppData.cashMovements;
-                if (hadAuditTrail) AppData.auditTrail = previousAuditTrail; else delete AppData.auditTrail;
                 try {
                     const rollbackSaved = saveDB() === true;
                     if (!rollbackSaved) throw new Error('فشل حفظ الاسترجاع المحلي الأولي.');
@@ -7547,107 +7433,7 @@ function renderPurchasesTable() {
                 return;
             }
             updateCashUI();
-            try { if (typeof renderExpenseLedger === 'function') renderExpenseLedger(); }
-            catch (renderError) { console.error('ANAS expense ledger refresh failed after durable save', renderError); }
             alert('تم تسجيل المصروف بنجاح ✅');
-        }
-
-        function renderExpenseLedger() {
-            const rowsHost = document.getElementById('expenseLedgerRows');
-            const summaryHost = document.getElementById('expenseLedgerSummary');
-            if (!rowsHost || !summaryHost) return;
-            const source = Array.isArray(AppData.expenses) ? AppData.expenses : [];
-            const read = id => document.getElementById(id);
-            const search = String(read('expenseLedgerSearch')?.value || '').trim().toLocaleLowerCase();
-            const method = String(read('expenseLedgerMethod')?.value || 'all');
-            const status = String(read('expenseLedgerStatus')?.value || 'all');
-            const from = String(read('expenseLedgerFrom')?.value || '');
-            const to = String(read('expenseLedgerTo')?.value || '');
-            if (from && to && from > to) {
-                summaryHost.innerHTML = '<div style="grid-column:1/-1;color:#b91c1c;font-weight:800;">نطاق التاريخ غير صحيح؛ تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.</div>';
-                rowsHost.innerHTML = '';
-                return;
-            }
-            const dateKey = expense => {
-                const raw = expense?.date ?? expense?.createdAt ?? expense?.created_at ?? expense?.timestamp ?? expense?.expenseDate ?? expense?.expense_date ?? '';
-                if (raw === '') return '';
-                const parsed = typeof reportParseDate === 'function' ? reportParseDate(raw) : new Date(raw);
-                if (!parsed || Number.isNaN(parsed.getTime())) return '';
-                return typeof reportLocalDateValue === 'function'
-                    ? reportLocalDateValue(parsed)
-                    : parsed.getFullYear() + '-' + String(parsed.getMonth()+1).padStart(2,'0') + '-' + String(parsed.getDate()).padStart(2,'0');
-            };
-            const methodLabels = { cash: 'نقداً', card: 'بطاقة', cheque: 'شيك', driver_advance: 'عهدة / على الحساب' };
-            const statusOf = expense => String(expense?.settlementStatus || (expense?.paymentMethod === 'driver_advance' ? 'pending' : 'settled')).toLowerCase();
-            const filtered = source.filter(expense => {
-                if (!expense || typeof expense !== 'object' || Array.isArray(expense)) return false;
-                const expenseMethod = String(expense.paymentMethod || 'cash').toLowerCase();
-                const expenseStatus = statusOf(expense);
-                const date = dateKey(expense);
-                if (method !== 'all' && expenseMethod !== method) return false;
-                if (status !== 'all' && expenseStatus !== status) return false;
-                if ((from || to) && !date) return false;
-                if (from && date < from) return false;
-                if (to && date > to) return false;
-                if (search) {
-                    const haystack = [expense.desc, expense.account, expense.userName, expense.userId, expense.id]
-                        .map(value => String(value ?? '')).join(' ').toLocaleLowerCase();
-                    if (!haystack.includes(search)) return false;
-                }
-                return true;
-            });
-            let total = 0n, cash = 0n, nonCash = 0n, pending = 0n, invalid = 0;
-            const prepared = filtered.map(expense => {
-                const cents = anasToCents(expense.amt ?? expense.amount);
-                const valid = Number.isSafeInteger(cents) && cents > 0;
-                if (!valid) invalid++;
-                else {
-                    const value = BigInt(cents);
-                    total += value;
-                    if (statusOf(expense) === 'pending') pending += value;
-                    else if (String(expense.paymentMethod || 'cash').toLowerCase() === 'cash') cash += value;
-                    else nonCash += value;
-                }
-                const key = dateKey(expense);
-                const parsed = key ? new Date(key + 'T12:00:00') : null;
-                return { expense, cents: valid ? cents : null, date: parsed && !Number.isNaN(parsed.getTime()) ? parsed.toLocaleDateString('fr-DZ') : 'بدون تاريخ' };
-            });
-            const money = cents => {
-                const value = cents < 0n ? -cents : cents;
-                return (cents < 0n ? '-' : '') + (value / 100n).toLocaleString('fr-DZ') + ',' + String(value % 100n).padStart(2,'0') + ' د.ج';
-            };
-            summaryHost.innerHTML = [
-                ['إجمالي المصروفات', money(total)],
-                ['مصروفات نقدية مسددة', money(cash)],
-                ['بطاقة وشيك مسدد', money(nonCash)],
-                ['عهد قيد التسوية', money(pending)]
-            ].map(([label,value]) => '<div style="border:1px solid var(--mp-border);border-radius:9px;padding:10px;background:var(--mp-card-bg,var(--mp-card));min-width:0;"><div style="font-size:11px;color:var(--mp-text-muted);">' + label + '</div><strong style="display:block;margin-top:5px;overflow-wrap:anywhere;">' + value + '</strong></div>').join('') +
-                (invalid ? '<div style="grid-column:1/-1;color:#b91c1c;font-size:12px;">تنبيه: ' + invalid + ' سجل/سجلات بمبلغ غير صالح لم تدخل في الإجمالي.</div>' : '');
-            if (!prepared.length) {
-                rowsHost.innerHTML = '<p style="text-align:center;color:var(--mp-text-muted);padding:14px;">لا توجد مصروفات مطابقة لخيارات البحث والتصفية.</p>';
-                return;
-            }
-            prepared.sort((a,b) => {
-                const da = a.expense.date ? Date.parse(a.expense.date) : 0;
-                const db = b.expense.date ? Date.parse(b.expense.date) : 0;
-                return (Number.isFinite(db) ? db : 0) - (Number.isFinite(da) ? da : 0);
-            });
-            rowsHost.innerHTML = prepared.map(({expense,cents,date}) => {
-                const expenseMethod = String(expense.paymentMethod || 'cash').toLowerCase();
-                const expenseStatus = statusOf(expense);
-                const statusLabel = expenseStatus === 'pending' ? 'قيد التسوية' : expenseStatus === 'settled' ? 'مسدد' : 'غير محدد';
-                const amount = cents === null ? 'مبلغ غير صالح' : money(BigInt(cents));
-                const account = anasEscapeHTML(expense.account || 'مصاريف عامة');
-                const description = anasEscapeHTML(expense.desc || 'مصروف عام');
-                const actor = anasEscapeHTML(expense.userName || 'غير محدد');
-                const id = anasEscapeHTML(expense.id || '—');
-                return '<article role="listitem" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:11px 9px;border-bottom:1px solid var(--mp-border);">' +
-                    '<div style="min-width:0;flex:1;"><strong style="display:block;overflow-wrap:anywhere;">' + description + '</strong>' +
-                    '<div style="font-size:12px;color:var(--mp-text-muted);margin-top:4px;overflow-wrap:anywhere;">' + account + ' · ' + date + ' · ' + actor + '</div>' +
-                    '<div style="font-size:11px;color:var(--mp-text-muted);margin-top:3px;">رقم القيد: ' + id + '</div></div>' +
-                    '<div style="text-align:left;min-width:120px;"><strong style="display:block;">' + amount + '</strong>' +
-                    '<span style="font-size:11px;color:var(--mp-text-muted);">' + (methodLabels[expenseMethod] || 'طريقة غير معروفة') + ' · ' + statusLabel + '</span></div></article>';
-            }).join('');
         }
         function toggleCustomerDetails(cardId) {
             const el = document.getElementById(cardId);
@@ -7656,90 +7442,35 @@ function renderPurchasesTable() {
             }
         }
 
-function anasGetCustomerDebtSnapshot() {
-    const builder = typeof window !== 'undefined' ? window.anasBuildCustomerReconciliationRows : null;
-    if (typeof builder !== 'function') return { available: false, failed: false, byId: new Map(), duplicateIds: new Set() };
-    try {
-        const rows = builder(AppData || {}, { from: '', to: '' }, window.reportParseDate);
-        if (!Array.isArray(rows)) throw new Error('نتيجة مصادقة دفتر العملاء غير صالحة.');
-        const byId = new Map(), duplicateIds = new Set(), seenCustomerIds = new Set();
-        for (const customer of (Array.isArray(AppData?.customers) ? AppData.customers : [])) {
-            const id = customer && customer.id != null ? String(customer.id).trim() : '';
-            if (!id) continue;
-            if (seenCustomerIds.has(id)) duplicateIds.add(id); else seenCustomerIds.add(id);
-        }
-        for (const row of rows) {
-            if (!row || row.customerId === undefined || row.customerId === null || String(row.customerId).trim() === '') continue;
-            const id = String(row.customerId);
-            if (byId.has(id)) duplicateIds.add(id); else byId.set(id, row);
-        }
-        return { available: true, failed: false, byId, duplicateIds };
-    } catch (error) {
-        console.error('ANAS customer debt snapshot failed closed:', error);
-        return { available: true, failed: true, byId: new Map(), duplicateIds: new Set() };
-    }
-}
-function anasGetCustomerEffectiveDebt(customer, snapshot) {
-    const id = customer && customer.id != null ? String(customer.id) : '';
-    const hasMovements = !!id && Array.isArray(AppData?.clientMovements) && AppData.clientMovements.some(row => row && String(row.clientId ?? '') === id);
-    const hasInvoices = !!id && Array.isArray(AppData?.invoices) && AppData.invoices.some(row => row && row.approved !== false && row.isApproved !== false && row.posted !== false && row.financiallyPosted !== false && !row.cancelled && !row.isCancelled && !row.reversed && !['cancelled','canceled','void','voided','draft','pending','awaiting_approval','unconfirmed'].includes(String(row.status || '').toLowerCase()) && String(row.customerId ?? row.clientId ?? row.customerObj?.id ?? row.customer?.id ?? row.client?.id ?? '') === id);
-    const canonicalRequired = !!customer && (customer.ledgerVersion === 2 || hasMovements || hasInvoices);
-    if (snapshot && snapshot.available && id && snapshot.duplicateIds.has(id)) return { valid: false, cents: null, source: 'ambiguous' };
-    if (canonicalRequired && (!snapshot || !snapshot.available)) return { valid: false, cents: null, source: 'ledger-unavailable' };
-    if (snapshot && snapshot.available && canonicalRequired) {
-        const row = id && snapshot.byId.get(id);
-        if (snapshot.failed || !row || snapshot.duplicateIds.has(id) || Number(row.invalidRows || 0) > 0 ||
-            Number(row.missingDateRows || 0) > 0 || typeof row.closingBalanceCents !== 'bigint')
-            return { valid: false, cents: null, source: 'ledger' };
-        return { valid: true, cents: row.closingBalanceCents, source: 'ledger' };
-    }
-    const raw = customer && customer.debt != null ? customer.debt : 0;
-    if (raw === '' || (typeof raw === 'string' && raw.trim() === '')) return { valid: true, cents: 0n, source: 'summary' };
-    try {
-        const cents = anasToCents(raw);
-        if (!Number.isSafeInteger(cents) || cents < 0) return { valid: false, cents: null, source: 'summary' };
-        return { valid: true, cents: BigInt(cents), source: 'summary' };
-    } catch (_) { return { valid: false, cents: null, source: 'summary' }; }
-}
-function anasFormatCustomerDebtCents(cents) {
-    const value = typeof cents === 'bigint' ? cents : BigInt(cents);
-    const absolute = value < 0n ? -value : value;
-    return (absolute / 100n).toLocaleString('fr-DZ') + ',' + String(absolute % 100n).padStart(2, '0') + ' د.ج';
-}
-
-                function renderCustomersDebts() {
+        function renderCustomersDebts() {
             const cont = document.getElementById('custDebtsContainer');
             if (!cont) return;
             cont.replaceChildren();
             const customers = Array.isArray(AppData?.customers) ? AppData.customers : [];
-            const malformedCustomerCount = customers.filter(c => !c || typeof c !== 'object' || Array.isArray(c)).length;
-            const validCustomers = customers.filter(c => c && typeof c === 'object' && !Array.isArray(c));
-            const debtSnapshot = anasGetCustomerDebtSnapshot();
             const query = window.anasNormalizeQueryText(document.getElementById('customerDebtSearch')?.value || '');
-            const filteredCustomers = validCustomers.filter(c => window.anasQueryMatches([
-                c.name, c.phone, c.phone2, c.address, c.rc, c.nif, c.nis, c.art,
-                (() => { const state = anasGetCustomerEffectiveDebt(c, debtSnapshot); return state.valid ? anasFormatCustomerDebtCents(state.cents) : 'رصيد غير صالح'; })()
+            const filteredCustomers = customers.filter(c => c && window.anasQueryMatches([
+                c.name, c.phone, c.phone2, c.address, c.rc, c.nif, c.nis, c.art, c.debt
             ], query));
             const filterStatus = document.getElementById('customerDebtFilterStatus');
             if (filterStatus) filterStatus.textContent = query
-                ? 'نتائج البحث: ' + filteredCustomers.length + ' من ' + validCustomers.length + ' عميلاً صالحاً.'
-                : 'إجمالي العملاء الصالحين: ' + validCustomers.length + (malformedCustomerCount ? ' · سجلات تالفة: ' + malformedCustomerCount : '') + '.';
+                ? 'نتائج البحث: ' + filteredCustomers.length + ' من ' + customers.length + ' عميلاً.'
+                : 'إجمالي العملاء: ' + customers.length + '.';
             if (!customers.length) {
                 cont.innerHTML = '<div class="card" style="padding:16px;text-align:center">لا يوجد عملاء مسجلون بعد. استخدم «إضافة عميل جديد» أولاً.</div>';
                 return;
             }
             if (!filteredCustomers.length) {
-                cont.innerHTML = '<div class="card" style="padding:16px;text-align:center">لا توجد حسابات عملاء صالحة مطابقة. غيّر كلمات البحث أو امسحها.</div>';
-                if (malformedCustomerCount) { const warning = document.createElement('div'); warning.className = 'card'; warning.setAttribute('role', 'alert'); warning.textContent = 'توجد ' + malformedCustomerCount + ' سجلات عملاء تالفة لم تُعرض. احتفظ بها وراجع النسخة الاحتياطية أو سجل التدقيق.'; cont.appendChild(warning); }
+                cont.innerHTML = '<div class="card" style="padding:16px;text-align:center">لا توجد حسابات عملاء مطابقة. غيّر كلمات البحث أو امسحها.</div>';
                 return;
             }
-            if (malformedCustomerCount) { const warning = document.createElement('div'); warning.className = 'card'; warning.setAttribute('role', 'alert'); warning.style.cssText = 'padding:10px;margin-bottom:8px;color:#b45309;'; warning.textContent = 'تنبيه: توجد ' + malformedCustomerCount + ' سجلات عملاء تالفة لم تُعرض ولم تُحذف.'; cont.appendChild(warning); }
             const esc = value => anasEscapeHTML(String(value ?? ''));
             filteredCustomers.forEach((c, idx) => {
                 const days = getDebtAgeDays(c.debtDate);
-                const debtState = anasGetCustomerEffectiveDebt(c, debtSnapshot);
-                const debt = debtState.valid ? debtState.cents : null;
-                const isOverdue = days !== null && days > 30 && debt !== null && debt > 0n;
+                const debtRaw = c.debt;
+                const debt = ((typeof debtRaw === 'number' || typeof debtRaw === 'string') &&
+                    String(debtRaw).trim() !== '' && Number.isFinite(Number(debtRaw)) && Number(debtRaw) >= 0)
+                    ? Number(debtRaw) : null;
+                const isOverdue = days > 30 && debt !== null && debt > 0;
                 const detailsId = 'cust-details-' + idx;
                 const card = document.createElement('article');
                 card.className = 'menu-action-card';
@@ -7757,13 +7488,13 @@ function anasFormatCustomerDebtCents(cents) {
                 const balance = document.createElement('div');
                 balance.style.textAlign = 'left';
                 const amount = document.createElement('strong');
-                amount.style.cssText = 'font-size:1.05rem;color:' + (debt === null || debt > 0n ? '#ef4444' : debt < 0n ? '#2563eb' : '#15803d') + ';';
-                amount.textContent = debt === null ? 'رصيد غير صالح' : debt > 0n ? anasFormatCustomerDebtCents(debt) : debt < 0n ? 'رصيد دائن: ' + anasFormatCustomerDebtCents(-debt) : 'خالص ✅';
+                amount.style.cssText = 'font-size:1.05rem;color:' + (debt === null || debt > 0 ? '#ef4444' : '#15803d') + ';';
+                amount.textContent = debt === null ? 'رصيد غير صالح' : (debt > 0 ? debt.toLocaleString() + ' د.ج' : 'خالص ✅');
                 balance.appendChild(amount);
-                if (debt !== null && debt > 0n) {
+                if (debt > 0) {
                     const age = document.createElement('small');
                     age.style.cssText = 'color:' + (isOverdue ? '#ef4444' : '#64748b') + ';font-weight:800;';
-                    age.textContent = days === null ? '(تاريخ الدين غير محدد)' : '(منذ ' + days + ' يوم)';
+                    age.textContent = '(منذ ' + days + ' يوم)';
                     balance.append(document.createElement('br'), age);
                 }
                 top.append(identity, balance);
@@ -7785,7 +7516,7 @@ function anasFormatCustomerDebtCents(cents) {
                     button.addEventListener('click', event => { event.stopPropagation(); handler(); });
                     actions.appendChild(button);
                 };
-                if (debt !== null && debt > 0n) addAction('💵 قبض سند', () => collectCustDebt(c.id), 'padding:5px 14px;');
+                if (debt > 0) addAction('💵 قبض سند', () => collectCustDebt(c.id), 'padding:5px 14px;');
                 if (c.location) addAction('🗺️ الخريطة', () => openGoogleMaps(String(c.location)));
                 addAction('💬 واتساب', () => sendSocialMsg(c.id, 'whatsapp'), 'color:#16a34a;border-color:#86efac;');
                 addAction('⚡ مسنجر', () => sendSocialMsg(c.id, 'messenger'), 'color:#0284c7;border-color:#93c5fd;');
@@ -7797,23 +7528,15 @@ function anasFormatCustomerDebtCents(cents) {
             });
         }
         function getDebtAgeDays(debtDate) {
-            if (debtDate === null || debtDate === undefined || String(debtDate).trim() === '') return null;
-            const parsed = new Date(debtDate);
-            if (!Number.isFinite(parsed.getTime())) return null;
-            const diff = Date.now() - parsed.getTime();
-            return Number.isFinite(diff) ? Math.max(0, Math.floor(diff / 86400000)) : null;
+            if(!debtDate) return 0;
+            const diff = new Date() - new Date(debtDate);
+            return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
         }
 
         function sendSocialMsg(cId, channel) {
-            const matches = Array.isArray(AppData?.customers) ? AppData.customers.filter(x => x && typeof x === 'object' && !Array.isArray(x) && x.id != null && String(x.id) === String(cId)) : [];
-            if (matches.length !== 1) { alert(matches.length ? 'معرّف العميل مكرر؛ أوقفنا إرسال كشف الحساب.' : 'تعذر العثور على العميل أو أن سجله غير صالح.'); return false; }
-            const c = matches[0];
-            const storeName = String(AppData.storeConfig?.name || 'المؤسسة');
-            const customerName = String(c.name || 'عميل');
-            const debtState = anasGetCustomerEffectiveDebt(c, anasGetCustomerDebtSnapshot());
-            if (!debtState.valid) { alert('رصيد العميل غير صالح أو غير مطابق للدفتر؛ أوقفنا إرسال كشف الحساب.'); return false; }
-            const debtLabel = debtState.cents < 0n ? 'رصيد دائن ' + anasFormatCustomerDebtCents(-debtState.cents) : anasFormatCustomerDebtCents(debtState.cents);
-            const msg = `مرحبا ${customerName}، يرجى العلم بأن رصيد حسابكم الحالي لدى مؤسسة ${storeName} هو: ${debtLabel} د.ج. شكراً لتعاملكم معنا.`;
+            const c = AppData.customers.find(x => x.id === cId);
+            if (!c) return false;
+            const msg = `مرحبا ${c.name}، يرجى العلم بأن رصيد حسابكم الحالي لدى مؤسسة ${AppData.storeConfig.name} هو: ${c.debt} د.ج. شكراً لتعاملكم معنا.`;
             const rawPhone = String(c.phone || '');
             const phone = rawPhone.replace(/[^0-9]/g, '');
             if (channel === 'whatsapp') {
@@ -7995,8 +7718,6 @@ function anasFormatCustomerDebtCents(cents) {
                 if (!Array.isArray(AppData.cashMovements)) AppData.cashMovements = [];
                 AppData.cashMovements.unshift({
                     id: movementId, type: 'add', amount: anasCentsToCurrency(amountCents),
-                    balanceBeforeCentimes: cashCents, balanceAfterCentimes: nextCashCents,
-                    cashImpact: true, paymentChannel: 'cash',
                     description: 'تحصيل دين موزع تلقائياً FIFO من أقدم فاتورة إلى أحدث فاتورة للعميل ' + String(customer.name || customer.id),
                     referenceType: 'customer_debt', referenceId: String(customer.id),
                     date: new Date().toISOString(),
@@ -8036,6 +7757,7 @@ function anasFormatCustomerDebtCents(cents) {
                 if (typeof saveDBDurably !== 'function') throw new Error('واجهة الحفظ الدائم غير متاحة؛ لم يتم اعتماد القبض.');
                 if (await saveDBDurably() !== true) throw new Error('لم يؤكد التخزين الدائم اعتماد سند القبض.');
             } catch (error) {
+                collectionLocks.delete(collectionLockKey);
                 if (hadDebt) customer.debt = oldDebtValue; else delete customer.debt;
                 if (hadLedgerVersion) customer.ledgerVersion = oldLedgerVersion; else delete customer.ledgerVersion;
                 if (hadCashBalance) AppData.caisseBalance = oldCashBalance; else delete AppData.caisseBalance;
@@ -8043,15 +7765,8 @@ function anasFormatCustomerDebtCents(cents) {
                 if (hadClientMovements) AppData.clientMovements = clientMovementsBefore; else delete AppData.clientMovements;
                 if (hadSettlementAllocations) AppData.settlementAllocations = settlementAllocationsBefore; else delete AppData.settlementAllocations;
                 if (hadAuditTrail) AppData.auditTrail = auditTrailBefore; else delete AppData.auditTrail;
-                let rollbackPersisted = false;
-                try {
-                    if (typeof saveDB !== 'function' || saveDB() !== true) throw new Error('تعذر تجهيز استرجاع بيانات القبض.');
-                    if (typeof saveDBDurably !== 'function' || await saveDBDurably() !== true) throw new Error('تعذر تأكيد حفظ استرجاع بيانات القبض.');
-                    rollbackPersisted = true;
-                } catch (rollbackError) { console.error('ANAS customer collection rollback persistence failed', rollbackError); }
-                collectionLocks.delete(collectionLockKey);
                 try { if (typeof updateCashUI === 'function') updateCashUI(); if (typeof renderCustomersDebts === 'function') renderCustomersDebts(); } catch (_) {}
-                alert('لم يتم اعتماد القبض: ' + (error?.message || 'فشل الحفظ') + (rollbackPersisted ? '. أُعيدت الحالة السابقة وحُفظت دائماً.' : '. أُعيدت الحالة في الذاكرة لكن تعذر تأكيد حفظ التراجع؛ لا تعاود العملية قبل فحص التخزين.'));
+                alert('لم يتم اعتماد القبض: ' + (error?.message || 'فشل الحفظ') + '. أُعيدت الحالة والدفاتر إلى ما قبل العملية.');
                 return;
             }
             collectionLocks.delete(collectionLockKey);
@@ -8211,7 +7926,7 @@ function anasFormatCustomerDebtCents(cents) {
             document.getElementById('addCustomerModal').classList.add('active'); 
         }
 
-        async function saveNewCustomerMpos() {
+        function saveNewCustomerMpos() {
             if (typeof cancelPendingCustomerGpsRequest === 'function') cancelPendingCustomerGpsRequest();
             const name = document.getElementById('newCustNameInput').value.trim();
             const phone = document.getElementById('newCustPhoneInput').value.trim();
@@ -8224,41 +7939,39 @@ function anasFormatCustomerDebtCents(cents) {
             const location = document.getElementById('newCustLocationInput').value.trim();
             const debtInput = document.getElementById('newCustDebtInput');
             const rawDebt = debtInput ? String(debtInput.value ?? '').trim() : '';
-            const debtCents = anasToCents(rawDebt === '' ? '0' : rawDebt);
-            const debt = Number.isSafeInteger(debtCents) && debtCents >= 0
-                ? anasCentsToCurrency(debtCents) : NaN;
-            const creditLimitInput = document.getElementById('newCustCreditLimitInput');
-            const rawCreditLimit = creditLimitInput ? String(creditLimitInput.value ?? '').trim() : '';
-            const creditLimitCents = rawCreditLimit === '' ? null : anasToCents(rawCreditLimit);
-            const creditLimit = creditLimitCents === null ? null : anasCentsToCurrency(creditLimitCents);
+            const debt = rawDebt === '' ? 0 : Number(rawDebt);
+            const creditLimitInput=document.getElementById('newCustCreditLimitInput');
+            const rawCreditLimit=creditLimitInput?String(creditLimitInput.value??'').trim():'';
+            const creditLimitCents=rawCreditLimit===''?null:anasToCents(rawCreditLimit);
+            const creditLimit=creditLimitCents===null?null:anasCentsToCurrency(creditLimitCents);
 
-            if (!name) { alert('يرجى كتابة اسم العميل / المحل'); return false; }
-            if (!Number.isSafeInteger(debtCents) || debtCents < 0 || !Number.isFinite(debt)) {
+            if (!name) { alert('يرجى كتابة اسم العميل / المحل'); return; }
+            if (!Number.isFinite(debt) || debt < 0 || debt > Number.MAX_SAFE_INTEGER) {
                 if (debtInput && typeof debtInput.focus === 'function') debtInput.focus();
-                alert('رصيد دين العميل يجب أن يكون مبلغاً صالحاً غير سالب وبدقة السنتيم ضمن المجال المالي الآمن. لم تُحفظ أي تغييرات.');
-                return false;
+                alert('رصيد دين العميل يجب أن يكون رقماً صالحاً غير سالب ولا يتجاوز المجال المالي الآمن. لم تُحفظ أي تغييرات.');
+                return;
             }
-            if (rawCreditLimit !== '' && (!Number.isSafeInteger(creditLimitCents) || creditLimitCents < 0)) {
-                if (creditLimitInput && typeof creditLimitInput.focus === 'function') creditLimitInput.focus();
-                alert('حد الائتمان يجب أن يكون مبلغاً صالحاً بدقة السنتيم وغير سالب. لم تُحفظ أي تغييرات.');
-                return false;
+            if(rawCreditLimit!==''&&(!Number.isSafeInteger(creditLimitCents)||creditLimitCents<0)){
+                if(creditLimitInput&&typeof creditLimitInput.focus==='function')creditLimitInput.focus();
+                alert('حد الائتمان يجب أن يكون مبلغاً صالحاً بدقة السنتيمتر وغير سالب. لم تُحفظ أي تغييرات.');
+                return;
             }
             if (!Array.isArray(AppData.customers)) {
                 alert('سجل العملاء غير صالح؛ لم يتم حفظ أي تغييرات.');
-                return false;
+                return;
             }
 
             const customerIds = new Set();
             for (const record of AppData.customers) {
                 if (!record || typeof record !== 'object' || Array.isArray(record)) {
                     alert('سجل العملاء يحتوي على عنصر تالف؛ أُوقف الحفظ لحماية البيانات.');
-                    return false;
+                    return;
                 }
                 if (record.id !== undefined && record.id !== null && String(record.id).trim() !== '') {
                     const recordId = String(record.id);
                     if (customerIds.has(recordId)) {
                         alert('سجل العملاء يحتوي على معرّفات مكررة؛ أصلح السجل قبل إضافة أو تعديل عميل.');
-                        return false;
+                        return;
                     }
                     customerIds.add(recordId);
                 }
@@ -8268,81 +7981,43 @@ function anasFormatCustomerDebtCents(cents) {
             const matches = editing ? AppData.customers.filter(c => c && c.id != null && String(c.id) === String(editingCustomerId)) : [];
             if (editing && matches.length !== 1) {
                 alert(matches.length ? 'تعذر التعديل: معرّف العميل مكرر؛ أصلح السجلات قبل المتابعة.' : 'تعذر العثور على العميل للتعديل.');
-                return false;
+                return;
             }
             const existing = editing ? matches[0] : null;
-            const lockSet = globalThis.__ANAS_CUSTOMER_SAVE_LOCKS__ ||
-                (globalThis.__ANAS_CUSTOMER_SAVE_LOCKS__ = new Set());
-            const lockKey = editing
-                ? 'edit:' + String(existing.id)
-                : 'create:' + String(name).trim().toLocaleLowerCase('ar-DZ');
-            if (lockSet.has(lockKey)) {
-                alert('عملية حفظ بيانات هذا العميل قيد التنفيذ بالفعل؛ انتظر تأكيد الحفظ قبل إعادة المحاولة.');
-                return false;
-            }
-
-            let previous;
-            try { previous = JSON.parse(JSON.stringify(AppData)); }
-            catch (_) {
-                alert('تعذر تجهيز نسخة التراجع الآمنة؛ لم يتم تغيير بيانات العميل.');
-                return false;
-            }
-
+            const previousCustomers = AppData.customers.slice();
+            const previousExisting = existing ? {...existing} : null;
             const preservedDebt = window.anasCustomerDebtForSave(editing, existing, debt);
-            const preservedDebtDate = editing && existing
-                ? (existing.debtDate ?? '')
-                : (debt > 0 ? new Date().toISOString().slice(0, 10) : '');
-            const data = {
-                name, phone, phone2, rc, nif, nis, art, address, location,
-                debt: preservedDebt, debtDate: preservedDebtDate, credit_limit: creditLimit
-            };
+            const preservedDebtDate = editing && existing ? (existing.debtDate ?? "") : (debt > 0 ? new Date().toISOString().slice(0, 10) : "");
+            const data = {name, phone, phone2, rc, nif, nis, art, address, location, debt: preservedDebt, debtDate: preservedDebtDate, credit_limit: creditLimit};
 
-            lockSet.add(lockKey);
-            try {
-                if (editing) {
-                    Object.assign(existing, data);
-                } else {
-                    let id = 'CUST-' + Date.now();
-                    while (AppData.customers.some(c => c && c.id != null && String(c.id) === id)) {
-                        id = 'CUST-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-                    }
-                    AppData.customers.push({ id, ...data });
+            if (editing) {
+                Object.assign(existing, data);
+            } else {
+                let id = 'CUST-' + Date.now();
+                while (AppData.customers.some(c => c && c.id != null && String(c.id) === id)) {
+                    id = 'CUST-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
                 }
-
-                if (typeof saveDB !== 'function' || saveDB() !== true)
-                    throw new Error('تعذر التقاط بيانات العميل للمزامنة.');
-                if (typeof saveDBDurably !== 'function')
-                    throw new Error('واجهة التخزين الدائم غير متاحة؛ لم يتم اعتماد بيانات العميل.');
-                if (await saveDBDurably() !== true)
-                    throw new Error('لم يؤكد التخزين الدائم اعتماد بيانات العميل.');
-            } catch (err) {
-                AppData = previous;
-                let rollbackPersisted = false;
-                try {
-                    if (typeof saveDB !== 'function' || saveDB() !== true)
-                        throw new Error('تعذر تجهيز استرجاع بيانات العميل.');
-                    if (typeof saveDBDurably !== 'function' || await saveDBDurably() !== true)
-                        throw new Error('تعذر تأكيد حفظ استرجاع بيانات العميل.');
-                    rollbackPersisted = true;
-                } catch (rollbackError) {
-                    console.error('ANAS customer save rollback persistence failed', rollbackError);
-                }
-                lockSet.delete(lockKey);
-                alert('تعذر حفظ بيانات العميل: ' + (err?.message || 'فشل الحفظ') +
-                    (rollbackPersisted
-                        ? '؛ أُعيدت البيانات السابقة وحُفظت.'
-                        : '؛ أُعيدت البيانات في الذاكرة لكن تعذر تأكيد حفظ الاسترجاع.'));
-                return false;
+                AppData.customers.push({id, ...data});
             }
 
-            lockSet.delete(lockKey);
+            let saved = false;
+            let saveError = null;
+            try { saved = saveDB() === true; }
+            catch (err) { saveError = err; }
+            if (!saved) {
+                if (existing && previousExisting) Object.assign(existing, previousExisting);
+                AppData.customers = previousCustomers;
+                const reason = saveError && saveError.message ? ' (' + saveError.message + ')' : '';
+                alert('تعذر حفظ بيانات العميل' + reason + '؛ أُعيدت البيانات السابقة ولم يتم اعتماد التغيير.');
+                return;
+            }
+
             closeModal('addCustomerModal');
-            alert(editing ? 'تم تحديث بيانات العميل وحفظها نهائياً بنجاح ✅' : 'تمت إضافة العميل وحفظ بياناته نهائياً بنجاح ✅');
+            alert(editing ? 'تم تحديث بيانات العميل بنجاح ✅' : 'تمت إضافة العميل بكافة البيانات بنجاح ✅');
             editingCustomerId = null;
-            renderCustomersDebts();
-            renderCustomerDirectory();
-            return true;
+            renderCustomersDebts(); renderCustomerDirectory();
         }
+
         function openCustomerDirectory() {
             // عرض دليل العملاء فوراً، مع تحديث البيانات قبل إظهارها
             openView('customers');
@@ -8361,16 +8036,8 @@ function anasFormatCustomerDebtCents(cents) {
             try {
                 const q = window.anasNormalizeQueryText(document.getElementById('customerDirectorySearch')?.value || '');
                 const customers = Array.isArray(AppData?.customers) ? AppData.customers : [];
-                const malformedCustomerCount = customers.filter(c => !c || typeof c !== 'object' || Array.isArray(c)).length;
-                const validCustomers = customers.filter(c => c && typeof c === 'object' && !Array.isArray(c));
-                const debtSnapshot = anasGetCustomerDebtSnapshot();
                 const debtFilter = window.anasCustomerDirectoryDebtFilter || 'all';
-                const debtStateOf = customer => anasGetCustomerEffectiveDebt(customer, debtSnapshot);
-                const money = customer => {
-                    const state = debtStateOf(customer);
-                    if (!state.valid) return 'رصيد غير صالح';
-                    return state.cents < 0n ? 'رصيد دائن: ' + anasFormatCustomerDebtCents(-state.cents) : anasFormatCustomerDebtCents(state.cents);
-                };
+                const money = value => (Number(value) || 0).toLocaleString('fr-DZ', {maximumFractionDigits:2}) + ' د.ج';
                 const safe = value => escapeQuickText(String(value ?? ''));
                 const customerInitials = fullName => {
                     const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
@@ -8382,12 +8049,8 @@ function anasFormatCustomerDebtCents(cents) {
                 const customerWhatsAppUrl = customer => {
                     try {
                         const engine = window.ANASAdvancedFinancialEngine;
-                        if (!engine || typeof engine.buildWhatsAppStatementUrl !== 'function') return '';
-                        const state = debtStateOf(customer);
-                        if (!state.valid) return '';
-                        const absolute = state.cents < 0n ? -state.cents : state.cents;
-                        const exactDebt = (state.cents < 0n ? '-' : '') + (absolute / 100n).toString() + '.' + String(absolute % 100n).padStart(2, '0');
-                        return engine.buildWhatsAppStatementUrl({ ...customer, debt: exactDebt }, String(AppData.storeConfig?.name || 'المؤسسة')) || '';
+                        return engine && typeof engine.buildWhatsAppStatementUrl === 'function'
+                            ? (engine.buildWhatsAppStatementUrl(customer) || '') : '';
                     } catch (_) { return ''; }
                 };
                 const customerTelUrl = customer => {
@@ -8396,27 +8059,16 @@ function anasFormatCustomerDebtCents(cents) {
                         ? engine.normalizeAlgeriaPhone(customer?.phone) : '';
                     return normalized ? '+' + normalized : String(customer?.phone || '').replace(/[^0-9+]/g, '');
                 };
-                const list = validCustomers.filter(c => {
-                    const state = debtStateOf(c);
-                    const debtMatches = debtFilter === 'all' || !state.valid ? debtFilter === 'all' :
-                        debtFilter === 'debt' ? state.cents > 0n : debtFilter === 'clear' ? state.cents === 0n : false;
-                    const fields = [c.name,c.phone,c.phone2,c.address,c.rc,c.nif,c.nis,c.art, state.valid ? money(c) : 'رصيد غير صالح'];
-                    return debtMatches && window.anasQueryMatches(fields, q);
+                const list = customers.filter(c => {
+                    const fields = [c.name,c.phone,c.phone2,c.address,c.rc,c.nif,c.nis,c.art];
+                    return window.anasCustomerDebtFilterMatches(c, debtFilter) && window.anasQueryMatches(fields, q);
                 });
-                const invalidDebtCount = list.filter(c => !debtStateOf(c).valid).length;
-                let totalDebtCents = 0n;
-                for (const customer of list) {
-                    const state = debtStateOf(customer);
-                    if (state.valid && state.cents > 0n) totalDebtCents += state.cents;
-                }
-                const totalDebtLabel = anasFormatCustomerDebtCents(totalDebtCents);
-                const dataWarnings = (malformedCustomerCount ? '<div class="card" role="alert" style="margin:0 0 8px;padding:10px;color:#b45309">توجد ' + malformedCustomerCount + ' سجلات عملاء تالفة لم تُعرض. احتفظ بها وراجع النسخة الاحتياطية أو سجل التدقيق.</div>' : '') +
-                    (invalidDebtCount ? '<div class="card" role="alert" style="margin:0 0 8px;padding:10px;color:#b45309">تنبيه: ' + invalidDebtCount + ' أرصدة غير صالحة؛ لم تُحتسب كأرصدة صفرية.</div>' : '');
+                const totalDebt = list.reduce((sum,c) => sum + Math.max(0, Number(c.debt)||0), 0);
                 box.innerHTML = `
                   <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px">
                     <div class="card" style="margin:0;padding:12px;background:var(--card-bg,#f8fafc)"><div style="font-size:12px;color:var(--text-muted,#64748b)">عدد العملاء</div><strong style="font-size:20px">${list.length}</strong></div>
-                    <div class="card" style="margin:0;padding:12px;background:var(--card-bg,#f8fafc)"><div style="font-size:12px;color:var(--text-muted,#64748b)">إجمالي الديون الظاهرة</div><strong style="font-size:17px;color:#dc2626">${totalDebtLabel}</strong></div>
-                  </div>` + dataWarnings + (list.length ? list.map(c => `
+                    <div class="card" style="margin:0;padding:12px;background:var(--card-bg,#f8fafc)"><div style="font-size:12px;color:var(--text-muted,#64748b)">إجمالي الديون الظاهرة</div><strong style="font-size:17px;color:#dc2626">${money(totalDebt)}</strong></div>
+                  </div>` + (list.length ? list.map(c => `
                     <article class="card" style="margin:8px 0;padding:13px;border:1px solid var(--border-color,#e2e8f0);border-radius:14px">
                       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
                         <div style="min-width:0;flex:1"><div style="display:flex;align-items:center;gap:9px;min-width:0">
@@ -8425,7 +8077,7 @@ function anasFormatCustomerDebtCents(cents) {
                           <div style="font-size:13px;margin-top:6px">📞 ${safe(c.phone || 'لا يوجد هاتف')}${c.phone2 ? ' · '+safe(c.phone2) : ''}</div>
                           <div style="font-size:12px;color:var(--text-muted,#64748b);margin-top:5px;overflow-wrap:anywhere">📍 ${safe(c.address || 'العنوان غير مسجل')}</div>
                         </div>
-                        <div style="text-align:left;white-space:nowrap"><div style="font-size:11px;color:var(--text-muted,#64748b)">الرصيد</div><strong style="color:${!debtStateOf(c).valid?'#b45309':debtStateOf(c).cents>0n?'#dc2626':debtStateOf(c).cents<0n?'#2563eb':'#16a34a'}">${money(c)}</strong></div>
+                        <div style="text-align:left;white-space:nowrap"><div style="font-size:11px;color:var(--text-muted,#64748b)">الرصيد</div><strong style="color:${Number(c.debt)>0?'#dc2626':'#16a34a'}">${money(c.debt)}</strong></div>
                       </div>
                       <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:12px">
                         ${c.phone ? `<a class="pill-select-btn" style="text-decoration:none" href="tel:${safe(customerTelUrl(c))}">📞 اتصال</a>` : ''}
@@ -8444,9 +8096,7 @@ function anasFormatCustomerDebtCents(cents) {
         function clearCustomerDirectorySearch(){ const el=document.getElementById('customerDirectorySearch'); if(el) el.value=''; renderCustomerDirectory(); }
 
         function editCustomer(id) {
-            const matches = Array.isArray(AppData?.customers) ? AppData.customers.filter(x => x && typeof x === 'object' && !Array.isArray(x) && x.id != null && String(x.id).trim() !== '' && String(x.id) === String(id)) : [];
-            if (matches.length !== 1) { alert(matches.length ? 'معرّف العميل مكرر؛ أوقفنا التعديل لحماية الحساب الصحيح.' : 'العميل غير موجود أو سجله غير صالح.'); return; }
-            const c = matches[0];
+            const c=(AppData.customers||[]).find(x=>String(x.id)===String(id)); if(!c){alert('العميل غير موجود');return;}
             editingCustomerId=c.id;
             const fields={newCustNameInput:c.name,newCustPhoneInput:c.phone,newCustPhone2Input:c.phone2,newCustRCInput:c.rc,newCustNIFInput:c.nif,newCustNISInput:c.nis,newCustArtInput:c.art,newCustAddressInput:c.address,newCustLocationInput:c.location,newCustDebtInput:c.debt??0,newCustCreditLimitInput:c.credit_limit??''};
             Object.entries(fields).forEach(([id,val])=>{const el=document.getElementById(id);if(el)el.value=val??'';});
@@ -8722,8 +8372,6 @@ function anasFormatCustomerDebtCents(cents) {
                 });
                 AppData.cashMovements.unshift({
                     id: cashId, type: 'subtract', amount: anasPurchaseCentsToCurrency(amountCents),
-                    balanceBeforeCentimes: cashCents, balanceAfterCentimes: nextCashCents,
-                    cashImpact: true, paymentChannel: 'cash',
                     description: 'تسديد مستحقات المورد ' + String(supplier.name || supplier.id),
                     referenceType: 'supplier_payment', referenceId: movementId,
                     date: timestamp,
@@ -11037,186 +10685,64 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             alert(`عرض [${title}]:\nجميع العمليات مسجلة بدقة أوفلاين في قاعدة البيانات.`);
         }
 
-        // ================= نظام التنبيهات الموحد: المخزون وديون العملاء =================
-        const ANAS_ALERT_DEBT_GRACE_DAYS = 30;
-        let anasAlertsLastCalculatedAt = null;
-
-        function anasBuildSystemAlerts() {
-            const data = (typeof AppData === 'object' && AppData) ? AppData : {};
-            const products = Array.isArray(data.products) ? data.products : [];
-            const customers = Array.isArray(data.customers) ? data.customers : [];
-            const alerts = [];
-            const now = new Date();
-            const validNumber = value => {
-                if (value === null || value === undefined || String(value).trim() === '') return null;
-                const n = Number(value);
-                return Number.isFinite(n) ? n : null;
-            };
-            const ageDays = value => {
-                if (!value) return null;
-                const date = new Date(value);
-                if (!Number.isFinite(date.getTime())) return null;
-                return Math.max(0, Math.floor((now.getTime() - date.getTime()) / 86400000));
-            };
-            const add = alert => alerts.push(alert);
-
-            products.forEach((product, index) => {
-                if (!product || typeof product !== 'object') return;
-                const stock = validNumber(product.stock);
-                // Missing/invalid stock is not silently reported as zero.
-                if (stock === null) return;
-                const configuredMinimum = validNumber(product.minAlert);
-                const minimum = configuredMinimum !== null && configuredMinimum >= 0 ? configuredMinimum : 5;
-                if (stock > minimum) return;
-                const name = String(product.name || 'منتج بدون اسم');
-                add({
-                    key: 'stock:' + String(product.id ?? name + ':' + index),
-                    type: 'stock',
-                    severity: stock <= 0 ? 'critical' : 'warning',
-                    title: stock <= 0 ? 'نفاد المخزون' : 'بلوغ حد إعادة الطلب',
-                    name,
-                    detail: 'المتوفر: ' + stock + (product.unit ? ' ' + String(product.unit) : '') + ' · حد الطلب: ' + minimum,
-                    amount: stock,
-                    days: null
-                });
-            });
-
-            // Prefer the canonical customer ledger reconciliation over the mutable summary field.
-            // Fall back to customer.debt only before the reconciliation engine has loaded.
-            let ledgerRows = null;
-            if (typeof window !== 'undefined' && typeof window.anasBuildCustomerReconciliationRows === 'function') {
-                try {
-                    ledgerRows = window.anasBuildCustomerReconciliationRows(
-                        data, { from: '', to: '' }, window.reportParseDate
-                    );
-                    if (!Array.isArray(ledgerRows)) ledgerRows = [];
-                } catch (error) {
-                    console.error('ANAS customer debt alert reconciliation failed:', error);
-                    ledgerRows = [];
-                }
-            }
-            const ledgerByCustomer = new Map((ledgerRows || []).map(row => [String(row.customerId), row]));
-            const formatCents = cents => {
-                const absolute = cents < 0n ? -cents : cents;
-                return (absolute / 100n).toLocaleString('fr-DZ') + ',' + String(absolute % 100n).padStart(2, '0');
-            };
-            customers.forEach((customer, index) => {
-                if (!customer || typeof customer !== 'object') return;
-                let debtLabel = '';
-                let hasDebt = false;
-                let amount = null;
-                const customerId = String(customer.id ?? '');
-                const hasCanonicalLedger = customer.ledgerVersion === 2 ||
-                    (Array.isArray(data.clientMovements) && data.clientMovements.some(row => row && String(row.clientId ?? '') === customerId)) ||
-                    (Array.isArray(data.invoices) && data.invoices.some(row => row && row.approved !== false && row.isApproved !== false && row.posted !== false && row.financiallyPosted !== false && !row.cancelled && !row.isCancelled && !row.reversed && !['cancelled','canceled','void','voided','draft','pending','awaiting_approval','unconfirmed'].includes(String(row.status || '').toLowerCase()) && String(row.customerId ?? row.clientId ?? row.customerObj?.id ?? row.customer?.id ?? row.client?.id ?? '') === customerId));
-                if (ledgerRows !== null && hasCanonicalLedger) {
-                    const row = ledgerByCustomer.get(customerId);
-                    // Invalid ledger rows must never create a misleading debt alert.
-                    if (!row || row.invalidRows > 0 || typeof row.closingBalanceCents !== 'bigint') return;
-                    if (row.closingBalanceCents <= 0n) return;
-                    amount = row.closingBalanceCents;
-                    debtLabel = formatCents(amount);
-                    hasDebt = true;
-                } else {
-                    const debt = validNumber(customer.debt);
-                    if (debt === null || debt <= 0) return;
-                    amount = debt;
-                    debtLabel = debt.toLocaleString('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                    hasDebt = true;
-                }
-                if (!hasDebt) return;
-                const days = ageDays(customer.debtDate);
-                // Do not invent overdue age when the source date is absent or invalid.
-                if (days === null || days <= ANAS_ALERT_DEBT_GRACE_DAYS) return;
-                const name = String(customer.name || 'عميل بدون اسم');
-                add({
-                    key: 'debt:' + String(customer.id ?? name + ':' + index),
-                    type: 'debt',
-                    severity: 'warning',
-                    title: 'دين متأخر',
-                    name,
-                    detail: 'الرصيد المستحق: ' + debtLabel + ' د.ج · منذ ' + days + ' يوماً',
-                    amount,
-                    days
-                });
-            });
-            return Array.from(new Map(alerts.map(alert => [alert.key, alert])).values());
-        }
-
+        // ================= نظام التنبيهات ونقص المخزون =================
         function checkSystemAlerts() {
-            const alerts = anasBuildSystemAlerts();
-            anasAlertsLastCalculatedAt = new Date();
-            const count = alerts.length;
+            const alerts = [];
+            const products = Array.isArray(AppData.products) ? AppData.products : [];
+            const customers = Array.isArray(AppData.customers) ? AppData.customers : [];
+            // Keep badge rules identical to renderAlertsList: finite stock values and positive debts older than 30 days.
+            products.forEach(p => {
+                const stockValue = Number(p.stock);
+                const threshold = Number(p.minAlert) || 5;
+                if (Number.isFinite(stockValue) && stockValue <= threshold) {
+                    alerts.push(`⚠️ نقص مخزون: سلعة [${String(p.name || 'منتج بدون اسم')}] متبقي منها ${stockValue} ${String(p.unit || '')} فقط (حد الطلب: ${threshold})`);
+                }
+            });
+            customers.forEach(c => {
+                const days = getDebtAgeDays(c.debtDate);
+                const debt = Number(c.debt);
+                if (Number.isFinite(debt) && debt > 0 && days > 30) {
+                    alerts.push(`⏳ ديون متأخرة: العميل [${String(c.name || 'عميل بدون اسم')}] متبقي عليه ${debt} د.ج منذ ${Number(days) || 0} يوم.`);
+                }
+            });
+
             const badge = document.getElementById('notifBadgeCount');
             if (badge) {
-                badge.style.display = count > 0 ? 'block' : 'none';
-                badge.textContent = String(count);
-                badge.setAttribute('aria-label', count + ' تنبيه');
+                badge.style.display = alerts.length > 0 ? 'block' : 'none';
+                badge.innerText = String(alerts.length);
             }
             const dashboardBadge = document.getElementById('dashboardAlertBadge');
             if (dashboardBadge) {
-                dashboardBadge.textContent = String(count);
-                dashboardBadge.hidden = count === 0;
+                dashboardBadge.textContent = String(alerts.length);
+                dashboardBadge.hidden = alerts.length === 0;
             }
-            const modal = document.getElementById('alertModal');
-            if (modal && modal.classList.contains('active')) renderAlertsList(alerts);
-            return alerts;
         }
 
-        function renderAlertsList(precomputedAlerts) {
+        function renderAlertsList() {
             const cont = document.getElementById('alertModalMessageList');
-            if (!cont) return [];
-            const alerts = Array.isArray(precomputedAlerts) ? precomputedAlerts : anasBuildSystemAlerts();
-            const escape = value => typeof anasEscapeHTML === 'function'
-                ? anasEscapeHTML(String(value ?? ''))
-                : String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-            if (!alerts.length) {
-                cont.innerHTML = '<p style="text-align:center;color:var(--mp-text-muted,#64748b);padding:12px 4px;">لا توجد تنبيهات حالياً. سيتم تحديثها تلقائياً عند تغيّر البيانات.</p>';
-            } else {
-                cont.innerHTML = alerts.map(item => {
-                    const critical = item.severity === 'critical';
-                    const color = critical ? '#dc2626' : (item.type === 'debt' ? '#b45309' : '#2563eb');
-                    return '<article data-alert-key="' + escape(item.key) + '" data-alert-type="' + escape(item.type) + '" style="padding:10px;margin:7px 0;border:1px solid var(--mp-border,#e2e8f0);border-inline-start:4px solid ' + color + ';border-radius:9px;background:var(--mp-card,#fff);color:var(--mp-text,#172033);font-size:13px;line-height:1.7;">' +
-                        '<strong style="color:' + color + ';">' + escape(item.title) + '</strong><div>' + escape(item.name) + '</div><small style="color:var(--mp-text-muted,#64748b);">' + escape(item.detail) + '</small></article>';
-                }).join('');
-            }
-            const stamp = document.getElementById('anasAlertsUpdatedAt');
-            if (stamp) stamp.textContent = 'آخر تحديث: ' + (anasAlertsLastCalculatedAt || new Date()).toLocaleTimeString('fr-DZ');
-            return alerts;
-        }
-
-        function refreshSystemAlerts(button) {
-            if (button) {
-                button.disabled = true;
-                button.setAttribute('aria-busy', 'true');
-            }
-            try {
-                const alerts = checkSystemAlerts();
-                renderAlertsList(alerts);
-            } finally {
-                if (button) {
-                    button.disabled = false;
-                    button.removeAttribute('aria-busy');
+            let alerts = [];
+            AppData.products.forEach(p => {
+                const stockValue = Number(p.stock);
+                if(Number.isFinite(stockValue) && stockValue <= (Number(p.minAlert) || 5)) {
+                    const productName = anasEscapeHTML(String(p.name || 'منتج بدون اسم'));
+                    alerts.push(`⚠️ <strong>نقص مخزون:</strong> سلعة [${productName}] متبقي منها ${stockValue} فقط.`);
                 }
+            });
+            AppData.customers.forEach(c => {
+                const days = getDebtAgeDays(c.debtDate);
+                const debt = Number(c.debt);
+                if(Number.isFinite(debt) && debt > 0 && days > 30) {
+                    const customerName = anasEscapeHTML(String(c.name || 'عميل بدون اسم'));
+                    alerts.push(`⏳ <strong>دين متأخر:</strong> [${customerName}] عليه ${debt} د.ج منذ ${Number(days) || 0} يوم.`);
+                }
+            });
+
+            if(alerts.length === 0) {
+                cont.innerHTML = '<p style="text-align:center; color:#64748b;">لا يوجد تنبيهات حالياً</p>';
+            } else {
+                cont.innerHTML = alerts.map(a => `<div style="padding:6px 0; border-bottom:1px solid #f1f5f9; font-size:12px;">${a}</div>`).join('');
             }
         }
-
-        // Refresh from the same calculation after storage hydration, commits and AppData mutations.
-        (function bindSystemAlertRefreshEvents() {
-            if (window.__anasSystemAlertRefreshBound) return;
-            window.__anasSystemAlertRefreshBound = true;
-            const refresh = () => {
-                try { checkSystemAlerts(); } catch (error) { console.error('ANAS system alert refresh failed:', error); }
-            };
-            ['anas:appdata-updated', 'anas:storage-committed', 'anas:storage-hydrated', 'anas:pos-cart-updated'].forEach(type => {
-                window.addEventListener(type, refresh);
-                document.addEventListener(type, refresh);
-            });
-            window.addEventListener('focus', refresh);
-            document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') refresh();
-            });
-        })();
 
         // ================= إدارة المستخدمين =================
         const USER_TASKS = [
@@ -11426,17 +10952,12 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             if (value) {
                 try {
                     const parsed = new URL(value);
-                    const localHost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-                    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && localHost)) {
-                        alert('لأمان بيانات الزبائن والفواتير، استخدم HTTPS أو HTTP محليًا للاختبار فقط.');
-                        return;
-                    }
-                    if (parsed.username || parsed.password) {
-                        alert('لا تضع اسم المستخدم أو كلمة المرور داخل رابط المزامنة.');
+                    if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+                        alert('لأمان بيانات الزبائن والفواتير، استخدم رابط HTTPS صالحًا.');
                         return;
                     }
                 } catch (_) {
-                    alert('أدخل رابط API كاملًا وصالحًا يبدأ بـ https://');
+                    alert('أدخل رابط API كاملًا يبدأ بـ https://');
                     return;
                 }
             }
