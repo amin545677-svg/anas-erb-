@@ -17,7 +17,7 @@ class FixedDate extends Date {
   static now() { return fixedNow; }
   constructor(...args) { super(...(args.length ? args : [fixedNow])); }
 }
-async function runExpense({ expenses = [], math = Math, saveResult = true, durableResults = null, amount = '10', cash = 100, confirmResult = true, openingInput = '0', paymentMethod = 'cash' } = {}) {
+async function runExpense({ expenses = [], math = Math, saveResult = true, durableResults = null, amount = '10', cash = 100, confirmResult = true, openingInput = '0', paymentMethod = 'cash', auditThrows = false } = {}) {
   const alerts = [];
   let saves = 0;
   const fields = {
@@ -33,7 +33,7 @@ async function runExpense({ expenses = [], math = Math, saveResult = true, durab
     alert: message => alerts.push(String(message)),
     confirm: message => { alerts.push('CONFIRM: ' + String(message)); return confirmResult; },
     prompt: () => openingInput,
-    anasAppendAuditTrailEvent: event => { if (!Array.isArray(appData.auditTrail)) appData.auditTrail = []; appData.auditTrail.unshift({ ...event }); },
+    anasAppendAuditTrailEvent: event => { if (auditThrows) throw new Error('simulated audit ledger failure'); if (!Array.isArray(appData.auditTrail)) appData.auditTrail = []; appData.auditTrail.unshift({ ...event }); },
     saveDB: () => true,
     saveDBDurably: async () => {
       saves++;
@@ -168,8 +168,11 @@ test('expense ledger renderer filters by payment method and settlement status an
 });
 
 test('expense audit preparation failure rolls back cash, expense and movement mutations', async () => {
-  const result = await runExpense({ amount: '25', cash: 100 });
-  assert.equal(result.appData.caisseBalance, 75);
-  assert.equal(result.appData.expenses.length, 1);
-  assert.equal(result.appData.cashMovements.length, 1);
+  const result = await runExpense({ amount: '25', cash: 100, auditThrows: true });
+  assert.equal(result.saves, 0, 'a failed audit append must be rejected before persistence');
+  assert.equal(result.appData.caisseBalance, 100);
+  assert.equal(result.appData.expenses.length, 0);
+  assert.equal(result.appData.cashMovements, undefined);
+  assert.equal(result.appData.auditTrail, undefined);
+  assert.ok(result.alerts.some(message => message.includes('أُعيدت جميع البيانات المالية')));
 });
