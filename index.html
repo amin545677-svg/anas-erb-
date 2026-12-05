@@ -7485,7 +7485,8 @@ function renderPurchasesTable() {
             // A cash-paid expense must have a matching cash-ledger entry in the same durable transaction.
             // Card, cheque and driver advances affect their own settlement channels, not physical cash.
             if (paymentMethod === 'cash') {
-                if (!hadCashMovements) AppData.cashMovements = [];
+                // An opening-balance row may already have created this array earlier in the same transaction.
+                if (!Array.isArray(AppData.cashMovements)) AppData.cashMovements = [];
                 const cashMovementId = 'CASH-EXP-' + expenseId;
                 if (AppData.cashMovements.some(row => String(row.id ?? '') === cashMovementId ||
                     String(row.idempotencyKey ?? '') === 'EXP-CASH-' + expenseId)) {
