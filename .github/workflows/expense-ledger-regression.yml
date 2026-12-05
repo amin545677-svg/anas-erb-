@@ -1,0 +1,27 @@
+name: ANAS ERP Expense Ledger Regression
+
+on:
+  push:
+    branches: [staging/unified-release-candidate]
+    paths:
+      - 'index.html'
+      - 'tests/expense_ledger_id_integrity_test.js'
+      - '.github/workflows/expense-ledger-regression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  expense-ledger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact staging candidate
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run expense ledger integrity, rollback and view tests
+        run: node --test tests/expense_ledger_id_integrity_test.js
