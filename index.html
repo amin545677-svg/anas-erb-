@@ -7809,9 +7809,9 @@ function anasFormatCustomerDebtCents(cents) {
             const c = matches[0];
             const storeName = String(AppData.storeConfig?.name || 'المؤسسة');
             const customerName = String(c.name || 'عميل');
-            const debtCents = anasToCents(c.debt ?? 0);
-            if (!Number.isSafeInteger(debtCents) || debtCents < 0) { alert('رصيد العميل غير صالح؛ أوقفنا إرسال كشف الحساب.'); return false; }
-            const debtLabel = anasCentsToCurrency(debtCents).toFixed(2);
+            const debtState = anasGetCustomerEffectiveDebt(c, anasGetCustomerDebtSnapshot());
+            if (!debtState.valid) { alert('رصيد العميل غير صالح أو غير مطابق للدفتر؛ أوقفنا إرسال كشف الحساب.'); return false; }
+            const debtLabel = debtState.cents < 0n ? 'رصيد دائن ' + anasFormatCustomerDebtCents(-debtState.cents) : anasFormatCustomerDebtCents(debtState.cents);
             const msg = `مرحبا ${customerName}، يرجى العلم بأن رصيد حسابكم الحالي لدى مؤسسة ${storeName} هو: ${debtLabel} د.ج. شكراً لتعاملكم معنا.`;
             const rawPhone = String(c.phone || '');
             const phone = rawPhone.replace(/[^0-9]/g, '');
