@@ -2687,6 +2687,8 @@ jobs:
           node --check /tmp/anas-sync-url-rollback-test.js
           node /tmp/anas-sync-url-rollback-test.js
 
+      - name: Validate settings sync URL security
+        run: node --test tests/settings-sync-url-validation.test.mjs
       - name: Reject implicit save success in purchase and truck loading
         run: |
           python - <<'PY'
