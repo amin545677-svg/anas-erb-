@@ -11001,7 +11001,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                     severity: 'warning',
                     title: 'دين متأخر',
                     name,
-                    detail: 'الرصيد المستحق: ' + debt.toLocaleString('fr-DZ') + ' د.ج · منذ ' + days + ' يوماً',
+                    detail: 'الرصيد المستحق: ' + debt.toLocaleString('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' د.ج · منذ ' + days + ' يوماً',
                     amount: debt,
                     days
                 });
