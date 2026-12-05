@@ -452,6 +452,32 @@
     return alerts;
   }
 
+  function installAlertRefreshControl(target = root) {
+    const doc = target.document;
+    const list = doc && doc.getElementById('alertModalMessageList');
+    if (!list || !list.parentNode || typeof doc.createElement !== 'function') return false;
+    if (doc.getElementById('alertRefreshControls')) return true;
+    const controls = doc.createElement('div');
+    controls.id = 'alertRefreshControls';
+    controls.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px;';
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-pos-hasib';
+    button.textContent = '↻ تحديث التنبيهات';
+    button.setAttribute('aria-label', 'تحديث تنبيهات المخزون والديون');
+    button.style.cssText = 'padding:7px 12px;font-size:12px;';
+    button.addEventListener('click', () => refreshSystemAlerts(target));
+    const stamp = doc.createElement('small');
+    stamp.id = 'alertLastUpdated';
+    stamp.setAttribute('aria-live', 'polite');
+    stamp.style.cssText = 'color:var(--text-muted,#64748b);';
+    stamp.textContent = 'لم يتم التحديث بعد';
+    controls.appendChild(button);
+    controls.appendChild(stamp);
+    list.parentNode.insertBefore(controls, list);
+    return true;
+  }
+
   function refreshSystemAlerts(target = root) {
     const alerts = checkSystemAlerts(target);
     const modal = target.document && target.document.getElementById('alertModal');
@@ -482,6 +508,17 @@
     target.checkSystemAlerts = () => checkSystemAlerts(target);
     target.renderAlertsList = () => renderAlertsList(target);
     target.refreshSystemAlerts = () => refreshSystemAlerts(target);
+    installAlertRefreshControl(target);
+    const originalOpenNotifications = target.openNotificationModal;
+    if (typeof originalOpenNotifications === 'function' && !originalOpenNotifications.__anasAlertRefreshWrapped) {
+      const wrappedOpenNotifications = function (...args) {
+        const result = originalOpenNotifications.apply(this, args);
+        refreshSystemAlerts(target);
+        return result;
+      };
+      wrappedOpenNotifications.__anasAlertRefreshWrapped = true;
+      target.openNotificationModal = wrappedOpenNotifications;
+    }
     if (target.document && typeof target.document.addEventListener === 'function') {
       if (target.document.readyState === 'loading') target.document.addEventListener('DOMContentLoaded', () => refreshSystemAlerts(target), { once: true });
       else refreshSystemAlerts(target);

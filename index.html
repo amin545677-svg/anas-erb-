@@ -3108,10 +3108,6 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
         <div class="modal-dialog-white">
             <div style="font-size:2rem; margin-bottom:6px;">✉️</div>
             <div style="font-size:1.1rem; font-weight:900; margin-bottom:8px;">التنبيهات!</div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px;">
-                <button type="button" class="btn-pos-hasib" style="padding:7px 12px;font-size:12px;" onclick="refreshSystemAlerts()">↻ تحديث التنبيهات</button>
-                <small id="alertLastUpdated" aria-live="polite" style="color:var(--text-muted,#64748b);">لم يتم التحديث بعد</small>
-            </div>
             <div id="alertModalMessageList" style="color:#64748b; font-size:0.9rem; margin-bottom:8px; text-align:right;">
                 <p style="text-align:center;">لا يوجد تنبيهات حالياً</p>
             </div>
@@ -3858,13 +3854,8 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             document.getElementById('drawerMenu').classList.remove('active');
         }
 
-        // Kept in the inline app scope for strict HTML handler validation; the protection module
-        // replaces this compatibility entry point with its ledger-aware implementation.
-        function refreshSystemAlerts() {
-            return typeof checkSystemAlerts === 'function' ? checkSystemAlerts() : [];
-        }
         function openNotificationModal() {
-            refreshSystemAlerts();
+            renderAlertsList();
             document.getElementById('alertModal').classList.add('active');
         }
 
