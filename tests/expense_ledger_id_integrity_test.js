@@ -105,9 +105,15 @@ test('cash expense can be funded by an auditable opening-balance movement', asyn
   assert.equal(result.appData.expenses.length, 1);
   assert.equal(result.appData.expenses[0].paymentMethod, 'cash');
   assert.equal(result.appData.expenses[0].settlementStatus, 'settled');
-  assert.equal(result.appData.cashMovements.length, 1);
-  assert.equal(result.appData.cashMovements[0].referenceType, 'opening_balance');
-  assert.equal(result.appData.cashMovements[0].amount, 2000);
+  assert.equal(result.appData.cashMovements.length, 2, 'opening balance and cash expense must each have their own ledger row');
+  const opening = result.appData.cashMovements.find(row => row.referenceType === 'opening_balance');
+  const expense = result.appData.cashMovements.find(row => row.referenceType === 'expense');
+  assert.ok(opening);
+  assert.equal(opening.amount, 2000);
+  assert.ok(expense);
+  assert.equal(expense.amount, 2000);
+  assert.equal(expense.balanceBeforeCentimes, 200000);
+  assert.equal(expense.balanceAfterCentimes, 0);
 });
 
 test('failed durable expense save restores the cashbox and both ledgers', async () => {
