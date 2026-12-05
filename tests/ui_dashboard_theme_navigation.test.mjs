@@ -64,16 +64,22 @@ test('dashboard alert badge counts both low stock and overdue customer debts', (
   assert.match(html, /dashboardBadge\.hidden = alerts\.length === 0/);
 });
 
-test('dashboard alert badge ignores invalid stock and debt values', () => {
-  const checkStart = html.indexOf('function checkSystemAlerts()');
+test('unified alerts reject invalid stock/debt data and use one calculation for both badges and list', () => {
+  const calcStart = html.indexOf('function anasBuildSystemAlerts()');
+  const checkStart = html.indexOf('function checkSystemAlerts()', calcStart);
   const renderStart = html.indexOf('function renderAlertsList()', checkStart);
+  const calculator = html.slice(calcStart, checkStart);
   const checker = html.slice(checkStart, renderStart);
-  assert.match(checker, /Array\.isArray\(AppData\.products\)/);
-  assert.match(checker, /Array\.isArray\(AppData\.customers\)/);
-  assert.match(checker, /Number\.isFinite\(stockValue\)/);
-  assert.match(checker, /Number\.isFinite\(debt\)/);
-  assert.match(checker, /dashboardBadge\.textContent = String\(alerts\.length\)/);
-  assert.match(checker, /dashboardBadge\.hidden = alerts\.length === 0/);
+  assert.ok(calcStart >= 0 && checkStart > calcStart && renderStart > checkStart);
+  assert.match(calculator, /Array\.isArray\(data\.products\)/);
+  assert.match(calculator, /Array\.isArray\(data\.customers\)/);
+  assert.match(calculator, /validNumber\(product\.stock\)/);
+  assert.match(calculator, /stock === null/);
+  assert.match(calculator, /debt === null \|\| debt <= 0/);
+  assert.match(calculator, /days === null \|\| days <= ANAS_ALERT_DEBT_GRACE_DAYS/);
+  assert.match(checker, /const alerts = anasBuildSystemAlerts\(\)/);
+  assert.match(checker, /dashboardBadge\.textContent = String\(count\)/);
+  assert.match(checker, /if \(modal && modal\.classList\.contains\('active'\)\) renderAlertsList\(alerts\)/);
 });
 
 test('primary modules are on the dashboard while logistics stays in secondary tools', () => {
