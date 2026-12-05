@@ -7682,7 +7682,7 @@ function anasGetCustomerDebtSnapshot() {
 function anasGetCustomerEffectiveDebt(customer, snapshot) {
     const id = customer && customer.id != null ? String(customer.id) : '';
     const hasMovements = !!id && Array.isArray(AppData?.clientMovements) && AppData.clientMovements.some(row => row && String(row.clientId ?? '') === id);
-    const hasInvoices = !!id && Array.isArray(AppData?.invoices) && AppData.invoices.some(row => row && String(row.customerId ?? row.customerObj?.id ?? row.customer?.id ?? '') === id);
+    const hasInvoices = !!id && Array.isArray(AppData?.invoices) && AppData.invoices.some(row => row && row.approved !== false && row.isApproved !== false && row.posted !== false && row.financiallyPosted !== false && !row.cancelled && !row.isCancelled && !row.reversed && !['cancelled','canceled','void','voided','draft','pending','awaiting_approval','unconfirmed'].includes(String(row.status || '').toLowerCase()) && String(row.customerId ?? row.clientId ?? row.customerObj?.id ?? row.customer?.id ?? row.client?.id ?? '') === id);
     const canonicalRequired = !!customer && (customer.ledgerVersion === 2 || hasMovements || hasInvoices);
     if (snapshot && snapshot.available && id && snapshot.duplicateIds.has(id)) return { valid: false, cents: null, source: 'ambiguous' };
     if (canonicalRequired && (!snapshot || !snapshot.available)) return { valid: false, cents: null, source: 'ledger-unavailable' };
@@ -11108,7 +11108,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                 const customerId = String(customer.id ?? '');
                 const hasCanonicalLedger = customer.ledgerVersion === 2 ||
                     (Array.isArray(data.clientMovements) && data.clientMovements.some(row => row && String(row.clientId ?? '') === customerId)) ||
-                    (Array.isArray(data.invoices) && data.invoices.some(row => row && String(row.customerId ?? row.customerObj?.id ?? row.customer?.id ?? '') === customerId));
+                    (Array.isArray(data.invoices) && data.invoices.some(row => row && row.approved !== false && row.isApproved !== false && row.posted !== false && row.financiallyPosted !== false && !row.cancelled && !row.isCancelled && !row.reversed && !['cancelled','canceled','void','voided','draft','pending','awaiting_approval','unconfirmed'].includes(String(row.status || '').toLowerCase()) && String(row.customerId ?? row.clientId ?? row.customerObj?.id ?? row.customer?.id ?? row.client?.id ?? '') === customerId));
                 if (ledgerRows !== null && hasCanonicalLedger) {
                     const row = ledgerByCustomer.get(customerId);
                     // Invalid ledger rows must never create a misleading debt alert.
