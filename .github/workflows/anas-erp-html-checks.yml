@@ -16,6 +16,7 @@ on:
       - "manifest.webmanifest"
       - "sw.js"
       - "tests/validate_erp_html.py"
+      - "tests/system-alerts-regression.test.cjs"
       - "reverse-ledger/**"
       - "tests/reverse_ledger_primitives.test.js"
       - "tests/reverse_ledger_authorization.test.js"
@@ -29,7 +30,7 @@ on:
       - "firebase/firestore.rules"
       - ".github/workflows/anas-erp-html-checks.yml"
   push:
-    branches: [main]
+    branches: [main, staging/unified-release-candidate]
     paths:
       - "index.html"
       - "manifest.webmanifest"
@@ -56,6 +57,9 @@ jobs:
           node-version: "22"
       - name: Validate ANAS ERP HTML and inline JavaScript
         run: python tests/validate_erp_html.py
+
+      - name: Run inventory and overdue debt alert regression tests
+        run: node --test tests/system-alerts-regression.test.cjs
 
       - name: Run ANAS ERP report and cashbox regression tests
         run: node --test tests/report-arabic-datetime-regression.test.mjs tests/report-stock-kardex-regression.test.mjs tests/cashbox_readonly_ledger_test.js
