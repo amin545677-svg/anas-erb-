@@ -53,15 +53,19 @@
   }
 
   function setCustomerDirectoryDebtFilter(filter) {
-    if (!['all', 'debt', 'clear'].includes(filter)) return;
+    if (!['all', 'debt', 'clear'].includes(filter)) return false;
     root.anasCustomerDirectoryDebtFilter = filter;
     if (root.document) root.document.querySelectorAll('[data-customer-debt-filter]').forEach(button => {
       const active = button.getAttribute('data-customer-debt-filter') === filter;
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
-      button.style.fontWeight = active ? '700' : '400';
-      button.style.borderColor = active ? 'var(--primary-color,#1e3a6d)' : '';
+      if (button.classList && typeof button.classList.toggle === 'function') button.classList.toggle('active', active);
+      if (button.style) {
+        button.style.fontWeight = active ? '700' : '400';
+        button.style.borderColor = active ? 'var(--primary-color,#1e3a6d)' : '';
+      }
     });
     if (typeof root.renderCustomerDirectory === 'function') root.renderCustomerDirectory();
+    return true;
   }
 
   const api = Object.freeze({
