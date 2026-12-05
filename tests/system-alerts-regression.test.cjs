@@ -10,8 +10,11 @@ const end = html.indexOf('\n        function checkSystemAlerts()', start);
 assert.ok(start >= 0 && end > start, 'unified alert calculation block must exist');
 const source = html.slice(start, end);
 
-function calculate(data) {
+function calculate(data, ledgerRows) {
   const sandbox = { AppData: data, Date, Number, String, Array, Math, BigInt };
+  if (ledgerRows !== undefined) {
+    sandbox.window = { anasBuildCustomerReconciliationRows: () => ledgerRows, reportParseDate: undefined };
+  }
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
   return sandbox.anasBuildSystemAlerts();
@@ -90,4 +93,35 @@ test('untrusted product and customer names remain data and are escaped at the al
   const rendererEnd = html.indexOf('function refreshSystemAlerts', rendererStart);
   const renderer = html.slice(rendererStart, rendererEnd);
   assert.ok(renderer.includes('escape(item.name)'), 'alert renderer must HTML-escape names at the output boundary');
+});
+
+test('overdue debt uses canonical reconciled customer ledger instead of stale customer summary', () => {
+  const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
+  const alerts = calculate({ customers: [
+    { id: 'c1', name: 'Customer', debt: 0, debtDate: oldDate }
+  ] }, [
+    { customerId: 'c1', closingBalanceCents: 123456n, invalidRows: 0, missingDateRows: 0 }
+  ]);
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].detail, 'الرصيد المستحق: 1.234,56 د.ج · منذ 45 يوماً');
+});
+
+test('canonical ledger settlement suppresses stale positive customer debt summary', () => {
+  const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
+  const alerts = calculate({ customers: [
+    { id: 'c1', name: 'Customer', debt: 900, debtDate: oldDate }
+  ] }, [
+    { customerId: 'c1', closingBalanceCents: 0n, invalidRows: 0, missingDateRows: 0 }
+  ]);
+  assert.equal(alerts.length, 0);
+});
+
+test('invalid canonical customer ledger rows fail closed and do not produce debt alerts', () => {
+  const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
+  const alerts = calculate({ customers: [
+    { id: 'c1', name: 'Customer', debt: 900, debtDate: oldDate }
+  ] }, [
+    { customerId: 'c1', closingBalanceCents: 90000n, invalidRows: 1, missingDateRows: 0 }
+  ]);
+  assert.equal(alerts.length, 0);
 });
