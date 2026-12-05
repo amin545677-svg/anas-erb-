@@ -7374,6 +7374,8 @@ function renderPurchasesTable() {
             const previousExpenses = hadExpenses ? AppData.expenses.slice() : null;
             const hadCashMovements = Array.isArray(AppData.cashMovements);
             const previousCashMovements = hadCashMovements ? AppData.cashMovements.slice() : null;
+            const hadAuditTrail = Object.prototype.hasOwnProperty.call(AppData, 'auditTrail');
+            const previousAuditTrail = hadAuditTrail ? (Array.isArray(AppData.auditTrail) ? AppData.auditTrail.slice() : AppData.auditTrail) : null;
             const baseExpenseId = 'EXP-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 7).toUpperCase();
             let expenseId = baseExpenseId;
             let expenseSuffix = 1;
@@ -7387,7 +7389,11 @@ function renderPurchasesTable() {
                     return;
                 }
                 AppData.cashMovements.push({
-                    id: movementId, type: 'add', amount: anasCentsToCurrency(openingBalanceCents),
+                    id: movementId, idempotencyKey: 'OPENING-' + expenseId,
+                    type: 'add', amount: anasCentsToCurrency(openingBalanceCents),
+                    balanceBeforeCentimes: previousBalanceCents,
+                    balanceAfterCentimes: previousBalanceCents + openingBalanceCents,
+                    cashImpact: true, paymentChannel: 'cash',
                     description: 'رصيد افتتاحي سريع قبل المصروف ' + expenseId,
                     referenceType: 'opening_balance', referenceId: expenseId,
                     date: new Date().toISOString(),
@@ -7407,6 +7413,46 @@ function renderPurchasesTable() {
                 userId: AppData.currentUser && AppData.currentUser.id != null ? String(AppData.currentUser.id) : null,
                 userName: AppData.currentUser && AppData.currentUser.name ? String(AppData.currentUser.name) : 'غير محدد'
             });
+            // A cash-paid expense must have a matching cash-ledger entry in the same durable transaction.
+            // Card, cheque and driver advances affect their own settlement channels, not physical cash.
+            if (paymentMethod === 'cash') {
+                if (!hadCashMovements) AppData.cashMovements = [];
+                const cashMovementId = 'CASH-EXP-' + expenseId;
+                if (AppData.cashMovements.some(row => String(row.id ?? '') === cashMovementId ||
+                    String(row.idempotencyKey ?? '') === 'EXP-CASH-' + expenseId)) {
+                    throw new Error('قيد الصندوق لهذا المصروف موجود مسبقاً؛ أُوقف التسجيل لمنع الخصم المزدوج.');
+                }
+                const cashBeforeExpenseCents = previousBalanceCents + openingBalanceCents;
+                AppData.cashMovements.push({
+                    id: cashMovementId,
+                    idempotencyKey: 'EXP-CASH-' + expenseId,
+                    type: 'subtract',
+                    amount: amt,
+                    balanceBeforeCentimes: cashBeforeExpenseCents,
+                    balanceAfterCentimes: nextBalanceCents,
+                    cashImpact: true,
+                    paymentChannel: 'cash',
+                    description: 'مصروف نقدي: ' + desc + ' — ' + acc,
+                    referenceType: 'expense',
+                    referenceId: expenseId,
+                    date: new Date().toISOString(),
+                    userId: AppData.currentUser && AppData.currentUser.id != null ? String(AppData.currentUser.id) : null,
+                    userName: AppData.currentUser && AppData.currentUser.name ? String(AppData.currentUser.name) : 'غير محدد'
+                });
+            }
+            if (typeof anasAppendAuditTrailEvent !== 'function')
+                throw new Error('سجل التدقيق غير متاح؛ أُوقف اعتماد المصروف.');
+            anasAppendAuditTrailEvent({
+                id: 'AUD-EXPENSE-' + expenseId,
+                eventType: 'EXPENSE_COMMITTED',
+                entityType: 'expense',
+                entityId: String(expenseId),
+                referenceType: 'expense',
+                referenceId: String(expenseId),
+                amountCentimes: amountCents,
+                paymentMethod: registerAsDriverAdvance ? 'driver_advance' : paymentMethod,
+                cashImpact: paymentMethod === 'cash'
+            });
             let expenseSaved = false;
             try {
                 // Keep the exact legacy save acknowledgement, then await the durable IndexedDB commit.
@@ -7422,6 +7468,7 @@ function renderPurchasesTable() {
                 if (hadCashBalance) AppData.caisseBalance = previousCashBalance; else delete AppData.caisseBalance;
                 if (hadExpenses) AppData.expenses = previousExpenses; else delete AppData.expenses;
                 if (hadCashMovements) AppData.cashMovements = previousCashMovements; else delete AppData.cashMovements;
+                if (hadAuditTrail) AppData.auditTrail = previousAuditTrail; else delete AppData.auditTrail;
                 try {
                     const rollbackSaved = saveDB() === true;
                     if (!rollbackSaved) throw new Error('فشل حفظ الاسترجاع المحلي الأولي.');
