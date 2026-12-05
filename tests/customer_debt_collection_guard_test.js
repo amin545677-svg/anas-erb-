@@ -537,4 +537,45 @@ console.log('PASS: customer debt age distinguishes missing/invalid dates from va
   assert.ok(alerts.some(message => message.includes('مكرر')), 'operator must be told the customer identity is ambiguous');
 }
 console.log('PASS: customer messaging rejects duplicate IDs before opening external channels');
+
+{
+  const helperStart = html.indexOf('function anasGetCustomerDebtSnapshot()');
+  const helperEnd = html.indexOf('function renderCustomersDebts()', helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, 'canonical customer debt view helpers must be isolatable');
+  const context = {
+    AppData: {
+      customers: [
+        { id: 'LEDGER', name: 'Ledger customer', ledgerVersion: 2, debt: 999 },
+        { id: 'LEGACY', name: 'Legacy customer', debt: 7.5 },
+        { id: 'DUP', name: 'Duplicate A', debt: 1 },
+        { id: 'DUP', name: 'Duplicate B', debt: 2 },
+        { id: 'INVALID', name: 'Invalid ledger', ledgerVersion: 2, debt: 5 }
+      ], invoices: [], clientMovements: []
+    },
+    window: {
+      reportParseDate: undefined,
+      anasBuildCustomerReconciliationRows: () => [
+        { customerId: 'LEDGER', closingBalanceCents: 12345n, invalidRows: 0, missingDateRows: 0 },
+        { customerId: 'INVALID', closingBalanceCents: 500n, invalidRows: 1, missingDateRows: 0 }
+      ]
+    },
+    anasToCents: value => Math.round(Number(value) * 100),
+    console, Map, Set, BigInt, Number, String, Array, Object
+  };
+  vm.createContext(context);
+  vm.runInContext(html.slice(helperStart, helperEnd) + '\nthis.anasGetCustomerDebtSnapshot = anasGetCustomerDebtSnapshot; this.anasGetCustomerEffectiveDebt = anasGetCustomerEffectiveDebt; this.anasFormatCustomerDebtCents = anasFormatCustomerDebtCents;', context);
+  const snapshot = context.anasGetCustomerDebtSnapshot();
+  const ledger = context.anasGetCustomerEffectiveDebt(context.AppData.customers[0], snapshot);
+  const legacy = context.anasGetCustomerEffectiveDebt(context.AppData.customers[1], snapshot);
+  const duplicate = context.anasGetCustomerEffectiveDebt(context.AppData.customers[2], snapshot);
+  const invalid = context.anasGetCustomerEffectiveDebt(context.AppData.customers[4], snapshot);
+  assert.equal(ledger.valid, true);
+  assert.equal(ledger.cents, 12345n, 'canonical client ledger must override stale customer.debt summary');
+  assert.equal(legacy.valid, true);
+  assert.equal(legacy.cents, 750n, 'legacy summary-only opening balance must remain visible before ledger history exists');
+  assert.equal(duplicate.valid, false, 'duplicate customer IDs must never produce an ambiguous balance');
+  assert.equal(invalid.valid, false, 'invalid canonical ledger rows must not fall back to stale customer.debt');
+  assert.equal(context.anasFormatCustomerDebtCents(12345n).includes('123,45'), true);
+}
+console.log('PASS: customer views prefer canonical ledger, preserve legacy opening balances and reject ambiguous/invalid debt');
 })().catch(error => { console.error(error); process.exitCode = 1; });
