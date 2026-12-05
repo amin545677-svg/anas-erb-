@@ -7973,7 +7973,6 @@ function renderPurchasesTable() {
                 if (typeof saveDBDurably !== 'function') throw new Error('واجهة الحفظ الدائم غير متاحة؛ لم يتم اعتماد القبض.');
                 if (await saveDBDurably() !== true) throw new Error('لم يؤكد التخزين الدائم اعتماد سند القبض.');
             } catch (error) {
-                collectionLocks.delete(collectionLockKey);
                 if (hadDebt) customer.debt = oldDebtValue; else delete customer.debt;
                 if (hadLedgerVersion) customer.ledgerVersion = oldLedgerVersion; else delete customer.ledgerVersion;
                 if (hadCashBalance) AppData.caisseBalance = oldCashBalance; else delete AppData.caisseBalance;
@@ -7981,8 +7980,15 @@ function renderPurchasesTable() {
                 if (hadClientMovements) AppData.clientMovements = clientMovementsBefore; else delete AppData.clientMovements;
                 if (hadSettlementAllocations) AppData.settlementAllocations = settlementAllocationsBefore; else delete AppData.settlementAllocations;
                 if (hadAuditTrail) AppData.auditTrail = auditTrailBefore; else delete AppData.auditTrail;
+                let rollbackPersisted = false;
+                try {
+                    if (typeof saveDB !== 'function' || saveDB() !== true) throw new Error('تعذر تجهيز استرجاع بيانات القبض.');
+                    if (typeof saveDBDurably !== 'function' || await saveDBDurably() !== true) throw new Error('تعذر تأكيد حفظ استرجاع بيانات القبض.');
+                    rollbackPersisted = true;
+                } catch (rollbackError) { console.error('ANAS customer collection rollback persistence failed', rollbackError); }
+                collectionLocks.delete(collectionLockKey);
                 try { if (typeof updateCashUI === 'function') updateCashUI(); if (typeof renderCustomersDebts === 'function') renderCustomersDebts(); } catch (_) {}
-                alert('لم يتم اعتماد القبض: ' + (error?.message || 'فشل الحفظ') + '. أُعيدت الحالة والدفاتر إلى ما قبل العملية.');
+                alert('لم يتم اعتماد القبض: ' + (error?.message || 'فشل الحفظ') + (rollbackPersisted ? '. أُعيدت الحالة السابقة وحُفظت دائماً.' : '. أُعيدت الحالة في الذاكرة لكن تعذر تأكيد حفظ التراجع؛ لا تعاود العملية قبل فحص التخزين.'));
                 return;
             }
             collectionLocks.delete(collectionLockKey);
@@ -8292,8 +8298,20 @@ function renderPurchasesTable() {
             try {
                 const q = window.anasNormalizeQueryText(document.getElementById('customerDirectorySearch')?.value || '');
                 const customers = Array.isArray(AppData?.customers) ? AppData.customers : [];
+                const malformedCustomerCount = customers.filter(c => !c || typeof c !== 'object' || Array.isArray(c)).length;
+                const validCustomers = customers.filter(c => c && typeof c === 'object' && !Array.isArray(c));
                 const debtFilter = window.anasCustomerDirectoryDebtFilter || 'all';
-                const money = value => (Number(value) || 0).toLocaleString('fr-DZ', {maximumFractionDigits:2}) + ' د.ج';
+                const debtCentsOf = value => {
+                    if (value === null || value === undefined || String(value).trim() === '') return 0;
+                    const amount = Number(value);
+                    if (!Number.isFinite(amount) || amount < 0) return null;
+                    try { const cents = anasToCents(amount); return Number.isSafeInteger(cents) && cents >= 0 ? cents : null; }
+                    catch (_) { return null; }
+                };
+                const money = value => {
+                    const cents = debtCentsOf(value);
+                    return cents === null ? 'رصيد غير صالح' : anasCentsToCurrency(cents).toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}) + ' د.ج';
+                };
                 const safe = value => escapeQuickText(String(value ?? ''));
                 const customerInitials = fullName => {
                     const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
@@ -8315,16 +8333,27 @@ function renderPurchasesTable() {
                         ? engine.normalizeAlgeriaPhone(customer?.phone) : '';
                     return normalized ? '+' + normalized : String(customer?.phone || '').replace(/[^0-9+]/g, '');
                 };
-                const list = customers.filter(c => {
+                const list = validCustomers.filter(c => {
                     const fields = [c.name,c.phone,c.phone2,c.address,c.rc,c.nif,c.nis,c.art];
                     return window.anasCustomerDebtFilterMatches(c, debtFilter) && window.anasQueryMatches(fields, q);
                 });
-                const totalDebt = list.reduce((sum,c) => sum + Math.max(0, Number(c.debt)||0), 0);
+                const invalidDebtCount = list.filter(c => debtCentsOf(c.debt) === null).length;
+                let totalDebtCents = 0;
+                let debtTotalOverflow = false;
+                for (const customer of list) {
+                    const cents = debtCentsOf(customer.debt);
+                    if (cents === null) continue;
+                    if (!Number.isSafeInteger(totalDebtCents + cents)) { debtTotalOverflow = true; break; }
+                    totalDebtCents += cents;
+                }
+                const totalDebtLabel = debtTotalOverflow ? 'يتجاوز المجال المالي الآمن' : anasCentsToCurrency(totalDebtCents).toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}) + ' د.ج';
+                const dataWarnings = (malformedCustomerCount ? '<div class="card" role="alert" style="margin:0 0 8px;padding:10px;color:#b45309">توجد ' + malformedCustomerCount + ' سجلات عملاء تالفة لم تُعرض. احتفظ بها وراجع النسخة الاحتياطية أو سجل التدقيق.</div>' : '') +
+                    (invalidDebtCount ? '<div class="card" role="alert" style="margin:0 0 8px;padding:10px;color:#b45309">تنبيه: ' + invalidDebtCount + ' أرصدة غير صالحة؛ لم تُحتسب كأرصدة صفرية.</div>' : '');
                 box.innerHTML = `
                   <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px">
                     <div class="card" style="margin:0;padding:12px;background:var(--card-bg,#f8fafc)"><div style="font-size:12px;color:var(--text-muted,#64748b)">عدد العملاء</div><strong style="font-size:20px">${list.length}</strong></div>
-                    <div class="card" style="margin:0;padding:12px;background:var(--card-bg,#f8fafc)"><div style="font-size:12px;color:var(--text-muted,#64748b)">إجمالي الديون الظاهرة</div><strong style="font-size:17px;color:#dc2626">${money(totalDebt)}</strong></div>
-                  </div>` + (list.length ? list.map(c => `
+                    <div class="card" style="margin:0;padding:12px;background:var(--card-bg,#f8fafc)"><div style="font-size:12px;color:var(--text-muted,#64748b)">إجمالي الديون الظاهرة</div><strong style="font-size:17px;color:#dc2626">${totalDebtLabel}</strong></div>
+                  </div>` + dataWarnings + (list.length ? list.map(c => `
                     <article class="card" style="margin:8px 0;padding:13px;border:1px solid var(--border-color,#e2e8f0);border-radius:14px">
                       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
                         <div style="min-width:0;flex:1"><div style="display:flex;align-items:center;gap:9px;min-width:0">
@@ -8352,7 +8381,9 @@ function renderPurchasesTable() {
         function clearCustomerDirectorySearch(){ const el=document.getElementById('customerDirectorySearch'); if(el) el.value=''; renderCustomerDirectory(); }
 
         function editCustomer(id) {
-            const c=(AppData.customers||[]).find(x=>String(x.id)===String(id)); if(!c){alert('العميل غير موجود');return;}
+            const matches = Array.isArray(AppData?.customers) ? AppData.customers.filter(x => x && typeof x === 'object' && !Array.isArray(x) && x.id != null && String(x.id).trim() !== '' && String(x.id) === String(id)) : [];
+            if (matches.length !== 1) { alert(matches.length ? 'معرّف العميل مكرر؛ أوقفنا التعديل لحماية الحساب الصحيح.' : 'العميل غير موجود أو سجله غير صالح.'); return; }
+            const c = matches[0];
             editingCustomerId=c.id;
             const fields={newCustNameInput:c.name,newCustPhoneInput:c.phone,newCustPhone2Input:c.phone2,newCustRCInput:c.rc,newCustNIFInput:c.nif,newCustNISInput:c.nis,newCustArtInput:c.art,newCustAddressInput:c.address,newCustLocationInput:c.location,newCustDebtInput:c.debt??0,newCustCreditLimitInput:c.credit_limit??''};
             Object.entries(fields).forEach(([id,val])=>{const el=document.getElementById(id);if(el)el.value=val??'';});
