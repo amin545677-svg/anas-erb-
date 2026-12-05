@@ -98,6 +98,8 @@ jobs:
         run: node --test tests/anas_ui_accounting_regression.test.mjs
       - name: Verify dashboard action placement and theme contrast repairs
         run: node --test tests/ui_dashboard_theme_navigation.test.mjs
+      - name: Verify inventory and overdue debt alert calculation
+        run: node --test tests/system-alerts-regression.test.cjs
       - name: Run Micro POS filtering, dual-pricing, credit and import-engine tests
         run: node --test tests/micro_pos_engine.test.mjs
       - name: Run Micro POS deep-core rendering, cart, import quota and device identity tests
