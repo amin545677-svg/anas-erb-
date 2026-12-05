@@ -3138,11 +3138,15 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
     <div class="modal-bg-backdrop" id="alertModal">
         <div class="modal-dialog-white">
             <div style="font-size:2rem; margin-bottom:6px;">✉️</div>
-            <div style="font-size:1.1rem; font-weight:900; margin-bottom:8px;">التنبيهات!</div>
-            <div id="alertModalMessageList" style="color:#64748b; font-size:0.9rem; margin-bottom:8px; text-align:right;">
-                <p style="text-align:center;">لا يوجد تنبيهات حالياً</p>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                <div style="font-size:1.1rem;font-weight:900;">تنبيهات المخزون والديون</div>
+                <button type="button" id="anasAlertsRefreshButton" onclick="refreshSystemAlerts(this)" style="min-height:40px;padding:7px 12px;border:1px solid var(--mp-border,#cbd5e1);border-radius:9px;background:var(--mp-card,#fff);color:var(--mp-text,#172033);font-weight:800;">↻ تحديث</button>
             </div>
-            <button class="btn-full-submit" style="margin:0; padding:8px 24px; width:auto;" onclick="closeModal('alertModal')">حسناً</button>
+            <div id="anasAlertsUpdatedAt" role="status" aria-live="polite" style="font-size:11px;color:var(--mp-text-muted,#64748b);margin-bottom:8px;">آخر تحديث: —</div>
+            <div id="alertModalMessageList" style="color:var(--mp-text,#172033);font-size:0.9rem;margin-bottom:8px;text-align:right;">
+                <p style="text-align:center;">لا توجد تنبيهات حالياً</p>
+            </div>
+            <button class="btn-full-submit" style="margin:0;padding:8px 24px;width:auto;" onclick="closeModal('alertModal')">حسناً</button>
         </div>
     </div>
 
@@ -10949,64 +10953,146 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             alert(`عرض [${title}]:\nجميع العمليات مسجلة بدقة أوفلاين في قاعدة البيانات.`);
         }
 
-        // ================= نظام التنبيهات ونقص المخزون =================
-        function checkSystemAlerts() {
+        // ================= نظام التنبيهات الموحد: المخزون وديون العملاء =================
+        const ANAS_ALERT_DEBT_GRACE_DAYS = 30;
+        let anasAlertsLastCalculatedAt = null;
+
+        function anasBuildSystemAlerts() {
+            const data = (typeof AppData === 'object' && AppData) ? AppData : {};
+            const products = Array.isArray(data.products) ? data.products : [];
+            const customers = Array.isArray(data.customers) ? data.customers : [];
             const alerts = [];
-            const products = Array.isArray(AppData.products) ? AppData.products : [];
-            const customers = Array.isArray(AppData.customers) ? AppData.customers : [];
-            // Keep badge rules identical to renderAlertsList: finite stock values and positive debts older than 30 days.
-            products.forEach(p => {
-                const stockValue = Number(p.stock);
-                const threshold = Number(p.minAlert) || 5;
-                if (Number.isFinite(stockValue) && stockValue <= threshold) {
-                    alerts.push(`⚠️ نقص مخزون: سلعة [${String(p.name || 'منتج بدون اسم')}] متبقي منها ${stockValue} ${String(p.unit || '')} فقط (حد الطلب: ${threshold})`);
-                }
-            });
-            customers.forEach(c => {
-                const days = getDebtAgeDays(c.debtDate);
-                const debt = Number(c.debt);
-                if (Number.isFinite(debt) && debt > 0 && days > 30) {
-                    alerts.push(`⏳ ديون متأخرة: العميل [${String(c.name || 'عميل بدون اسم')}] متبقي عليه ${debt} د.ج منذ ${Number(days) || 0} يوم.`);
-                }
+            const now = new Date();
+            const validNumber = value => {
+                if (value === null || value === undefined || String(value).trim() === '') return null;
+                const n = Number(value);
+                return Number.isFinite(n) ? n : null;
+            };
+            const ageDays = value => {
+                if (!value) return null;
+                const date = new Date(value);
+                if (!Number.isFinite(date.getTime())) return null;
+                return Math.max(0, Math.floor((now.getTime() - date.getTime()) / 86400000));
+            };
+            const add = alert => alerts.push(alert);
+
+            products.forEach((product, index) => {
+                if (!product || typeof product !== 'object') return;
+                const stock = validNumber(product.stock);
+                // Missing/invalid stock is not silently reported as zero.
+                if (stock === null) return;
+                const configuredMinimum = validNumber(product.minAlert);
+                const minimum = configuredMinimum !== null && configuredMinimum >= 0 ? configuredMinimum : 5;
+                if (stock > minimum) return;
+                const name = String(product.name || 'منتج بدون اسم');
+                add({
+                    key: 'stock:' + String(product.id ?? name + ':' + index),
+                    type: 'stock',
+                    severity: stock <= 0 ? 'critical' : 'warning',
+                    title: stock <= 0 ? 'نفاد المخزون' : 'بلوغ حد إعادة الطلب',
+                    name,
+                    detail: 'المتوفر: ' + stock + (product.unit ? ' ' + String(product.unit) : '') + ' · حد الطلب: ' + minimum,
+                    amount: stock,
+                    days: null
+                });
             });
 
+            customers.forEach((customer, index) => {
+                if (!customer || typeof customer !== 'object') return;
+                const debt = validNumber(customer.debt);
+                if (debt === null || debt <= 0) return;
+                const days = ageDays(customer.debtDate);
+                // Do not invent overdue age when the source date is absent or invalid.
+                if (days === null || days <= ANAS_ALERT_DEBT_GRACE_DAYS) return;
+                const name = String(customer.name || 'عميل بدون اسم');
+                add({
+                    key: 'debt:' + String(customer.id ?? name + ':' + index),
+                    type: 'debt',
+                    severity: 'warning',
+                    title: 'دين متأخر',
+                    name,
+                    detail: 'الرصيد المستحق: ' + debt.toLocaleString('fr-DZ') + ' د.ج · منذ ' + days + ' يوماً',
+                    amount: debt,
+                    days
+                });
+            });
+            return alerts;
+        }
+
+        function checkSystemAlerts() {
+            const alerts = anasBuildSystemAlerts();
+            anasAlertsLastCalculatedAt = new Date();
+            const count = alerts.length;
             const badge = document.getElementById('notifBadgeCount');
             if (badge) {
-                badge.style.display = alerts.length > 0 ? 'block' : 'none';
-                badge.innerText = String(alerts.length);
+                badge.style.display = count > 0 ? 'block' : 'none';
+                badge.textContent = String(count);
+                badge.setAttribute('aria-label', count + ' تنبيه');
             }
             const dashboardBadge = document.getElementById('dashboardAlertBadge');
             if (dashboardBadge) {
-                dashboardBadge.textContent = String(alerts.length);
-                dashboardBadge.hidden = alerts.length === 0;
+                dashboardBadge.textContent = String(count);
+                dashboardBadge.hidden = count === 0;
             }
+            const modal = document.getElementById('alertModal');
+            if (modal && modal.classList.contains('active')) renderAlertsList(alerts);
+            return alerts;
         }
 
-        function renderAlertsList() {
+        function renderAlertsList(precomputedAlerts) {
             const cont = document.getElementById('alertModalMessageList');
-            let alerts = [];
-            AppData.products.forEach(p => {
-                const stockValue = Number(p.stock);
-                if(Number.isFinite(stockValue) && stockValue <= (Number(p.minAlert) || 5)) {
-                    const productName = anasEscapeHTML(String(p.name || 'منتج بدون اسم'));
-                    alerts.push(`⚠️ <strong>نقص مخزون:</strong> سلعة [${productName}] متبقي منها ${stockValue} فقط.`);
-                }
-            });
-            AppData.customers.forEach(c => {
-                const days = getDebtAgeDays(c.debtDate);
-                const debt = Number(c.debt);
-                if(Number.isFinite(debt) && debt > 0 && days > 30) {
-                    const customerName = anasEscapeHTML(String(c.name || 'عميل بدون اسم'));
-                    alerts.push(`⏳ <strong>دين متأخر:</strong> [${customerName}] عليه ${debt} د.ج منذ ${Number(days) || 0} يوم.`);
-                }
-            });
-
-            if(alerts.length === 0) {
-                cont.innerHTML = '<p style="text-align:center; color:#64748b;">لا يوجد تنبيهات حالياً</p>';
+            if (!cont) return [];
+            const alerts = Array.isArray(precomputedAlerts) ? precomputedAlerts : anasBuildSystemAlerts();
+            const escape = value => typeof anasEscapeHTML === 'function'
+                ? anasEscapeHTML(String(value ?? ''))
+                : String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+            if (!alerts.length) {
+                cont.innerHTML = '<p style="text-align:center;color:var(--mp-text-muted,#64748b);padding:12px 4px;">لا توجد تنبيهات حالياً. سيتم تحديثها تلقائياً عند تغيّر البيانات.</p>';
             } else {
-                cont.innerHTML = alerts.map(a => `<div style="padding:6px 0; border-bottom:1px solid #f1f5f9; font-size:12px;">${a}</div>`).join('');
+                cont.innerHTML = alerts.map(item => {
+                    const critical = item.severity === 'critical';
+                    const color = critical ? '#dc2626' : (item.type === 'debt' ? '#b45309' : '#2563eb');
+                    return '<article data-alert-key="' + escape(item.key) + '" data-alert-type="' + escape(item.type) + '" style="padding:10px;margin:7px 0;border:1px solid var(--mp-border,#e2e8f0);border-inline-start:4px solid ' + color + ';border-radius:9px;background:var(--mp-card,#fff);color:var(--mp-text,#172033);font-size:13px;line-height:1.7;">' +
+                        '<strong style="color:' + color + ';">' + escape(item.title) + '</strong><div>' + escape(item.name) + '</div><small style="color:var(--mp-text-muted,#64748b);">' + escape(item.detail) + '</small></article>';
+                }).join('');
+            }
+            const stamp = document.getElementById('anasAlertsUpdatedAt');
+            if (stamp) stamp.textContent = 'آخر تحديث: ' + (anasAlertsLastCalculatedAt || new Date()).toLocaleTimeString('fr-DZ');
+            return alerts;
+        }
+
+        function refreshSystemAlerts(button) {
+            if (button) {
+                button.disabled = true;
+                button.setAttribute('aria-busy', 'true');
+            }
+            try {
+                const alerts = checkSystemAlerts();
+                renderAlertsList(alerts);
+            } finally {
+                if (button) {
+                    button.disabled = false;
+                    button.removeAttribute('aria-busy');
+                }
             }
         }
+
+        // Refresh from the same calculation after storage hydration, commits and AppData mutations.
+        (function bindSystemAlertRefreshEvents() {
+            if (window.__anasSystemAlertRefreshBound) return;
+            window.__anasSystemAlertRefreshBound = true;
+            const refresh = () => {
+                try { checkSystemAlerts(); } catch (error) { console.error('ANAS system alert refresh failed:', error); }
+            };
+            ['anas:appdata-updated', 'anas:storage-committed', 'anas:storage-hydrated', 'anas:pos-cart-updated'].forEach(type => {
+                window.addEventListener(type, refresh);
+                document.addEventListener(type, refresh);
+            });
+            window.addEventListener('focus', refresh);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') refresh();
+            });
+        })();
 
         // ================= إدارة المستخدمين =================
         const USER_TASKS = [
