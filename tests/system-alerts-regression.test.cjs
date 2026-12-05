@@ -23,7 +23,7 @@ test('inventory alert is raised at or below configured threshold', () => {
     { id: 'p2', name: 'Sugar', stock: 5, minAlert: 5 },
     { id: 'p3', name: 'Rice', stock: 6, minAlert: 5 }
   ] });
-  assert.deepEqual(alerts.map(x => x.key), ['stock:p1', 'stock:p2']);
+  assert.deepEqual(Array.from(alerts, x => x.key), ['stock:p1', 'stock:p2']);
 });
 
 test('zero stock is critical and invalid or missing stock is not misreported as zero', () => {
