@@ -152,6 +152,7 @@ jobs:
       - name: Test warehouse, supplier, cashbox and Arabic query modules
         run: |
           node --test scripts/test-warehouse-transfer-audit.cjs
+          node --test tests/truck-warehouse-reconciliation.test.mjs
           node - <<'NODE'
           const assert = require('node:assert/strict');
           const q = require('./arabic-query-engine.js');
