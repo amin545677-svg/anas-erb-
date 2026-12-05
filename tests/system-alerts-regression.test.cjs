@@ -162,7 +162,7 @@ test('alert refresh hooks recompute badges after durable writes and app hydratio
   assert.equal(badge.hidden, true);
   assert.match(container.innerHTML, /لا يوجد تنبيهات حالياً/);
   target.AppData.products[0].stock = 0;
-  listeners.get('document:anas:storage-hydrated')();
+  listeners.get('window:anas:storage-hydrated')();
   assert.equal(badge.textContent, '1');
   assert.equal(target.refreshSystemAlerts().length, 1);
   assert.match(stamp.textContent, /آخر تحديث:/);

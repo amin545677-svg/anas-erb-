@@ -488,12 +488,12 @@
       target.document.addEventListener('visibilitychange', () => {
         if (target.document.visibilityState !== 'hidden') refreshSystemAlerts(target);
       });
-      ['anas:storage-hydrated', 'anas:storage-committed', 'anas:appdata-updated'].forEach(eventName => {
+      ['anas:storage-committed', 'anas:appdata-updated'].forEach(eventName => {
         target.document.addEventListener(eventName, () => refreshSystemAlerts(target));
       });
     }
     if (typeof target.addEventListener === 'function') {
-      ['focus', 'online', 'storage'].forEach(eventName => target.addEventListener(eventName, () => refreshSystemAlerts(target)));
+      ['focus', 'online', 'storage', 'anas:storage-hydrated'].forEach(eventName => target.addEventListener(eventName, () => refreshSystemAlerts(target)));
     }
     const originalSaveDB = target.saveDB;
     if (typeof originalSaveDB === 'function' && !originalSaveDB.__anasAlertRefreshWrapped) {
