@@ -11094,8 +11094,12 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                 let debtLabel = '';
                 let hasDebt = false;
                 let amount = null;
-                if (ledgerRows !== null) {
-                    const row = ledgerByCustomer.get(String(customer.id ?? ''));
+                const customerId = String(customer.id ?? '');
+                const hasCanonicalLedger = customer.ledgerVersion === 2 ||
+                    (Array.isArray(data.clientMovements) && data.clientMovements.some(row => row && String(row.clientId ?? '') === customerId)) ||
+                    (Array.isArray(data.invoices) && data.invoices.some(row => row && String(row.customerId ?? row.customerObj?.id ?? row.customer?.id ?? '') === customerId));
+                if (ledgerRows !== null && hasCanonicalLedger) {
+                    const row = ledgerByCustomer.get(customerId);
                     // Invalid ledger rows must never create a misleading debt alert.
                     if (!row || row.invalidRows > 0 || typeof row.closingBalanceCents !== 'bigint') return;
                     if (row.closingBalanceCents <= 0n) return;
