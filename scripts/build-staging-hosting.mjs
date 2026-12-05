@@ -440,7 +440,7 @@ export async function buildStagingHosting(options = {}) {
   stagedHtml = stagedHtml.replace(fleetDebtDurableAnchor,
     fleetDebtDurableAnchor + "\n                window.__ANAS_FLEET_DEBT_ROLLBACK__ = null;");
 
-  const fleetDebtRollbackAnchor = "            } catch (error) {\n                if (hadDebt) customer.debt = oldDebtValue;";
+  const fleetDebtRollbackAnchor = "            } catch (error) {\n                restoreDebtObjectGraph(AppData, debtRollbackSnapshot);";
   if (stagedHtml.split(fleetDebtRollbackAnchor).length - 1 !== 1) {
     throw new Error('Expected exactly one customer-debt rollback catch boundary');
   }
