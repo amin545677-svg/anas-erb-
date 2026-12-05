@@ -343,12 +343,117 @@
     return false;
   }
 
+  const ANAS_ALERT_DEBT_GRACE_DAYS = 30;
+
+  function anasBuildSystemAlerts(target = root) {
+    const data = target.AppData || {};
+    const alerts = [];
+    const products = Array.isArray(data.products) ? data.products : [];
+    const customers = Array.isArray(data.customers) ? data.customers : [];
+    products.forEach((product, index) => {
+      if (!product || typeof product !== 'object' || Array.isArray(product)) return;
+      const stock = Number(product.stock);
+      const rawThreshold = Number(product.minAlert);
+      const threshold = Number.isFinite(rawThreshold) && rawThreshold > 0 ? rawThreshold : 5;
+      if (!Number.isFinite(stock) || stock > threshold) return;
+      const name = String(product.name || 'منتج بدون اسم');
+      const id = product.id == null || String(product.id).trim() === '' ? name + ':' + index : String(product.id);
+      alerts.push({
+        key: 'stock:' + id,
+        type: 'stock',
+        severity: stock <= 0 ? 'critical' : 'warning',
+        title: stock <= 0 ? 'نفاد المخزون' : 'نقص المخزون',
+        message: 'سلعة [' + name + '] متبقي منها ' + stock + ' ' + String(product.unit || '') +
+          ' فقط (حد الطلب: ' + threshold + ').',
+        amount: stock,
+        threshold,
+        productId: product.id ?? null
+      });
+    });
+    const snapshot = anasGetCustomerDebtSnapshot(target);
+    customers.forEach((customer, index) => {
+      if (!customer || typeof customer !== 'object' || Array.isArray(customer)) return;
+      const state = anasGetCustomerEffectiveDebt(customer, snapshot, target);
+      if (!state.valid || state.cents <= 0n) return;
+      const rawDate = customer.debtDate;
+      if (rawDate === null || rawDate === undefined || String(rawDate).trim() === '') return;
+      const stamp = new Date(rawDate).getTime();
+      if (!Number.isFinite(stamp)) return;
+      const days = Math.max(0, Math.floor((Date.now() - stamp) / 86400000));
+      if (days <= ANAS_ALERT_DEBT_GRACE_DAYS) return;
+      const name = String(customer.name || 'عميل بدون اسم');
+      const id = customer.id == null || String(customer.id).trim() === '' ? name + ':' + index : String(customer.id);
+      const amount = anasFormatCustomerDebtCents(state.cents);
+      alerts.push({
+        key: 'debt:' + id,
+        type: 'debt',
+        severity: days > 90 ? 'critical' : 'warning',
+        title: 'ديون متأخرة',
+        message: 'العميل [' + name + '] متبقي عليه ' + amount + ' منذ ' + days + ' يوم.',
+        amount,
+        amountCents: state.cents,
+        days,
+        customerId: customer.id ?? null
+      });
+    });
+    return alerts;
+  }
+
+  function updateSystemAlertBadge(target, alerts) {
+    const count = Array.isArray(alerts) ? alerts.length : 0;
+    const badge = target.document && target.document.getElementById('notifBadgeCount');
+    if (badge) {
+      badge.textContent = String(count);
+      badge.innerText = String(count);
+      badge.hidden = count === 0;
+      if (badge.style) badge.style.display = count > 0 ? 'block' : 'none';
+      if (typeof badge.setAttribute === 'function') badge.setAttribute('aria-label', count ? 'عدد التنبيهات: ' + count : 'لا توجد تنبيهات');
+      const button = typeof badge.closest === 'function' ? badge.closest('button') : null;
+      if (button && typeof button.setAttribute === 'function') button.setAttribute('aria-label', count ? 'التنبيهات، عدد التنبيهات: ' + count : 'التنبيهات');
+    }
+    const dashboardBadge = target.document && target.document.getElementById('dashboardAlertBadge');
+    if (dashboardBadge) {
+      dashboardBadge.textContent = String(count);
+      dashboardBadge.hidden = count === 0;
+    }
+    return count;
+  }
+
+  function checkSystemAlerts(target = root) {
+    const alerts = anasBuildSystemAlerts(target);
+    updateSystemAlertBadge(target, alerts);
+    return alerts;
+  }
+
+  function renderAlertsList(target = root) {
+    const alerts = anasBuildSystemAlerts(target);
+    updateSystemAlertBadge(target, alerts);
+    const container = target.document && target.document.getElementById('alertModalMessageList');
+    if (!container) return alerts;
+    if (typeof container.setAttribute === 'function') container.setAttribute('aria-live', 'polite');
+    if (!alerts.length) {
+      container.innerHTML = '<p style="text-align:center;color:#64748b;">لا يوجد تنبيهات حالياً</p>';
+      return alerts;
+    }
+    container.innerHTML = alerts.map(alert => {
+      const title = escapeCustomerDebtHtml(alert.title);
+      const message = escapeCustomerDebtHtml(alert.message);
+      const color = alert.severity === 'critical' ? '#dc2626' : '#b45309';
+      return '<div role="listitem" style="padding:8px 0;border-bottom:1px solid var(--border-color,#e2e8f0);font-size:12px">' +
+        '<strong style="color:' + color + '">' + title + '</strong><div>' + message + '</div></div>';
+    }).join('');
+    return alerts;
+  }
+
   function installCustomerMutationGuards(target = root) {
     if (!target || target.__ANAS_CUSTOMER_MUTATION_GUARDS_INSTALLED__) return false;
     target.__ANAS_CUSTOMER_MUTATION_GUARDS_INSTALLED__ = true;
     target.anasGetCustomerDebtSnapshot = () => anasGetCustomerDebtSnapshot(target);
     target.anasGetCustomerEffectiveDebt = (customer, snapshot) => anasGetCustomerEffectiveDebt(customer, snapshot || anasGetCustomerDebtSnapshot(target), target);
     target.anasFormatCustomerDebtCents = anasFormatCustomerDebtCents;
+    target.anasBuildSystemAlerts = () => anasBuildSystemAlerts(target);
+    target.checkSystemAlerts = () => checkSystemAlerts(target);
+    target.renderAlertsList = () => renderAlertsList(target);
 
     if (typeof target.renderCustomersDebts === 'function' && !target.renderCustomersDebts.__anasLedgerWrapped) {
       const original = target.renderCustomersDebts;
@@ -540,6 +645,9 @@
     anasGetCustomerDebtSnapshot,
     anasGetCustomerEffectiveDebt,
     anasFormatCustomerDebtCents,
+    anasBuildSystemAlerts,
+    checkSystemAlerts,
+    renderAlertsList,
     installCustomerMutationGuards
   });
   Object.assign(root, api);
