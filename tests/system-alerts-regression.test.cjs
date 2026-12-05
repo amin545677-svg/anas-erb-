@@ -119,7 +119,7 @@ test('canonical ledger settlement suppresses stale positive customer debt summar
 test('invalid canonical customer ledger rows fail closed and do not produce debt alerts', () => {
   const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
   const alerts = calculate({ customers: [
-    { id: 'c1', name: 'Customer', debt: 900, debtDate: oldDate }
+    { id: 'c1', name: 'Customer', ledgerVersion: 2, debt: 900, debtDate: oldDate }
   ] }, [
     { customerId: 'c1', closingBalanceCents: 90000n, invalidRows: 1, missingDateRows: 0 }
   ]);
