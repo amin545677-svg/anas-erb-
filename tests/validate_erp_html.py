@@ -580,20 +580,32 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
     else:
         print("PASS: user warehouse assignment fails closed on malformed warehouse lists")
 
-    # Imported product/customer names must be escaped in alert HTML; user names must use textContent.
-    alert_and_badge_guards = [
-        "const productName = anasEscapeHTML(String(p.name || 'منتج بدون اسم'));",
-        "const customerName = anasEscapeHTML(String(c.name || 'عميل بدون اسم'));",
-        "Number.isFinite(stockValue) && stockValue <= (Number(p.minAlert) || 5)",
-        "Number.isFinite(debt) && debt > 0 && days > 30",
-        "document.getElementById('topUserQuickBadge').textContent = '👑 ' + String(cur?.name ?? '');",
-        "document.getElementById('drawerUserName').textContent = String(cur?.name ?? '');",
+    # Validate the current single-source alert calculation and HTML sink, not obsolete inline variable names.
+    alert_start = source.find("function anasBuildSystemAlerts()")
+    alert_end = source.find("function checkSystemAlerts()", alert_start)
+    alert_block = source[alert_start:alert_end] if alert_start >= 0 and alert_end > alert_start else ""
+    renderer_start = source.find("function renderAlertsList(precomputedAlerts)")
+    renderer_end = source.find("function refreshSystemAlerts", renderer_start)
+    alert_renderer = source[renderer_start:renderer_end] if renderer_start >= 0 and renderer_end > renderer_start else ""
+    alert_guards = [
+        ("if (stock === null) return;", "invalid stock must not become a zero-stock alert"),
+        ("if (stock > minimum) return;", "stock alerts must honor the configured threshold"),
+        ("if (debt === null || debt <= 0) return;", "only valid positive customer debt can alert"),
+        ("if (days === null || days <= ANAS_ALERT_DEBT_GRACE_DAYS) return;", "overdue alerts require a valid date older than the grace period"),
+        ("const name = String(product.name || 'منتج بدون اسم');", "product alert names remain data until rendered"),
+        ("const name = String(customer.name || 'عميل بدون اسم');", "customer alert names remain data until rendered"),
     ]
-    for guard in alert_and_badge_guards:
-        if guard not in source:
-            errors.append("alert/user-badge safety guard is missing: " + guard)
-    if not any("alert/user-badge safety guard is missing:" in error for error in errors):
-        print("PASS: alert names are escaped and user badge is rendered as text")
+    for guard, description in alert_guards:
+        if guard not in alert_block:
+            errors.append("system alert calculation guard is missing: " + description)
+    if "escape(item.name)" not in alert_renderer or "escape(item.title)" not in alert_renderer or "escape(item.detail)" not in alert_renderer:
+        errors.append("system alert HTML renderer must escape untrusted names, titles and details")
+    if "document.getElementById('topUserQuickBadge').textContent = '👑 ' + String(cur?.name ?? '');" not in source:
+        errors.append("top user badge must render names through textContent")
+    if "document.getElementById('drawerUserName').textContent = String(cur?.name ?? '');" not in source:
+        errors.append("drawer user name must render through textContent")
+    if not any("system alert calculation guard is missing:" in error or "system alert HTML renderer" in error for error in errors):
+        print("PASS: current system alerts validate stock/debt and escape untrusted content")
 
     # Z report output is an HTML sink; escape configurable metadata and normalize cash before rendering.
     z_report_guards = [
