@@ -72,3 +72,34 @@ test('customer collection history returns a sorted copy and never mutates the so
   assert.deepEqual(movements, before);
   assert.notEqual(selected, movements);
 });
+
+test('debt filter updates shared state, active styling and accessible button state', () => {
+  const previous = {
+    document: globalThis.document,
+    render: globalThis.renderCustomerDirectory,
+    filter: globalThis.anasCustomerDirectoryDebtFilter
+  };
+  const buttons = ['all', 'debt', 'clear'].map(value => ({
+    value, pressed: '', style: {}, active: false,
+    getAttribute(name) { return name === 'data-customer-debt-filter' ? this.value : null; },
+    setAttribute(name, next) { if (name === 'aria-pressed') this.pressed = next; },
+    classList: { toggle(name, state) { if (name === 'active') this.active = state; } }
+  }));
+  let renders = 0;
+  try {
+    globalThis.document = { querySelectorAll: selector => selector === '[data-customer-debt-filter]' ? buttons : [] };
+    globalThis.renderCustomerDirectory = () => { renders++; };
+    assert.equal(debt.setCustomerDirectoryDebtFilter('debt'), true);
+    assert.equal(globalThis.anasCustomerDirectoryDebtFilter, 'debt');
+    assert.equal(buttons.filter(button => button.active).length, 1);
+    assert.equal(buttons.find(button => button.value === 'debt').pressed, 'true');
+    assert.equal(buttons.find(button => button.value === 'all').pressed, 'false');
+    assert.equal(renders, 1);
+    assert.equal(debt.setCustomerDirectoryDebtFilter('unknown'), false);
+    assert.equal(renders, 1, 'unknown filter must not trigger a render');
+  } finally {
+    if (previous.document === undefined) delete globalThis.document; else globalThis.document = previous.document;
+    if (previous.render === undefined) delete globalThis.renderCustomerDirectory; else globalThis.renderCustomerDirectory = previous.render;
+    if (previous.filter === undefined) delete globalThis.anasCustomerDirectoryDebtFilter; else globalThis.anasCustomerDirectoryDebtFilter = previous.filter;
+  }
+});
