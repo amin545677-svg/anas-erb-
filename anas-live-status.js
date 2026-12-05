@@ -163,8 +163,9 @@
       return parsed.getFullYear()+'-'+String(parsed.getMonth()+1).padStart(2,'0')+'-'+String(parsed.getDate()).padStart(2,'0');
     };
     const inRange=row=>{const day=dayOf(row);if(!day)return !from&&!to;return(!from||day>=from)&&(!to||day<=to);};
-    const cancelled=invoice=>!!(invoice&&(invoice.cancelled||invoice.isCancelled||invoice.reversed||
-      ['cancelled','canceled','void','voided'].includes(String(invoice.status||'').toLowerCase())));
+    const cancelled=invoice=>!!(invoice&&(invoice.cancelled||invoice.isCancelled||invoice.reversed||invoice.approved===false||
+      invoice.isApproved===false||invoice.posted===false||invoice.financiallyPosted===false||
+      ['cancelled','canceled','void','voided','draft','pending','awaiting_approval','unconfirmed'].includes(String(invoice.status||'').toLowerCase())));
     const invoiceId=invoice=>String((invoice&&(invoice.id??invoice.invoiceId))??'');
     const invoiceClientId=invoice=>String((invoice&&(invoice.customerId??invoice.clientId??invoice.customerObj?.id??invoice.customer?.id??invoice.client?.id))??'');
     const invoiceById=new Map(invoices.map(invoice=>[invoiceId(invoice),invoice]).filter(([id])=>id));
