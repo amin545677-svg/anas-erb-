@@ -11006,7 +11006,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                     days
                 });
             });
-            return alerts;
+            return Array.from(new Map(alerts.map(alert => [alert.key, alert])).values());
         }
 
         function checkSystemAlerts() {
