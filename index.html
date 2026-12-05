@@ -7433,9 +7433,11 @@ function renderPurchasesTable() {
                 const movementId = 'CASH-EXP-' + expenseId;
                 if (AppData.cashMovements.some(row => String(row.id ?? '') === movementId)) throw new Error('تعارض معرّف حركة المصروف في سجل الصندوق.');
                 AppData.cashMovements.push({
-                    id: movementId, balanceBeforeCentimes: previousBalanceCents + openingBalanceCents,
+                    id: movementId, idempotencyKey: 'EXPENSE:' + expenseId,
+                    balanceBeforeCentimes: previousBalanceCents + openingBalanceCents,
                     balanceAfterCentimes: nextBalanceCents, referenceType: 'expense', referenceId: expenseId,
-                    type: 'subtract', amount: amt, description: desc, date: new Date().toISOString(),
+                    type: 'subtract', paymentChannel: 'cash', cashImpact: true,
+                    amount: amt, description: 'مصروف نقدي: ' + desc, date: new Date().toISOString(),
                     userId: AppData.currentUser && AppData.currentUser.id != null ? String(AppData.currentUser.id) : null,
                     userName: AppData.currentUser && AppData.currentUser.name ? String(AppData.currentUser.name) : 'غير محدد'
                 });
