@@ -57,3 +57,16 @@ test('alerts are empty when stock is healthy and all customer balances are settl
     customers: [{ id: 'c', name: 'Customer', debt: 0 }]
   }).length, 0);
 });
+
+test('duplicate records with the same stable identity produce one alert', () => {
+  const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
+  const alerts = calculate({ products: [
+    { id: 'same-product', name: 'Tea', stock: 1, minAlert: 5 },
+    { id: 'same-product', name: 'Tea duplicate row', stock: 0, minAlert: 5 }
+  ], customers: [
+    { id: 'same-customer', name: 'Customer', debt: 100, debtDate: oldDate },
+    { id: 'same-customer', name: 'Customer duplicate row', debt: 200, debtDate: oldDate }
+  ] });
+  assert.equal(alerts.length, 2);
+  assert.deepEqual(Array.from(alerts, x => x.key), ['stock:same-product', 'debt:same-customer']);
+});
