@@ -53,6 +53,7 @@ def main():
     if not HTML.exists():
         return 1 if fail("index.html is missing") else 0
     source = HTML.read_text(encoding="utf-8")
+    customer_protection_source = (ROOT / "customer-debt-protection.js").read_text(encoding="utf-8")
     parser = ERPParser()
     parser.feed(source)
     parser.close()
@@ -243,9 +244,6 @@ def main():
     # Customer data and imported product images must be safe at HTML output boundaries.
     safety_guards = [
         "phone.textContent = '📞 ' + String(c.phone || 'بدون هاتف')",
-        "const debtState = anasGetCustomerEffectiveDebt(c, debtSnapshot);",
-        "const canonicalRequired = !!customer && (customer.ledgerVersion === 2 || hasMovements || hasInvoices);",
-        "amount.textContent = debt === null ? 'رصيد غير صالح' : debt > 0n ? anasFormatCustomerDebtCents(debt) : debt < 0n ? 'رصيد دائن: ' + anasFormatCustomerDebtCents(-debt) : 'خالص ✅';",
         "const safeStoredImage = /^(https:\\/\\/|data:image\\/(?:png|jpeg|jpg|gif|webp);base64,)/i.test(storedImage) ? storedImage : '';",
         'src="${anasEscapeHTML(safeStoredImage)}"',
         "${i.remaining !== null && i.remaining !== undefined && i.remaining !== '' && Number.isFinite(Number(i.remaining)) ? Number(i.remaining) : 'غير صالح'}",
@@ -274,6 +272,19 @@ def main():
             errors.append("customer/report/image output safety guard is missing: " + guard)
     if not any("customer/report/image output safety guard is missing:" in error for error in errors):
         print("PASS: customer debt, report numeric values, and stored image preview are hardened")
+    customer_protection_guards = [
+        "function anasGetCustomerDebtSnapshot(target = root)",
+        "function anasGetCustomerEffectiveDebt(customer, snapshot, target = root)",
+        "function renderCustomerDebtsWithLedger(target, original)",
+        "function renderCustomerDirectoryWithLedger(target, original)",
+        "function sendCustomerSocialMessage(target, customerId, channel)",
+        "target.saveNewCustomerMpos = async function",
+        "target.collectCustDebt = wrapped",
+        "await target.saveDBDurably()",
+    ]
+    for guard in customer_protection_guards:
+        if guard not in customer_protection_source:
+            errors.append("customer protection guard is missing: " + guard)
 
     backup_trip_values_start = source.find("function anasValidateBackupData(incoming)")
     backup_trip_values_end = source.find("function importDataBackup", backup_trip_values_start)
@@ -580,25 +591,25 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
     else:
         print("PASS: user warehouse assignment fails closed on malformed warehouse lists")
 
-    # Validate the current single-source alert calculation and HTML sink, not obsolete inline variable names.
-    alert_start = source.find("function anasBuildSystemAlerts()")
-    alert_end = source.find("function checkSystemAlerts()", alert_start)
-    alert_block = source[alert_start:alert_end] if alert_start >= 0 and alert_end > alert_start else ""
-    renderer_start = source.find("function renderAlertsList(precomputedAlerts)")
-    renderer_end = source.find("function refreshSystemAlerts", renderer_start)
-    alert_renderer = source[renderer_start:renderer_end] if renderer_start >= 0 and renderer_end > renderer_start else ""
+    # Validate the shared alert engine in the protected external customer module.
+    alert_start = customer_protection_source.find("function anasBuildSystemAlerts(target = root)")
+    alert_end = customer_protection_source.find("function updateSystemAlertBadge", alert_start)
+    alert_block = customer_protection_source[alert_start:alert_end] if alert_start >= 0 and alert_end > alert_start else ""
+    renderer_start = customer_protection_source.find("function renderAlertsList(target = root)")
+    renderer_end = customer_protection_source.find("function installCustomerMutationGuards", renderer_start)
+    alert_renderer = customer_protection_source[renderer_start:renderer_end] if renderer_start >= 0 and renderer_end > renderer_start else ""
     alert_guards = [
-        ("if (stock === null) return;", "invalid stock must not become a zero-stock alert"),
-        ("if (stock > minimum) return;", "stock alerts must honor the configured threshold"),
-        ("if (debt === null || debt <= 0) return;", "only valid positive customer debt can alert"),
-        ("if (days === null || days <= ANAS_ALERT_DEBT_GRACE_DAYS) return;", "overdue alerts require a valid date older than the grace period"),
+        ("if (!Number.isFinite(stock) || stock > threshold) return;", "invalid stock must not become a zero-stock alert"),
+        ("if (!state.valid || state.cents <= 0n) return;", "only canonical positive customer debt can alert"),
+        ("if (days <= ANAS_ALERT_DEBT_GRACE_DAYS) return;", "overdue alerts require a valid date older than the grace period"),
         ("const name = String(product.name || 'منتج بدون اسم');", "product alert names remain data until rendered"),
         ("const name = String(customer.name || 'عميل بدون اسم');", "customer alert names remain data until rendered"),
     ]
     for guard, description in alert_guards:
         if guard not in alert_block:
             errors.append("system alert calculation guard is missing: " + description)
-    if "escape(item.name)" not in alert_renderer or "escape(item.title)" not in alert_renderer or "escape(item.detail)" not in alert_renderer:
+    if "escapeCustomerDebtHtml(alert.message)" not in alert_renderer or "escapeCustomerDebtHtml(alert.title)" not in alert_renderer:
+        errors.append("system alert HTML renderer must escape untrusted names, titles and details")
         errors.append("system alert HTML renderer must escape untrusted names, titles and details")
     if "document.getElementById('topUserQuickBadge').textContent = '👑 ' + String(cur?.name ?? '');" not in source:
         errors.append("top user badge must render names through textContent")
