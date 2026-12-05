@@ -8355,6 +8355,18 @@ function anasFormatCustomerDebtCents(cents) {
             }, 100);
         }
 
+        function setCustomerDirectoryDebtFilter(filter) {
+            const allowed = ['all', 'debt', 'clear'];
+            if (!allowed.includes(filter)) return false;
+            window.anasCustomerDirectoryDebtFilter = filter;
+            document.querySelectorAll('[data-customer-debt-filter]').forEach(button => {
+                const active = button.getAttribute('data-customer-debt-filter') === filter;
+                button.classList.toggle('active', active);
+                button.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            renderCustomerDirectory();
+            return true;
+        }
         function renderCustomerDirectory() {
             const box = document.getElementById('customerDirectoryList');
             if (!box) return;
