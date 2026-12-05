@@ -140,7 +140,7 @@ function buildDailyCashClosing(cashMovements,day,actualClosingCash){
 const originalSubmitCashOperation=root.submitCashOperation;
 if(typeof originalSubmitCashOperation==='function'){
  const storageKey='ANAS_CASH_OPERATION_REQUEST_V1',clear=()=>{try{root.localStorage?.removeItem(storageKey);}catch(_){}};
- ['cashAmountInput','cashDescInput','optAddCash','optSubtractCash'].forEach(id=>{const el=root.document&&root.document.getElementById(id);if(el)el.addEventListener(id.startsWith('opt')?'click':'input',clear);});
+ ['cashAmountInput','cashDescInput','optAddCash','optSubCash'].forEach(id=>{const el=root.document&&root.document.getElementById(id);if(el)el.addEventListener(id.startsWith('opt')?'click':'input',clear);});
  root.submitCashOperation=async function(){
   const amount=root.document?.getElementById('cashAmountInput'),desc=root.document?.getElementById('cashDescInput'),add=root.document?.getElementById('optAddCash')?.classList?.contains('active');
   const cents=parseCashCentimes(String(amount?.value??'').trim().replace(',','.'));if(cents===null||cents<=0)return originalSubmitCashOperation.apply(this,arguments);
