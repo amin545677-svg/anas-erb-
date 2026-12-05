@@ -70,3 +70,24 @@ test('duplicate records with the same stable identity produce one alert', () => 
   assert.equal(alerts.length, 2);
   assert.deepEqual(Array.from(alerts, x => x.key), ['stock:same-product', 'debt:same-customer']);
 });
+
+test('malformed records and invalid balances are ignored without inventing zero stock or debt', () => {
+  const alerts = calculate({
+    products: [null, [], { id: 'bad-stock', name: 'Bad', stock: 'x', minAlert: 2 }, { id: 'valid-zero', name: 'Empty', stock: 0, minAlert: 0 }],
+    customers: [null, [], { id: 'bad-debt', name: 'Bad debt', debt: 'x', debtDate: new Date(Date.now() - 40 * 86400000).toISOString() }, { id: 'no-date', name: 'No date', debt: 50 }]
+  });
+  assert.deepEqual(alerts.map(item => item.key), ['stock:valid-zero']);
+});
+
+test('untrusted product and customer names remain data and are escaped at the alert HTML output boundary', () => {
+  const alerts = calculate({
+    products: [{ id: 'xss-product', name: '<img src=x onerror=alert(1)>', stock: 0, minAlert: 0 }],
+    customers: [{ id: 'xss-customer', name: '<svg onload=alert(1)>', debt: 10, debtDate: new Date(Date.now() - 40 * 86400000).toISOString() }]
+  });
+  assert.equal(alerts.length, 2);
+  assert.ok(alerts.every(item => item.name.includes('<') && item.name.includes('>')));
+  const rendererStart = html.indexOf('function renderAlertsList(precomputedAlerts)');
+  const rendererEnd = html.indexOf('function refreshSystemAlerts', rendererStart);
+  const renderer = html.slice(rendererStart, rendererEnd);
+  assert.ok(renderer.includes('escape(item.name)'), 'alert renderer must HTML-escape names at the output boundary');
+});
