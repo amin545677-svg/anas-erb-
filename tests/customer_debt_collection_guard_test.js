@@ -502,4 +502,39 @@ console.log('PASS: failed customer collection explicitly reports an unconfirmed 
   assert.ok(html.slice(editStart, editEnd).includes('matches.length !== 1'), 'customer edit must reject missing or duplicate identities');
 }
 console.log('PASS: customer directory flags malformed records, invalid balances and unsafe totals; edit rejects ambiguous identities');
+
+{
+  const ageStart = html.indexOf('function getDebtAgeDays(debtDate)');
+  const ageEnd = html.indexOf('function sendSocialMsg(cId, channel)', ageStart);
+  assert.ok(ageStart >= 0 && ageEnd > ageStart, 'customer debt age parser must be isolatable');
+  class FixedAgeDate extends Date { static now() { return fixedNow; } }
+  const ageContext = { Date: FixedAgeDate, Math, Number, String };
+  vm.createContext(ageContext);
+  vm.runInContext(html.slice(ageStart, ageEnd) + '\nthis.getDebtAgeDays = getDebtAgeDays;', ageContext);
+  assert.equal(ageContext.getDebtAgeDays(''), null, 'missing debt date must not appear as zero days');
+  assert.equal(ageContext.getDebtAgeDays('not-a-date'), null, 'invalid debt date must not become NaN days');
+  assert.equal(ageContext.getDebtAgeDays(new Date(fixedNow - 31 * 86400000).toISOString()), 31);
+  assert.equal(ageContext.getDebtAgeDays(new Date(fixedNow + 86400000).toISOString()), 0, 'future date must not produce negative age');
+}
+console.log('PASS: customer debt age distinguishes missing/invalid dates from valid zero-day dates');
+
+{
+  const sendStart = html.indexOf('function sendSocialMsg(cId, channel)');
+  const sendEnd = html.indexOf('function ', sendStart + 20);
+  assert.ok(sendStart >= 0 && sendEnd > sendStart, 'customer message handler must be isolatable');
+  const alerts = [];
+  let opened = 0;
+  const context = {
+    AppData: { customers: [{ id: 'DUP', name: 'A', debt: 10 }, { id: 'DUP', name: 'B', debt: 20 }], storeConfig: { name: 'Test' } },
+    window: { open() { opened++; } }, alert: message => alerts.push(String(message)),
+    anasToCents: value => Math.round(Number(value) * 100), anasCentsToCurrency: value => value / 100,
+    Number, String, Object, Array, encodeURIComponent
+  };
+  vm.createContext(context);
+  vm.runInContext(html.slice(sendStart, sendEnd) + '\nthis.sendSocialMsg = sendSocialMsg;', context);
+  assert.equal(context.sendSocialMsg('DUP', 'messenger'), false, 'duplicate customer IDs must block outbound statements');
+  assert.equal(opened, 0, 'ambiguous customer must not open a messaging destination');
+  assert.ok(alerts.some(message => message.includes('مكرر')), 'operator must be told the customer identity is ambiguous');
+}
+console.log('PASS: customer messaging rejects duplicate IDs before opening external channels');
 })().catch(error => { console.error(error); process.exitCode = 1; });
