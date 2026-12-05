@@ -7662,7 +7662,12 @@ function anasGetCustomerDebtSnapshot() {
     try {
         const rows = builder(AppData || {}, { from: '', to: '' }, window.reportParseDate);
         if (!Array.isArray(rows)) throw new Error('نتيجة مصادقة دفتر العملاء غير صالحة.');
-        const byId = new Map(), duplicateIds = new Set();
+        const byId = new Map(), duplicateIds = new Set(), seenCustomerIds = new Set();
+        for (const customer of (Array.isArray(AppData?.customers) ? AppData.customers : [])) {
+            const id = customer && customer.id != null ? String(customer.id).trim() : '';
+            if (!id) continue;
+            if (seenCustomerIds.has(id)) duplicateIds.add(id); else seenCustomerIds.add(id);
+        }
         for (const row of rows) {
             if (!row || row.customerId === undefined || row.customerId === null || String(row.customerId).trim() === '') continue;
             const id = String(row.customerId);
