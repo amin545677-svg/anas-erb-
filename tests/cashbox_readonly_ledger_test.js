@@ -253,5 +253,5 @@ test('cash and expense entry paths reject fractions smaller than one centime', (
   const { parseCashCentimes } = require('../cashbox-readonly-ledger.js');
   assert.equal(parseCashCentimes('1.005'), null);
   assert.equal(parseCashCentimes('1.01'), 101);
-  assert.equal((html.match(/window\.anasParseCashCentimes\(rawAmount\)/g) || []).length, 2);
+  assert.equal((html.match(/globalThis\.anasParseCashCentimes\(rawAmount\)/g) || []).length, 2);
 });
