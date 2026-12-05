@@ -151,7 +151,7 @@ test('alert refresh hooks recompute badges after durable writes and app hydratio
     anasToCents: value => Math.round(Number(value) * 100),
     console
   };
-  debt.installCustomerMutationGuards(target);
+  alerts.installCustomerMutationGuards(target);
   assert.equal(badge.hidden, true);
   target.AppData.products[0].stock = 2;
   assert.equal(target.saveDB(), true);
