@@ -17,6 +17,7 @@ on:
       - "sw.js"
       - "tests/validate_erp_html.py"
       - "tests/system-alerts-regression.test.cjs"
+      - "customer-debt-protection.js"
       - "reverse-ledger/**"
       - "tests/reverse_ledger_primitives.test.js"
       - "tests/reverse_ledger_authorization.test.js"
@@ -36,6 +37,8 @@ on:
       - "manifest.webmanifest"
       - "sw.js"
       - "tests/validate_erp_html.py"
+      - "tests/system-alerts-regression.test.cjs"
+      - "customer-debt-protection.js"
       - ".github/workflows/anas-erp-html-checks.yml"
 
 permissions:

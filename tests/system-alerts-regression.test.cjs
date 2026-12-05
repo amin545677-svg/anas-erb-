@@ -124,3 +124,46 @@ test('customer alerts reject duplicate customer IDs and invalid dates', () => {
   ] });
   assert.equal(result.length, 0);
 });
+
+test('alert refresh hooks recompute badges after durable writes and app hydration/commit events', async () => {
+  const listeners = new Map();
+  const badge = { textContent: '', innerText: '', hidden: true, style: {}, setAttribute() {}, closest() { return null; } };
+  const modal = { classList: { contains: () => true } };
+  const stamp = { textContent: '' };
+  const container = { innerHTML: '', setAttribute() {} };
+  const document = {
+    readyState: 'complete',
+    visibilityState: 'visible',
+    getElementById(id) {
+      return id === 'notifBadgeCount' ? badge :
+        id === 'alertModal' ? modal :
+        id === 'alertLastUpdated' ? stamp :
+        id === 'alertModalMessageList' ? container : null;
+    },
+    addEventListener(name, fn) { listeners.set('document:' + name, fn); }
+  };
+  const target = {
+    AppData: { products: [{ id: 'tea', name: 'Tea', stock: 8, minAlert: 5 }], customers: [] },
+    document,
+    addEventListener(name, fn) { listeners.set('window:' + name, fn); },
+    saveDB() { return true; },
+    async saveDBDurably() { return true; },
+    anasToCents: value => Math.round(Number(value) * 100),
+    console
+  };
+  debt.installCustomerMutationGuards(target);
+  assert.equal(badge.hidden, true);
+  target.AppData.products[0].stock = 2;
+  assert.equal(target.saveDB(), true);
+  assert.equal(badge.textContent, '1');
+  assert.match(container.innerHTML, /نقص المخزون/);
+  target.AppData.products[0].stock = 9;
+  assert.equal(await target.saveDBDurably(), true);
+  assert.equal(badge.hidden, true);
+  assert.match(container.innerHTML, /لا يوجد تنبيهات حالياً/);
+  target.AppData.products[0].stock = 0;
+  listeners.get('document:anas:storage-hydrated')();
+  assert.equal(badge.textContent, '1');
+  assert.equal(target.refreshSystemAlerts().length, 1);
+  assert.match(stamp.textContent, /آخر تحديث:/);
+});

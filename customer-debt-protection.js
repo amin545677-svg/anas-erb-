@@ -452,6 +452,19 @@
     return alerts;
   }
 
+  function refreshSystemAlerts(target = root) {
+    const alerts = checkSystemAlerts(target);
+    const modal = target.document && target.document.getElementById('alertModal');
+    const isOpen = !!(modal && modal.classList && typeof modal.classList.contains === 'function' && modal.classList.contains('active'));
+    if (isOpen) renderAlertsList(target);
+    const stamp = target.document && target.document.getElementById('alertLastUpdated');
+    if (stamp) {
+      const now = new Date();
+      stamp.textContent = 'آخر تحديث: ' + now.toLocaleTimeString('fr-DZ', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+    return alerts;
+  }
+
   function installCustomerMutationGuards(target = root) {
     if (!target || target.__ANAS_CUSTOMER_MUTATION_GUARDS_INSTALLED__) return false;
     target.__ANAS_CUSTOMER_MUTATION_GUARDS_INSTALLED__ = true;
@@ -468,14 +481,40 @@
     target.anasBuildSystemAlerts = () => anasBuildSystemAlerts(target);
     target.checkSystemAlerts = () => checkSystemAlerts(target);
     target.renderAlertsList = () => renderAlertsList(target);
+    target.refreshSystemAlerts = () => refreshSystemAlerts(target);
     if (target.document && typeof target.document.addEventListener === 'function') {
-      if (target.document.readyState === 'loading') target.document.addEventListener('DOMContentLoaded', () => checkSystemAlerts(target), { once: true });
-      else checkSystemAlerts(target);
+      if (target.document.readyState === 'loading') target.document.addEventListener('DOMContentLoaded', () => refreshSystemAlerts(target), { once: true });
+      else refreshSystemAlerts(target);
       target.document.addEventListener('visibilitychange', () => {
-        if (target.document.visibilityState !== 'hidden') checkSystemAlerts(target);
+        if (target.document.visibilityState !== 'hidden') refreshSystemAlerts(target);
+      });
+      ['anas:storage-hydrated', 'anas:storage-committed', 'anas:appdata-updated'].forEach(eventName => {
+        target.document.addEventListener(eventName, () => refreshSystemAlerts(target));
       });
     }
-    if (typeof target.addEventListener === 'function') target.addEventListener('focus', () => checkSystemAlerts(target));
+    if (typeof target.addEventListener === 'function') {
+      ['focus', 'online', 'storage'].forEach(eventName => target.addEventListener(eventName, () => refreshSystemAlerts(target)));
+    }
+    const originalSaveDB = target.saveDB;
+    if (typeof originalSaveDB === 'function' && !originalSaveDB.__anasAlertRefreshWrapped) {
+      const wrappedSaveDB = function (...args) {
+        const result = originalSaveDB.apply(this, args);
+        if (result === true) refreshSystemAlerts(target);
+        return result;
+      };
+      wrappedSaveDB.__anasAlertRefreshWrapped = true;
+      target.saveDB = wrappedSaveDB;
+    }
+    const originalSaveDBDurably = target.saveDBDurably;
+    if (typeof originalSaveDBDurably === 'function' && !originalSaveDBDurably.__anasAlertRefreshWrapped) {
+      const wrappedSaveDBDurably = async function (...args) {
+        const result = await originalSaveDBDurably.apply(this, args);
+        if (result === true) refreshSystemAlerts(target);
+        return result;
+      };
+      wrappedSaveDBDurably.__anasAlertRefreshWrapped = true;
+      target.saveDBDurably = wrappedSaveDBDurably;
+    }
 
     if (typeof target.renderCustomersDebts === 'function' && !target.renderCustomersDebts.__anasLedgerWrapped) {
       const original = target.renderCustomersDebts;
@@ -746,6 +785,7 @@
     anasBuildSystemAlerts,
     checkSystemAlerts,
     renderAlertsList,
+    refreshSystemAlerts,
     installCustomerMutationGuards
   });
   Object.assign(root, api);
