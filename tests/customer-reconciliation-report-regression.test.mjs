@@ -214,3 +214,15 @@ test('Node: customer reconciliation falls through an invalid preferred date to a
  assert.equal(customer.periodCreditCents,125n);
  assert.equal(customer.closingBalanceCents,-125n);
 });
+
+test('5. Draft, pending, unconfirmed and explicitly unposted invoices never inflate customer debt', () => {
+ const data={customers:[{id:'DRAFT-CUSTOMER',name:'عميل مسودات'}],invoices:[
+  {id:'POSTED-1',customerId:'DRAFT-CUSTOMER',total:20,paid:0,status:'POSTED',date:'2026-02-02'},
+  {id:'DRAFT-1',customerId:'DRAFT-CUSTOMER',total:100,paid:0,status:'DRAFT',date:'2026-02-03'},
+  {id:'PENDING-1',customerId:'DRAFT-CUSTOMER',total:200,paid:0,status:'PENDING',date:'2026-02-04'},
+  {id:'UNPOSTED-1',customerId:'DRAFT-CUSTOMER',total:300,paid:0,financiallyPosted:false,date:'2026-02-05'}
+ ],clientMovements:[],returns:[]};
+ const row=reconciliationRows(data).find(r=>r.customerId==='DRAFT-CUSTOMER');
+ assert.equal(row.periodDebitCents,2000n);
+ assert.equal(row.closingBalanceCents,2000n);
+});
