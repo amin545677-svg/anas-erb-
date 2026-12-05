@@ -7656,16 +7656,59 @@ function renderPurchasesTable() {
             }
         }
 
-        function renderCustomersDebts() {
+function anasGetCustomerDebtSnapshot() {
+    const builder = typeof window !== 'undefined' ? window.anasBuildCustomerReconciliationRows : null;
+    if (typeof builder !== 'function') return { available: false, failed: false, byId: new Map(), duplicateIds: new Set() };
+    try {
+        const rows = builder(AppData || {}, { from: '', to: '' }, window.reportParseDate);
+        if (!Array.isArray(rows)) throw new Error('نتيجة مصادقة دفتر العملاء غير صالحة.');
+        const byId = new Map(), duplicateIds = new Set();
+        for (const row of rows) {
+            if (!row || row.customerId === undefined || row.customerId === null || String(row.customerId).trim() === '') continue;
+            const id = String(row.customerId);
+            if (byId.has(id)) duplicateIds.add(id); else byId.set(id, row);
+        }
+        return { available: true, failed: false, byId, duplicateIds };
+    } catch (error) {
+        console.error('ANAS customer debt snapshot failed closed:', error);
+        return { available: true, failed: true, byId: new Map(), duplicateIds: new Set() };
+    }
+}
+function anasGetCustomerEffectiveDebt(customer, snapshot) {
+    if (snapshot && snapshot.available) {
+        const id = customer && customer.id != null ? String(customer.id) : '';
+        const row = id && snapshot.byId.get(id);
+        if (snapshot.failed || !row || snapshot.duplicateIds.has(id) || Number(row.invalidRows || 0) > 0 ||
+            Number(row.missingDateRows || 0) > 0 || typeof row.closingBalanceCents !== 'bigint')
+            return { valid: false, cents: null, source: 'ledger' };
+        return { valid: true, cents: row.closingBalanceCents, source: 'ledger' };
+    }
+    const raw = customer && customer.debt != null ? customer.debt : 0;
+    if (raw === '' || (typeof raw === 'string' && raw.trim() === '')) return { valid: true, cents: 0n, source: 'summary' };
+    try {
+        const cents = anasToCents(raw);
+        if (!Number.isSafeInteger(cents) || cents < 0) return { valid: false, cents: null, source: 'summary' };
+        return { valid: true, cents: BigInt(cents), source: 'summary' };
+    } catch (_) { return { valid: false, cents: null, source: 'summary' }; }
+}
+function anasFormatCustomerDebtCents(cents) {
+    const value = typeof cents === 'bigint' ? cents : BigInt(cents);
+    const absolute = value < 0n ? -value : value;
+    return (absolute / 100n).toLocaleString('fr-DZ') + ',' + String(absolute % 100n).padStart(2, '0') + ' د.ج';
+}
+
+                function renderCustomersDebts() {
             const cont = document.getElementById('custDebtsContainer');
             if (!cont) return;
             cont.replaceChildren();
             const customers = Array.isArray(AppData?.customers) ? AppData.customers : [];
             const malformedCustomerCount = customers.filter(c => !c || typeof c !== 'object' || Array.isArray(c)).length;
             const validCustomers = customers.filter(c => c && typeof c === 'object' && !Array.isArray(c));
+            const debtSnapshot = anasGetCustomerDebtSnapshot();
             const query = window.anasNormalizeQueryText(document.getElementById('customerDebtSearch')?.value || '');
             const filteredCustomers = validCustomers.filter(c => window.anasQueryMatches([
-                c.name, c.phone, c.phone2, c.address, c.rc, c.nif, c.nis, c.art, c.debt
+                c.name, c.phone, c.phone2, c.address, c.rc, c.nif, c.nis, c.art,
+                (() => { const state = anasGetCustomerEffectiveDebt(c, debtSnapshot); return state.valid ? anasFormatCustomerDebtCents(state.cents) : 'رصيد غير صالح'; })()
             ], query));
             const filterStatus = document.getElementById('customerDebtFilterStatus');
             if (filterStatus) filterStatus.textContent = query
@@ -7684,11 +7727,9 @@ function renderPurchasesTable() {
             const esc = value => anasEscapeHTML(String(value ?? ''));
             filteredCustomers.forEach((c, idx) => {
                 const days = getDebtAgeDays(c.debtDate);
-                const debtRaw = c.debt;
-                const debt = ((typeof debtRaw === 'number' || typeof debtRaw === 'string') &&
-                    String(debtRaw).trim() !== '' && Number.isFinite(Number(debtRaw)) && Number(debtRaw) >= 0)
-                    ? Number(debtRaw) : null;
-                const isOverdue = days !== null && days > 30 && debt !== null && debt > 0;
+                const debtState = anasGetCustomerEffectiveDebt(c, debtSnapshot);
+                const debt = debtState.valid ? debtState.cents : null;
+                const isOverdue = days !== null && days > 30 && debt !== null && debt > 0n;
                 const detailsId = 'cust-details-' + idx;
                 const card = document.createElement('article');
                 card.className = 'menu-action-card';
@@ -7706,10 +7747,10 @@ function renderPurchasesTable() {
                 const balance = document.createElement('div');
                 balance.style.textAlign = 'left';
                 const amount = document.createElement('strong');
-                amount.style.cssText = 'font-size:1.05rem;color:' + (debt === null || debt > 0 ? '#ef4444' : '#15803d') + ';';
-                amount.textContent = debt === null ? 'رصيد غير صالح' : (debt > 0 ? debt.toLocaleString() + ' د.ج' : 'خالص ✅');
+                amount.style.cssText = 'font-size:1.05rem;color:' + (debt === null || debt > 0n ? '#ef4444' : debt < 0n ? '#2563eb' : '#15803d') + ';';
+                amount.textContent = debt === null ? 'رصيد غير صالح' : debt > 0n ? anasFormatCustomerDebtCents(debt) : debt < 0n ? 'رصيد دائن: ' + anasFormatCustomerDebtCents(-debt) : 'خالص ✅';
                 balance.appendChild(amount);
-                if (debt > 0) {
+                if (debt !== null && debt > 0n) {
                     const age = document.createElement('small');
                     age.style.cssText = 'color:' + (isOverdue ? '#ef4444' : '#64748b') + ';font-weight:800;';
                     age.textContent = days === null ? '(تاريخ الدين غير محدد)' : '(منذ ' + days + ' يوم)';
@@ -7734,7 +7775,7 @@ function renderPurchasesTable() {
                     button.addEventListener('click', event => { event.stopPropagation(); handler(); });
                     actions.appendChild(button);
                 };
-                if (debt > 0) addAction('💵 قبض سند', () => collectCustDebt(c.id), 'padding:5px 14px;');
+                if (debt !== null && debt > 0n) addAction('💵 قبض سند', () => collectCustDebt(c.id), 'padding:5px 14px;');
                 if (c.location) addAction('🗺️ الخريطة', () => openGoogleMaps(String(c.location)));
                 addAction('💬 واتساب', () => sendSocialMsg(c.id, 'whatsapp'), 'color:#16a34a;border-color:#86efac;');
                 addAction('⚡ مسنجر', () => sendSocialMsg(c.id, 'messenger'), 'color:#0284c7;border-color:#93c5fd;');
@@ -8312,17 +8353,13 @@ function renderPurchasesTable() {
                 const customers = Array.isArray(AppData?.customers) ? AppData.customers : [];
                 const malformedCustomerCount = customers.filter(c => !c || typeof c !== 'object' || Array.isArray(c)).length;
                 const validCustomers = customers.filter(c => c && typeof c === 'object' && !Array.isArray(c));
+                const debtSnapshot = anasGetCustomerDebtSnapshot();
                 const debtFilter = window.anasCustomerDirectoryDebtFilter || 'all';
-                const debtCentsOf = value => {
-                    if (value === null || value === undefined || String(value).trim() === '') return 0;
-                    const amount = Number(value);
-                    if (!Number.isFinite(amount) || amount < 0) return null;
-                    try { const cents = anasToCents(amount); return Number.isSafeInteger(cents) && cents >= 0 ? cents : null; }
-                    catch (_) { return null; }
-                };
-                const money = value => {
-                    const cents = debtCentsOf(value);
-                    return cents === null ? 'رصيد غير صالح' : anasCentsToCurrency(cents).toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}) + ' د.ج';
+                const debtStateOf = customer => anasGetCustomerEffectiveDebt(customer, debtSnapshot);
+                const money = customer => {
+                    const state = debtStateOf(customer);
+                    if (!state.valid) return 'رصيد غير صالح';
+                    return state.cents < 0n ? 'رصيد دائن: ' + anasFormatCustomerDebtCents(-state.cents) : anasFormatCustomerDebtCents(state.cents);
                 };
                 const safe = value => escapeQuickText(String(value ?? ''));
                 const customerInitials = fullName => {
@@ -8346,19 +8383,19 @@ function renderPurchasesTable() {
                     return normalized ? '+' + normalized : String(customer?.phone || '').replace(/[^0-9+]/g, '');
                 };
                 const list = validCustomers.filter(c => {
-                    const fields = [c.name,c.phone,c.phone2,c.address,c.rc,c.nif,c.nis,c.art];
-                    return window.anasCustomerDebtFilterMatches(c, debtFilter) && window.anasQueryMatches(fields, q);
+                    const state = debtStateOf(c);
+                    const debtMatches = debtFilter === 'all' || !state.valid ? debtFilter === 'all' :
+                        debtFilter === 'debt' ? state.cents > 0n : debtFilter === 'clear' ? state.cents === 0n : false;
+                    const fields = [c.name,c.phone,c.phone2,c.address,c.rc,c.nif,c.nis,c.art, state.valid ? money(c) : 'رصيد غير صالح'];
+                    return debtMatches && window.anasQueryMatches(fields, q);
                 });
-                const invalidDebtCount = list.filter(c => debtCentsOf(c.debt) === null).length;
-                let totalDebtCents = 0;
-                let debtTotalOverflow = false;
+                const invalidDebtCount = list.filter(c => !debtStateOf(c).valid).length;
+                let totalDebtCents = 0n;
                 for (const customer of list) {
-                    const cents = debtCentsOf(customer.debt);
-                    if (cents === null) continue;
-                    if (!Number.isSafeInteger(totalDebtCents + cents)) { debtTotalOverflow = true; break; }
-                    totalDebtCents += cents;
+                    const state = debtStateOf(customer);
+                    if (state.valid && state.cents > 0n) totalDebtCents += state.cents;
                 }
-                const totalDebtLabel = debtTotalOverflow ? 'يتجاوز المجال المالي الآمن' : anasCentsToCurrency(totalDebtCents).toLocaleString('fr-DZ', {minimumFractionDigits:2,maximumFractionDigits:2}) + ' د.ج';
+                const totalDebtLabel = anasFormatCustomerDebtCents(totalDebtCents);
                 const dataWarnings = (malformedCustomerCount ? '<div class="card" role="alert" style="margin:0 0 8px;padding:10px;color:#b45309">توجد ' + malformedCustomerCount + ' سجلات عملاء تالفة لم تُعرض. احتفظ بها وراجع النسخة الاحتياطية أو سجل التدقيق.</div>' : '') +
                     (invalidDebtCount ? '<div class="card" role="alert" style="margin:0 0 8px;padding:10px;color:#b45309">تنبيه: ' + invalidDebtCount + ' أرصدة غير صالحة؛ لم تُحتسب كأرصدة صفرية.</div>' : '');
                 box.innerHTML = `
@@ -8374,7 +8411,7 @@ function renderPurchasesTable() {
                           <div style="font-size:13px;margin-top:6px">📞 ${safe(c.phone || 'لا يوجد هاتف')}${c.phone2 ? ' · '+safe(c.phone2) : ''}</div>
                           <div style="font-size:12px;color:var(--text-muted,#64748b);margin-top:5px;overflow-wrap:anywhere">📍 ${safe(c.address || 'العنوان غير مسجل')}</div>
                         </div>
-                        <div style="text-align:left;white-space:nowrap"><div style="font-size:11px;color:var(--text-muted,#64748b)">الرصيد</div><strong style="color:${Number(c.debt)>0?'#dc2626':'#16a34a'}">${money(c.debt)}</strong></div>
+                        <div style="text-align:left;white-space:nowrap"><div style="font-size:11px;color:var(--text-muted,#64748b)">الرصيد</div><strong style="color:${!debtStateOf(c).valid?'#b45309':debtStateOf(c).cents>0n?'#dc2626':debtStateOf(c).cents<0n?'#2563eb':'#16a34a'}">${money(c)}</strong></div>
                       </div>
                       <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:12px">
                         ${c.phone ? `<a class="pill-select-btn" style="text-decoration:none" href="tel:${safe(customerTelUrl(c))}">📞 اتصال</a>` : ''}
