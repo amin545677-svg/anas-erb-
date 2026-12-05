@@ -112,6 +112,7 @@ function makeRoot({ durableResults = [true], editing = false } = {}) {
 
   {
     const result = makeRoot({ durableResults: [false, true] });
+    result.root.AppData.customers.push(result.customer);
     await result.root.collectCustDebt('C1');
     assert.equal(result.root.AppData.customers[0].debt, 12.34);
     assert.deepEqual(result.root.AppData.clientMovements, []);
@@ -123,6 +124,7 @@ function makeRoot({ durableResults = [true], editing = false } = {}) {
 
   {
     const result = makeRoot({ durableResults: [false, false] });
+    result.root.AppData.customers.push(result.customer);
     await result.root.collectCustDebt('C1');
     assert.equal(result.root.AppData.customers[0].debt, 12.34);
     assert.ok(result.alerts.some(message => message.includes('تعذر تأكيد حفظ التراجع')));
