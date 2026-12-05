@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import vm from 'node:vm';
-import {createFleetState,openTrip,loadTrip,recordTruckSale,recordCustomerReturn,returnToMainWarehouse,calculateTripInventory,toQuantityUnits,fromQuantityUnits} from '../fleet/truck-settlement-engine.mjs';
+import {createFleetState,openTrip,loadTrip,recordTruckSale,recordCustomerReturn,returnToMainWarehouse,transferBetweenTrucks,calculateTripInventory,toQuantityUnits,fromQuantityUnits} from '../fleet/truck-settlement-engine.mjs';
 const sandbox={structuredClone};vm.runInNewContext(readFileSync(new URL('../truck-warehouse-reconciliation.js',import.meta.url),'utf8'),sandbox);const {commitWarehouseTransfer,reconcileTruckInventory}=sandbox.ANASTruckWarehouseReconciliation,engine={createFleetState,openTrip,loadTrip,recordTruckSale,recordCustomerReturn,returnToMainWarehouse,calculateTripInventory,toQuantityUnits,fromQuantityUnits};
 const stableJSON=value=>JSON.stringify(value,(_key,item)=>typeof item==='bigint'?item.toString():item);
 function app(stock='250.000'){const state=openTrip(createFleetState({products:[{id:'P1',mainStock:stock}],trucks:[{id:'T1',warehouseName:'Truck 1',stockUnits:{}}]}),{tripId:'TRIP-1',truckId:'T1',driverId:'D1'},'open').state;return{products:[{id:'P1',stock,warehouseStock:{'Truck 1':'0.000'}}],warehouses:[{name:'Truck 1',type:'mobile'}],anasFleetState:state,warehouseTransfers:[],stockMovements:[],auditTrail:[],currentUser:{id:'D1'}};}
@@ -27,4 +27,24 @@ test('warehouse transfer service rejects precision finer than one milli-unit wit
  await assert.rejects(commitWarehouseTransfer(d,{id:'TR-PRECISION',productId:'P1',quantity:'1.0001',from:'المخزن الرئيسي',to:'W1'},{saveDB:()=>{saves++;return true;},saveDBDurably:async()=>true}),/precision invalid/);
  assert.equal(stableJSON(d),stableJSON(before));
  assert.equal(saves,0);
+});
+
+test('truck-to-truck transfers are included in both custody equations and stocktake reconciliation',()=>{
+ let s=createFleetState({products:[{id:'P1',mainStock:'100'}],trucks:[{id:'T1',warehouseName:'Truck 1',stockUnits:{}},{id:'T2',warehouseName:'Truck 2',stockUnits:{}}]});
+ s=openTrip(s,{tripId:'TR-SOURCE',truckId:'T1',driverId:'D1'},'open-source').state;
+ s=openTrip(s,{tripId:'TR-DEST',truckId:'T2',driverId:'D2'},'open-dest').state;
+ s=loadTrip(s,'TR-SOURCE',[{productId:'P1',quantity:'20'}],'load-source').state;
+ s=loadTrip(s,'TR-DEST',[{productId:'P1',quantity:'1'}],'load-dest').state;
+ s=transferBetweenTrucks(s,'TR-SOURCE','TR-DEST','P1','5','truck-transfer-1',{id:'D1'}).state;
+ const source=s.trips.find(t=>t.id==='TR-SOURCE'),destination=s.trips.find(t=>t.id==='TR-DEST');
+ assert.equal(calculateTripInventory(source).P1,'15.000');
+ assert.equal(calculateTripInventory(destination).P1,'6.000');
+ const sourceCheck=reconcileTruckInventory(source,{P1:'15.000'});
+ const destinationCheck=reconcileTruckInventory(destination,{P1:'6.000'});
+ assert.equal(sourceCheck.ok,true);
+ assert.equal(destinationCheck.ok,true);
+ assert.equal(sourceCheck.inventory.P1.expectedUnits,'15000');
+ assert.equal(destinationCheck.inventory.P1.expectedUnits,'6000');
+ assert.equal(reconcileTruckInventory(source,{P1:'20.000'}).ok,false);
+ assert.equal(reconcileTruckInventory(destination,{P1:'1.000'}).ok,false);
 });
