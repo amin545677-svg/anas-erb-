@@ -211,6 +211,7 @@ function makeRoot({ durableResults = [true], editing = false } = {}) {
         storeConfig: { name: 'ANAS' }, invoices: [], clientMovements: []
       },
       alert: message => alerts.push(String(message)),
+      sendSocialMsg() { return false; },
       open: url => { opened = String(url); },
       ANASMicroPOSCore: { normalizeAlgeriaPhone: () => '213550000000' },
       anasBuildCustomerReconciliationRows: () => []
@@ -230,7 +231,7 @@ function makeRoot({ durableResults = [true], editing = false } = {}) {
         storeConfig: { name: 'ANAS' }, invoices: [], clientMovements: []
       },
       anasBuildCustomerReconciliationRows: () => [{ customerId: 'C1', closingBalanceCents: 12345n, invalidRows: 0, missingDateRows: 0 }],
-      alert() {}, open: url => { opened = String(url); },
+      alert() {}, sendSocialMsg() { return false; }, open: url => { opened = String(url); },
       ANASMicroPOSCore: { normalizeAlgeriaPhone: () => '213550000000' }
     };
     debt.installCustomerMutationGuards(target);
