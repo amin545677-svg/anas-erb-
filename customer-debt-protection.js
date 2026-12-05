@@ -454,6 +454,10 @@
     target.anasBuildSystemAlerts = () => anasBuildSystemAlerts(target);
     target.checkSystemAlerts = () => checkSystemAlerts(target);
     target.renderAlertsList = () => renderAlertsList(target);
+    if (target.document && typeof target.document.addEventListener === 'function') {
+      if (target.document.readyState === 'loading') target.document.addEventListener('DOMContentLoaded', () => checkSystemAlerts(target), { once: true });
+      else checkSystemAlerts(target);
+    }
 
     if (typeof target.renderCustomersDebts === 'function' && !target.renderCustomersDebts.__anasLedgerWrapped) {
       const original = target.renderCustomersDebts;
