@@ -166,3 +166,44 @@ test('daily close rejects impossible dates, malformed actual cash and missing pr
     { id:'BAD-DATE', type:'add', amount:'1.00', date:'2026-02-30', balanceBeforeCentimes:0, balanceAfterCentimes:100 }
   ], '2026-03-01', '1.00'), /تاريخ حركة/);
 });
+
+
+test('cash-paid expense creates exactly one linked cash movement with a reconciled balance chain', async () => {
+  const start = html.indexOf('async function submitExpenseOperation()');
+  const end = html.indexOf('\n        function toggleCustomerDetails', start);
+  assert.ok(start >= 0 && end > start, 'expense operation source must be present');
+  const ctx = {
+    AppData: { caisseBalance: 100, cashMovements: [], expenses: [], auditTrail: [], currentUser: { id: 'U-CASH', name: 'Cash tester' } },
+    document: { getElementById: id => ({
+      expAmountInput: { value: '10.25' }, expDescInput: { value: 'اختبار مصروف نقدي' },
+      expAccountInput: { value: 'مصاريف اختبار' }, expPaymentMethod: { value: 'cash' }
+    })[id] || null },
+    anasToCents: value => Math.round(Number(value) * 100),
+    anasCentsToCurrency: value => value / 100,
+    saveDB: () => true,
+    saveDBDurably: async () => true,
+    anasAppendAuditTrailEvent: event => ctx.AppData.auditTrail.push(event),
+    updateCashUI() {}, alert() {}, confirm() { throw new Error('unexpected confirmation'); },
+    console: { error() {} }
+  };
+  vm.runInNewContext(html.slice(start, end) + '\\nthis.submitExpenseOperation = submitExpenseOperation;', ctx);
+  await ctx.submitExpenseOperation();
+  assert.equal(ctx.AppData.caisseBalance, 89.75);
+  assert.equal(ctx.AppData.expenses.length, 1);
+  assert.equal(ctx.AppData.cashMovements.length, 1);
+  const movement = ctx.AppData.cashMovements[0];
+  assert.equal(movement.type, 'subtract');
+  assert.equal(movement.amount, 10.25);
+  assert.equal(movement.balanceBeforeCentimes, 10000);
+  assert.equal(movement.balanceAfterCentimes, 8975);
+  assert.equal(movement.referenceType, 'expense');
+  assert.equal(movement.referenceId, ctx.AppData.expenses[0].id);
+  assert.equal(movement.idempotencyKey, 'EXP-CASH-' + ctx.AppData.expenses[0].id);
+  assert.equal(ctx.AppData.auditTrail.length, 1);
+  assert.equal(ctx.AppData.auditTrail[0].eventType, 'EXPENSE_COMMITTED');
+  const closing = require('../cashbox-readonly-ledger.js').buildDailyCashClosing(
+    [{ ...movement, date: new Date().toISOString(), balanceBeforeCentimes: 10000, balanceAfterCentimes: 8975 }],
+    new Date().toISOString().slice(0, 10), '89.75'
+  );
+  assert.equal(closing.matches, true);
+});
