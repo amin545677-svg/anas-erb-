@@ -9,6 +9,7 @@
 
   function anasCustomerDebtFilterMatches(customer, filter) {
     const raw = customer && Object.prototype.hasOwnProperty.call(customer, 'debt') ? customer.debt : 0;
+    if (typeof raw === 'boolean' || (raw !== null && typeof raw === 'object')) return filter === 'all';
     const debt = raw === null || raw === '' || (typeof raw === 'string' && raw.trim() === '') ? 0 : Number(raw);
     if (!Number.isFinite(debt) || debt < 0) return filter === 'all';
     if (filter === 'debt') return debt > 0;
@@ -132,6 +133,8 @@
       return { valid: true, cents: row.closingBalanceCents, source: 'ledger' };
     }
     const raw = customer && customer.debt != null ? customer.debt : 0;
+    if (typeof raw === 'boolean' || (raw !== null && typeof raw === 'object'))
+      return { valid: false, cents: null, source: 'summary' };
     if (raw === '' || (typeof raw === 'string' && raw.trim() === ''))
       return { valid: true, cents: 0n, source: 'summary' };
     try {
