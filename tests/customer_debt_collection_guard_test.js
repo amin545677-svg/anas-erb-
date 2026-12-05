@@ -23,7 +23,7 @@ class FixedDate extends Date {
   constructor(...args) { super(...(args.length ? args : [fixedNow])); }
 }
 
-async function runCollection({ movements = [], debt = 100, cash = 0, amount = '25', saveResult = true, math = Math, customerId = 'C-1', invoices = null } = {}) {
+async function runCollection({ movements = [], debt = 100, cash = 0, amount = '25', saveResults = [true], math = Math, customerId = 'C-1', invoices = null } = {}) {
   const alerts = [];
   let saves = 0;
   let legacySaves = 0;
@@ -41,7 +41,7 @@ async function runCollection({ movements = [], debt = 100, cash = 0, amount = '2
     alert: message => alerts.push(String(message)),
     prompt: () => (++promptCount === 1 ? amount : JSON.stringify([{ invoiceId: 'INV-1', amount }])) ,
     saveDB: () => { legacySaves++; return true; },
-    saveDBDurably: () => { saves++; return saveResult ? Promise.resolve(true) : Promise.reject(new Error('simulated durable persistence failure')); },
+    saveDBDurably: () => { const result = saveResults[Math.min(saves, saveResults.length - 1)]; saves++; return result ? Promise.resolve(true) : Promise.reject(new Error('simulated durable persistence failure')); },
     updateCashUI() {},
     renderCustomersDebts() {},
     console,
@@ -88,14 +88,15 @@ async function runCollection({ movements = [], debt = 100, cash = 0, amount = '2
 
 {
   const original = [{ id: 'CASH-1', amount: 10 }];
-  const result = await runCollection({ movements: original, amount: '25', saveResult: false });
-  assert.equal(result.saves, 1);
-  assert.equal(result.legacySaves, 1, 'V42 capture hook runs once before a failed durable acknowledgement');
+  const result = await runCollection({ movements: original, amount: '25', saveResults: [false, true] });
+  assert.equal(result.saves, 2, 'failed commit must be followed by a durable rollback acknowledgement');
+  assert.equal(result.legacySaves, 2, 'V42 capture hook must capture both the attempted commit and restored snapshot');
   assert.ok(result.alerts.some(message => message.includes('لم يتم اعتماد القبض')) || result.alerts.some(message => message.includes('لم يتم تسجيل')),
     'failed durable acknowledgement must not report collection success');
   assert.equal(result.customer.debt, 100, 'failed persistence must restore customer debt');
   assert.equal(result.appData.caisseBalance, 0, 'failed persistence must restore cash balance');
   assert.deepEqual(result.appData.cashMovements.map(m => m.id), ['CASH-1'], 'failed persistence must restore the original ledger');
+  assert.ok(result.alerts.some(message => message.includes('حُفظت دائماً')), 'rollback must only be reported durable after its acknowledgement');
 }
 
 console.log('PASS: duplicate cash movement IDs fail closed');
@@ -475,4 +476,13 @@ console.log('PASS: failed customer creation restores and durably persists the pr
   assert.equal(result.context.AppData.customers[0].debt, 12.34, 'customer profile edits must never overwrite the accounting debt balance');
 }
 console.log('PASS: customer profile edits preserve the accounting debt balance');
+
+{
+  const result = await runCollection({ movements: [{ id: 'CASH-1', amount: 10 }], amount: '25', saveResults: [false, false] });
+  assert.equal(result.saves, 2, 'rollback durability failure must be attempted and reported');
+  assert.equal(result.customer.debt, 100, 'failed rollback persistence must still restore in-memory customer debt');
+  assert.equal(result.appData.caisseBalance, 0, 'failed rollback persistence must still restore in-memory cash');
+  assert.ok(result.alerts.some(message => message.includes('تعذر تأكيد حفظ التراجع')), 'operator must be warned when rollback durability cannot be confirmed');
+}
+console.log('PASS: failed customer collection explicitly reports an unconfirmed durable rollback');
 })().catch(error => { console.error(error); process.exitCode = 1; });
