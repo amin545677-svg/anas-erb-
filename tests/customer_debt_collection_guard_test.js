@@ -578,4 +578,25 @@ console.log('PASS: customer messaging rejects duplicate IDs before opening exter
   assert.equal(context.anasFormatCustomerDebtCents(12345n).includes('123,45'), true);
 }
 console.log('PASS: customer views prefer canonical ledger, preserve legacy opening balances and reject ambiguous/invalid debt');
+
+{
+  const sendStart = html.indexOf('function sendSocialMsg(cId, channel)');
+  const sendEnd = html.indexOf('function ', sendStart + 20);
+  assert.ok(sendStart >= 0 && sendEnd > sendStart, 'customer messaging handler must be isolatable');
+  let openedUrl = '';
+  const context = {
+    AppData: { customers: [{ id: 'C1', name: 'Ledger customer', phone: '0550000000', debt: 999 }], storeConfig: { name: 'ANAS' } },
+    window: { ANASMicroPOSCore: { normalizeAlgeriaPhone: () => '213550000000' }, open: url => { openedUrl = String(url); } },
+    alert() {},
+    anasGetCustomerDebtSnapshot: () => ({ available: true }),
+    anasGetCustomerEffectiveDebt: () => ({ valid: true, cents: 12345n }),
+    anasFormatCustomerDebtCents: cents => (cents / 100n).toString() + ',' + String(cents % 100n).padStart(2, '0') + ' د.ج',
+    String, Number, Object, Array, encodeURIComponent
+  };
+  vm.createContext(context);
+  vm.runInContext(html.slice(sendStart, sendEnd) + '\nthis.sendSocialMsg = sendSocialMsg;', context);
+  assert.equal(context.sendSocialMsg('C1', 'whatsapp'), true);
+  assert.ok(decodeURIComponent(openedUrl).includes('123,45 د.ج'), 'outbound statement must use reconciled debt instead of stale customer.debt');
+}
+console.log('PASS: WhatsApp customer statement uses canonical reconciled debt rather than stale summary');
 })().catch(error => { console.error(error); process.exitCode = 1; });
