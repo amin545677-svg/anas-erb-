@@ -98,7 +98,7 @@ test('untrusted product and customer names remain data and are escaped at the al
 test('overdue debt uses canonical reconciled customer ledger instead of stale customer summary', () => {
   const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
   const alerts = calculate({ customers: [
-    { id: 'c1', name: 'Customer', debt: 0, debtDate: oldDate }
+    { id: 'c1', name: 'Customer', ledgerVersion: 2, debt: 0, debtDate: oldDate }
   ] }, [
     { customerId: 'c1', closingBalanceCents: 123456n, invalidRows: 0, missingDateRows: 0 }
   ]);
@@ -109,7 +109,7 @@ test('overdue debt uses canonical reconciled customer ledger instead of stale cu
 test('canonical ledger settlement suppresses stale positive customer debt summary', () => {
   const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
   const alerts = calculate({ customers: [
-    { id: 'c1', name: 'Customer', debt: 900, debtDate: oldDate }
+    { id: 'c1', name: 'Customer', ledgerVersion: 2, debt: 900, debtDate: oldDate }
   ] }, [
     { customerId: 'c1', closingBalanceCents: 0n, invalidRows: 0, missingDateRows: 0 }
   ]);
@@ -124,4 +124,12 @@ test('invalid canonical customer ledger rows fail closed and do not produce debt
     { customerId: 'c1', closingBalanceCents: 90000n, invalidRows: 1, missingDateRows: 0 }
   ]);
   assert.equal(alerts.length, 0);
-});
+})
+test('legacy summary-only customer debt remains visible before ledger history exists', () => {
+  const oldDate = new Date(Date.now() - 45 * 86400000).toISOString();
+  const alerts = calculate({ customers: [
+    { id: 'legacy-customer', name: 'Legacy customer', debt: 750, debtDate: oldDate }
+  ] }, []);
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].amount, 750);
+});;
