@@ -603,7 +603,6 @@ console.log('PASS: customer views prefer canonical ledger, preserve legacy openi
 console.log('PASS: WhatsApp customer statement uses canonical reconciled debt rather than stale summary');
 
 {
-  const helperStart = html.indexOf('function anasGetCustomerSnapshot');
   const actualStart = html.indexOf('function anasGetCustomerDebtSnapshot()');
   const helperEnd = html.indexOf('function renderCustomersDebts()', actualStart);
   assert.ok(actualStart >= 0 && helperEnd > actualStart, 'customer debt snapshot helper must be present');
@@ -619,5 +618,4 @@ console.log('PASS: WhatsApp customer statement uses canonical reconciled debt ra
 }
 console.log('PASS: version-2 customer debt fails closed when canonical reconciliation is unavailable');
 
-{
 })().catch(error => { console.error(error); process.exitCode = 1; });
