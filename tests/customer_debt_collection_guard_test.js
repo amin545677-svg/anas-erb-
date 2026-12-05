@@ -618,4 +618,28 @@ console.log('PASS: WhatsApp customer statement uses canonical reconciled debt ra
   assert.equal(result.valid, false, 'version-2 customer debt must not fall back to a stale summary when the ledger engine is unavailable');
 }
 console.log('PASS: version-2 customer debt fails closed when canonical reconciliation is unavailable');
+
+{
+  const filterStart = html.indexOf('function setCustomerDirectoryDebtFilter(filter)');
+  const filterEnd = html.indexOf('function renderCustomerDirectory()', filterStart);
+  assert.ok(filterStart >= 0 && filterEnd > filterStart, 'customer debt filter handler must be defined');
+  const buttons = ['all', 'debt', 'clear'].map(value => ({
+    value, pressed: '', active: false,
+    getAttribute(name) { return name === 'data-customer-debt-filter' ? this.value : null; },
+    setAttribute(name, next) { if (name === 'aria-pressed') this.pressed = next; },
+    classList: { toggle(name, state) { if (name === 'active') this.active = state; } }
+  }));
+  let renders = 0;
+  const context = { window: {}, document: { querySelectorAll: () => buttons }, renderCustomerDirectory: () => { renders++; }, Array, String };
+  vm.createContext(context);
+  vm.runInContext(html.slice(filterStart, filterEnd) + '\nthis.setCustomerDirectoryDebtFilter = setCustomerDirectoryDebtFilter;', context);
+  assert.equal(context.setCustomerDirectoryDebtFilter('debt'), true);
+  assert.equal(context.window.anasCustomerDirectoryDebtFilter, 'debt');
+  assert.equal(buttons.filter(button => button.active).length, 1);
+  assert.equal(buttons.find(button => button.value === 'debt').pressed, 'true');
+  assert.equal(renders, 1);
+  assert.equal(context.setCustomerDirectoryDebtFilter('invalid'), false, 'unknown filters must be rejected');
+  assert.equal(renders, 1, 'invalid filter must not trigger a render');
+}
+console.log('PASS: customer debt filters update state, accessibility and rendered results');
 })().catch(error => { console.error(error); process.exitCode = 1; });
