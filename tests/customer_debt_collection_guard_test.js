@@ -103,6 +103,29 @@ function makeRoot({ durableResults = [true], editing = false } = {}) {
   console.log('PASS: failed customer edit restores the original profile and keeps the edit form recoverable');
 
   {
+    const result = makeRoot({ durableResults: [true], editing: true });
+    result.root.editCustomer('C1');
+    const saved = await result.root.saveNewCustomerMpos();
+    assert.equal(saved, true);
+    assert.equal(result.root.AppData.customers[0].name, 'Updated');
+    assert.equal(result.root.AppData.customers[0].debt, 12.34, 'successful profile edit must preserve the authoritative debt');
+    assert.equal(result.root.AppData.customers[0].debtDate, '2026-01-01');
+    assert.equal(result.durableCalls, 1);
+    assert.equal(result.closeCalls, 1);
+  }
+  console.log('PASS: successful profile edit cannot overwrite the accounting debt or debt date');
+
+  {
+    const result = makeRoot({ durableResults: [true] });
+    result.root.AppData.customers = [{ id: 'DUP', name: 'A' }, { id: 'DUP', name: 'B' }];
+    assert.equal(await result.root.saveNewCustomerMpos(), false);
+    assert.equal(result.saves, 0, 'duplicate identities must be rejected before persistence');
+    assert.ok(result.alerts.some(message => message.includes('معرّفات مكررة')));
+    assert.equal(result.root.editCustomer('DUP'), false, 'ambiguous customer IDs cannot be edited');
+  }
+  console.log('PASS: duplicate customer identities block both create and edit mutations');
+
+  {
     const result = makeRoot({ durableResults: [false, false] });
     await result.root.saveNewCustomerMpos();
     assert.equal(result.root.AppData.customers.length, 0);
