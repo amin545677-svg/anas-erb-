@@ -7684,6 +7684,7 @@ function anasGetCustomerEffectiveDebt(customer, snapshot) {
     const hasMovements = !!id && Array.isArray(AppData?.clientMovements) && AppData.clientMovements.some(row => row && String(row.clientId ?? '') === id);
     const hasInvoices = !!id && Array.isArray(AppData?.invoices) && AppData.invoices.some(row => row && String(row.customerId ?? row.customerObj?.id ?? row.customer?.id ?? '') === id);
     const canonicalRequired = !!customer && (customer.ledgerVersion === 2 || hasMovements || hasInvoices);
+    if (snapshot && snapshot.available && id && snapshot.duplicateIds.has(id)) return { valid: false, cents: null, source: 'ambiguous' };
     if (snapshot && snapshot.available && canonicalRequired) {
         const row = id && snapshot.byId.get(id);
         if (snapshot.failed || !row || snapshot.duplicateIds.has(id) || Number(row.invalidRows || 0) > 0 ||
