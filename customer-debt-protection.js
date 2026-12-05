@@ -464,7 +464,11 @@
     if (target.document && typeof target.document.addEventListener === 'function') {
       if (target.document.readyState === 'loading') target.document.addEventListener('DOMContentLoaded', () => checkSystemAlerts(target), { once: true });
       else checkSystemAlerts(target);
+      target.document.addEventListener('visibilitychange', () => {
+        if (target.document.visibilityState !== 'hidden') checkSystemAlerts(target);
+      });
     }
+    if (typeof target.addEventListener === 'function') target.addEventListener('focus', () => checkSystemAlerts(target));
 
     if (typeof target.renderCustomersDebts === 'function' && !target.renderCustomersDebts.__anasLedgerWrapped) {
       const original = target.renderCustomersDebts;
