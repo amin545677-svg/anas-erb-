@@ -7553,7 +7553,8 @@ function renderPurchasesTable() {
                 return;
             }
             updateCashUI();
-            renderExpenseLedger();
+            try { if (typeof renderExpenseLedger === 'function') renderExpenseLedger(); }
+            catch (renderError) { console.error('ANAS expense ledger refresh failed after durable save', renderError); }
             alert('تم تسجيل المصروف بنجاح ✅');
         }
 
