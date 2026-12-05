@@ -11030,10 +11030,46 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                 });
             });
 
+            // Prefer the canonical customer ledger reconciliation over the mutable summary field.
+            // Fall back to customer.debt only before the reconciliation engine has loaded.
+            let ledgerRows = null;
+            if (typeof window !== 'undefined' && typeof window.anasBuildCustomerReconciliationRows === 'function') {
+                try {
+                    ledgerRows = window.anasBuildCustomerReconciliationRows(
+                        data, { from: '', to: '' }, window.reportParseDate
+                    );
+                    if (!Array.isArray(ledgerRows)) ledgerRows = [];
+                } catch (error) {
+                    console.error('ANAS customer debt alert reconciliation failed:', error);
+                    ledgerRows = [];
+                }
+            }
+            const ledgerByCustomer = new Map((ledgerRows || []).map(row => [String(row.customerId), row]));
+            const formatCents = cents => {
+                const absolute = cents < 0n ? -cents : cents;
+                return (absolute / 100n).toLocaleString('fr-DZ') + ',' + String(absolute % 100n).padStart(2, '0');
+            };
             customers.forEach((customer, index) => {
                 if (!customer || typeof customer !== 'object') return;
-                const debt = validNumber(customer.debt);
-                if (debt === null || debt <= 0) return;
+                let debtLabel = '';
+                let hasDebt = false;
+                let amount = null;
+                if (ledgerRows !== null) {
+                    const row = ledgerByCustomer.get(String(customer.id ?? ''));
+                    // Invalid ledger rows must never create a misleading debt alert.
+                    if (!row || row.invalidRows > 0 || typeof row.closingBalanceCents !== 'bigint') return;
+                    if (row.closingBalanceCents <= 0n) return;
+                    amount = row.closingBalanceCents;
+                    debtLabel = formatCents(amount);
+                    hasDebt = true;
+                } else {
+                    const debt = validNumber(customer.debt);
+                    if (debt === null || debt <= 0) return;
+                    amount = debt;
+                    debtLabel = debt.toLocaleString('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    hasDebt = true;
+                }
+                if (!hasDebt) return;
                 const days = ageDays(customer.debtDate);
                 // Do not invent overdue age when the source date is absent or invalid.
                 if (days === null || days <= ANAS_ALERT_DEBT_GRACE_DAYS) return;
@@ -11044,8 +11080,8 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                     severity: 'warning',
                     title: 'دين متأخر',
                     name,
-                    detail: 'الرصيد المستحق: ' + debt.toLocaleString('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' د.ج · منذ ' + days + ' يوماً',
-                    amount: debt,
+                    detail: 'الرصيد المستحق: ' + debtLabel + ' د.ج · منذ ' + days + ' يوماً',
+                    amount,
                     days
                 });
             });
