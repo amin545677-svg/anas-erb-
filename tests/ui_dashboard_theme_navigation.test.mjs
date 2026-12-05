@@ -58,10 +58,11 @@ test('r40 dashboard exposes the eight canonical operational modules exactly once
   assert.match(dashboard, /تنبيهات المخزون والديون/);
 });
 
-test('dashboard alert badge counts both low stock and overdue customer debts', () => {
+test('dashboard alert badge counts the unified inventory and overdue-debt list', () => {
   assert.match(html, /id="dashboardAlertBadge"/);
-  assert.match(html, /dashboardBadge\.textContent = String\(alerts\.length\)/);
-  assert.match(html, /dashboardBadge\.hidden = alerts\.length === 0/);
+  assert.match(html, /dashboardBadge\.textContent = String\(count\)/);
+  assert.match(html, /dashboardBadge\.hidden = count === 0/);
+  assert.match(html, /const alerts = anasBuildSystemAlerts\(\)/);
 });
 
 test('unified alerts reject invalid stock/debt data and use one calculation for both badges and list', () => {
