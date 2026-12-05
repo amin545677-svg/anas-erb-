@@ -494,7 +494,7 @@ console.log('PASS: failed customer collection explicitly reports an unconfirmed 
   assert.ok(directory.includes('malformedCustomerCount'), 'directory must disclose malformed customer rows');
   assert.ok(directory.includes('invalidDebtCount'), 'directory must disclose invalid customer balances');
   assert.ok(directory.includes('validCustomers.filter'), 'directory must skip malformed rows safely');
-  assert.ok(directory.includes('debtTotalOverflow'), 'directory total must reject unsafe aggregate magnitudes');
+  assert.ok(directory.includes('let totalDebtCents = 0n'), 'directory totals must use exact BigInt centimes');
   assert.ok(directory.includes('رصيد غير صالح'), 'invalid customer debt must not display as zero');
   const editStart = html.indexOf('function editCustomer(id)');
   const editEnd = html.indexOf('function renderSuppliersDebts()', editStart);
