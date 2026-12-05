@@ -485,4 +485,21 @@ console.log('PASS: customer profile edits preserve the accounting debt balance')
   assert.ok(result.alerts.some(message => message.includes('تعذر تأكيد حفظ التراجع')), 'operator must be warned when rollback durability cannot be confirmed');
 }
 console.log('PASS: failed customer collection explicitly reports an unconfirmed durable rollback');
+
+{
+  const directoryStart = html.indexOf('function renderCustomerDirectory()');
+  const directoryEnd = html.indexOf('function clearCustomerDirectorySearch()', directoryStart);
+  assert.ok(directoryStart >= 0 && directoryEnd > directoryStart, 'customer directory renderer must be isolatable');
+  const directory = html.slice(directoryStart, directoryEnd);
+  assert.ok(directory.includes('malformedCustomerCount'), 'directory must disclose malformed customer rows');
+  assert.ok(directory.includes('invalidDebtCount'), 'directory must disclose invalid customer balances');
+  assert.ok(directory.includes('validCustomers.filter'), 'directory must skip malformed rows safely');
+  assert.ok(directory.includes('debtTotalOverflow'), 'directory total must reject unsafe aggregate magnitudes');
+  assert.ok(directory.includes('رصيد غير صالح'), 'invalid customer debt must not display as zero');
+  const editStart = html.indexOf('function editCustomer(id)');
+  const editEnd = html.indexOf('function renderSuppliersDebts()', editStart);
+  assert.ok(editStart >= 0 && editEnd > editStart, 'customer edit handler must be isolatable');
+  assert.ok(html.slice(editStart, editEnd).includes('matches.length !== 1'), 'customer edit must reject missing or duplicate identities');
+}
+console.log('PASS: customer directory flags malformed records, invalid balances and unsafe totals; edit rejects ambiguous identities');
 })().catch(error => { console.error(error); process.exitCode = 1; });
