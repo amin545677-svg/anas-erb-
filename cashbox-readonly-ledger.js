@@ -154,8 +154,9 @@ if(typeof originalSubmitCashOperation==='function'){
   try{return await originalSubmitCashOperation.apply(this,arguments);}finally{delete root.__ANAS_CASH_OPERATION_IDEMPOTENCY_KEY__;}
  };
 }
+root.anasParseCashCentimes=parseCashCentimes;
 root.expectedClosingCash=expectedClosingCash;
 root.anasBuildCashDailyClosing=buildDailyCashClosing;
 root.anasBuildCashLedger=buildCashLedger;
-if(typeof module!=='undefined'&&module.exports)module.exports={buildCashLedger,expectedClosingCash,buildDailyCashClosing};
+if(typeof module!=='undefined'&&module.exports)module.exports={buildCashLedger,expectedClosingCash,buildDailyCashClosing,parseCashCentimes};
 })(typeof window!=='undefined'?window:globalThis);
