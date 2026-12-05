@@ -132,8 +132,13 @@ test('r40 dashboard exposes eight primary destinations and preserves six persist
     'inventory, finance and AI shortcuts must not recreate secondary dashboard groups');
   assert.match(html, /id="anasQuickBottomNav"[\s\S]*?data-nav-view="dashboard"[\s\S]*?data-nav-view="pos"[\s\S]*?data-nav-view="inventory"[\s\S]*?data-nav-view="invoices-list"[\s\S]*?data-nav-view="customers"[\s\S]*?المزيد/,
     'six primary navigation destinations must remain present and ordered');
-  assert.match(html, /const alerts = anasBuildSystemAlerts\(\);[\s\S]*?const count = alerts\.length;[\s\S]*?dashboardBadge\.hidden = count === 0/,
-    'combined stock and overdue-debt alert count must be refreshed from the shared alert calculation');
+  const protection = readFileSync('customer-debt-protection.js', 'utf8');
+  assert.match(html, /id="notifBadgeCount"/,
+    'the protected V42 header must retain its notification badge');
+  assert.match(protection, /target\.anasBuildSystemAlerts = \(\) => anasBuildSystemAlerts\(target\)/);
+  assert.match(protection, /target\.checkSystemAlerts = \(\) => checkSystemAlerts\(target\)/);
+  assert.match(protection, /updateSystemAlertBadge\(target, alerts\)/,
+    'combined stock and overdue-debt alert count must be refreshed from the shared external calculation');
 });
 
 test('customer directory renders initials and phone-gated Algerian call and WhatsApp statement actions', () => {
