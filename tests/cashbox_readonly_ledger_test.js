@@ -199,7 +199,7 @@ test('cash-paid expense creates exactly one linked cash movement with a reconcil
   assert.equal(movement.balanceAfterCentimes, 8975);
   assert.equal(movement.referenceType, 'expense');
   assert.equal(movement.referenceId, ctx.AppData.expenses[0].id);
-  assert.equal(movement.idempotencyKey, 'EXP-CASH-' + ctx.AppData.expenses[0].id);
+  assert.equal(movement.idempotencyKey, 'EXPENSE:' + ctx.AppData.expenses[0].id);
   assert.equal(ctx.AppData.auditTrail.length, 1);
   assert.equal(ctx.AppData.auditTrail[0].eventType, 'EXPENSE_COMMITTED');
   const closing = require('../cashbox-readonly-ledger.js').buildDailyCashClosing(
