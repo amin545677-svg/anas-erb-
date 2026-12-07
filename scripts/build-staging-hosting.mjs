@@ -19,6 +19,7 @@ const ERP_FILES = [
   'anas-live-status.js',
   'anas-pos-floating-cart.css',
   'arabic-query-engine.js',
+  'expense-ledger-runtime.js',
   'cashbox-readonly-ledger.js',
   'customer-debt-protection.js',
   'supplier-account-statement.js',
@@ -210,6 +211,20 @@ export async function buildStagingHosting(options = {}) {
     if (count !== expected) throw new Error('Staging hotfix anchor mismatch (' + label + '): ' + count);
     return source.split(before).join(after);
   };
+  const expenseFormAnchor = "                <button class=\"btn-full-submit\" style=\"background:var(--mp-navy);\" onclick=\"submitExpenseOperation()\">حفظ</button>\n            </div>\n        </section>";
+  const expensePanelMarkup = "            <div class=\"panel-card-form\" id=\"expenseLedgerPanel\" style=\"margin-top:14px;\">\n                <div style=\"display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;\"><h3 style=\"margin:0;font-size:16px;\">سجل المصروفات</h3><button type=\"button\" class=\"btn-header-action\" onclick=\"renderExpenseLedger()\">تحديث السجل ↻</button></div>\n                <div class=\"field-group\" style=\"margin-top:12px;\"><label for=\"expenseLedgerSearch\">بحث في البيان أو الحساب أو المستخدم</label><input id=\"expenseLedgerSearch\" class=\"field-input\" type=\"search\" placeholder=\"اكتب كلمة للبحث...\" oninput=\"renderExpenseLedger()\"></div>\n                <div style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;\">\n                    <div class=\"field-group\"><label for=\"expenseLedgerMethod\">طريقة الدفع</label><select id=\"expenseLedgerMethod\" class=\"field-input\" onchange=\"renderExpenseLedger()\"><option value=\"all\">كل الطرق</option><option value=\"cash\">نقداً</option><option value=\"card\">بطاقة</option><option value=\"cheque\">شيك</option><option value=\"driver_advance\">عهدة / على الحساب</option></select></div>\n                    <div class=\"field-group\"><label for=\"expenseLedgerStatus\">حالة التسوية</label><select id=\"expenseLedgerStatus\" class=\"field-input\" onchange=\"renderExpenseLedger()\"><option value=\"all\">كل الحالات</option><option value=\"settled\">مسدد</option><option value=\"pending\">قيد التسوية</option></select></div>\n                    <div class=\"field-group\"><label for=\"expenseLedgerFrom\">من تاريخ</label><input id=\"expenseLedgerFrom\" class=\"field-input\" type=\"date\" onchange=\"renderExpenseLedger()\"></div>\n                    <div class=\"field-group\"><label for=\"expenseLedgerTo\">إلى تاريخ</label><input id=\"expenseLedgerTo\" class=\"field-input\" type=\"date\" onchange=\"renderExpenseLedger()\"></div>\n                </div>\n                <div id=\"expenseLedgerSummary\" style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:12px 0;\" aria-live=\"polite\"></div>\n                <div id=\"expenseLedgerRows\" role=\"list\" aria-live=\"polite\"><p style=\"text-align:center;color:var(--mp-text-muted);\">جارٍ تحميل سجل المصروفات...</p></div>\n                <p style=\"font-size:11px;color:var(--mp-text-muted);margin:10px 0 0;\">السجل للقراءة والتدقيق؛ لا يُحذف قيد مالي معتمد مباشرةً. استخدم قيداً عكسياً موثقاً عند التصحيح.</p>\n            </div>";
+  stagedHtml = replaceStagingOnce(stagedHtml, expenseFormAnchor,
+    expenseFormAnchor.replace('\n        </section>', '\n' + expensePanelMarkup + '\n        </section>'),
+    'V42 expense ledger panel');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "            if(viewName === 'cash') updateCashUI();",
+    "            if(viewName === 'cash') updateCashUI();\n            if(viewName === 'expenses') renderExpenseLedger();",
+    'expense ledger view refresh');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    '    <script src="./cashbox-readonly-ledger.js"></script>',
+    '    <script src="./expense-ledger-runtime.js"></script>\n    <script src="./cashbox-readonly-ledger.js"></script>',
+    'expense ledger runtime load order');
+
   const previousPosScreenSwitch = `        function switchPosScreen(scrNum) {
             const previousTab = AppData.activePosScreenTab;
             const previousCart = posCart;

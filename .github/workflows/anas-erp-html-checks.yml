@@ -5,6 +5,7 @@ on:
     paths:
       - "index.html"
       - "anas-live-status.js"
+      - "expense-ledger-runtime.js"
       - "cashbox-readonly-ledger.js"
       - "tests/report-arabic-datetime-regression.test.mjs"
       - "tests/report-stock-kardex-regression.test.mjs"

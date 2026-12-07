@@ -4,6 +4,8 @@ on:
   push:
     branches: [staging/unified-release-candidate]
     paths:
+      - 'expense-ledger-runtime.js'
+      - 'scripts/build-staging-hosting.mjs'
       - 'index.html'
       - 'tests/expense_ledger_id_integrity_test.js'
       - 'tests/v42_runtime_installer.test.mjs'

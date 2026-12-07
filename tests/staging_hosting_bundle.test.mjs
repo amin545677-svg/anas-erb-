@@ -268,6 +268,7 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
       'erp/pos/micro-pos-engine.mjs',
       'erp/pos/micro-pos-deep-core.mjs',
       'erp/supplier-account-statement.js',
+      'erp/expense-ledger-runtime.js',
       'erp/cashbox-readonly-ledger.js'
     ]) await fs.access(path.join(outDir, file));
     assert.match(consoleHtml, /ANAS ERP — بيئة اختبار دفتر المرتجعات/);

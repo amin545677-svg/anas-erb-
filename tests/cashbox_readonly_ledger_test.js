@@ -8,6 +8,7 @@ const vm = require('node:vm');
 const { buildCashLedger, parseCashCentimes } = require('../cashbox-readonly-ledger.js');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const expenseRuntime = fs.readFileSync(path.join(__dirname, '..', 'expense-ledger-runtime.js'), 'utf8');
 const source = fs.readFileSync(path.join(__dirname, '..', 'cashbox-readonly-ledger.js'), 'utf8');
 
 test('index.html loads the standalone read-only cashbox ledger module', () => {
@@ -169,8 +170,8 @@ test('daily close rejects impossible dates, malformed actual cash and missing pr
 
 
 test('cash-paid expense creates exactly one linked cash movement with a reconciled balance chain', async () => {
-  const start = html.indexOf('async function submitExpenseOperation()');
-  const end = html.indexOf('\n        function toggleCustomerDetails', start);
+  const start = expenseRuntime.indexOf('async function submitExpenseOperation()');
+  const end = expenseRuntime.indexOf('function renderExpenseLedger()', start);
   assert.ok(start >= 0 && end > start, 'expense operation source must be present');
   const ctx = {
     AppData: { caisseBalance: 100, cashMovements: [], expenses: [], auditTrail: [], currentUser: { id: 'U-CASH', name: 'Cash tester' } },
@@ -183,10 +184,10 @@ test('cash-paid expense creates exactly one linked cash movement with a reconcil
     saveDB: () => true,
     saveDBDurably: async () => true,
     anasAppendAuditTrailEvent: event => ctx.AppData.auditTrail.push(event),
-    updateCashUI() {}, alert() {}, confirm() { throw new Error('unexpected confirmation'); },
+    updateCashUI() {}, renderExpenseLedger() {}, alert() {}, confirm() { throw new Error('unexpected confirmation'); },
     console: { error() {} }
   };
-  vm.runInNewContext(html.slice(start, end) + '\nthis.submitExpenseOperation = submitExpenseOperation;', ctx);
+  vm.runInNewContext(expenseRuntime.slice(start, end) + '\nthis.submitExpenseOperation = submitExpenseOperation;', ctx);
   await ctx.submitExpenseOperation();
   assert.equal(ctx.AppData.caisseBalance, 89.75);
   assert.equal(ctx.AppData.expenses.length, 1);
@@ -221,7 +222,9 @@ test('legacy cash-affecting sales, purchases and settlements remain auditable an
     assert.ok(at >= 0, 'missing cash flow: ' + anchor);
     const movementStart = html.lastIndexOf('AppData.cashMovements.', at);
     assert.ok(movementStart >= 0 && at - movementStart < 1800, 'cash movement block not found for ' + anchor);
-    const block = html.slice(movementStart, at + anchor.length);
+    const movementEnd = html.indexOf('});', at);
+    assert.ok(movementEnd > at, 'cash movement object must close for ' + anchor);
+    const block = html.slice(movementStart, movementEnd);
     assert.match(block, /referenceType/);
     assert.match(block, /referenceId/);
     assert.match(block, /date:/);

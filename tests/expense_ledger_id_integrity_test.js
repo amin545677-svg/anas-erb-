@@ -4,14 +4,16 @@ const vm = require('node:vm');
 const test = require('node:test');
 
 const html = fs.readFileSync('index.html', 'utf8');
+const expenseRuntime = fs.readFileSync('expense-ledger-runtime.js', 'utf8');
+const builder = fs.readFileSync('scripts/build-staging-hosting.mjs', 'utf8');
 const helperStart = html.indexOf('const ANAS_QTY_SCALE = 1000000;');
 const helperEnd = html.indexOf('function updatePaymentMethodFromAmount()', helperStart);
 assert.ok(helperStart >= 0 && helperEnd > helperStart, 'integer-centime helpers must be present and isolatable');
 const helperSource = html.slice(helperStart, helperEnd);
-const start = html.indexOf('async function submitExpenseOperation() {');
-const end = html.indexOf('\n        function ', start + 20);
+const start = expenseRuntime.indexOf('async function submitExpenseOperation() {');
+const end = expenseRuntime.indexOf('function renderExpenseLedger() {', start + 20);
 assert.ok(start >= 0 && end > start, 'async submitExpenseOperation must be present and isolatable');
-const source = helperSource + html.slice(start, end);
+const source = helperSource + expenseRuntime.slice(start, end);
 const fixedNow = 1234567890123;
 class FixedDate extends Date {
   static now() { return fixedNow; }
@@ -134,21 +136,18 @@ test('false durable ACK rejects the expense and persists the restored financial 
     'a false durable acknowledgement must never display success');
 });
 
-test('expense ledger screen renders and refreshes from the AppData expense ledger', () => {
-  assert.match(html, /id="expenseLedgerPanel"/);
-  assert.match(html, /id="expenseLedgerRows"/);
-  assert.match(html, /id="expenseLedgerSearch"/);
-  assert.match(html, /id="expenseLedgerMethod"/);
-  assert.match(html, /id="expenseLedgerStatus"/);
-  assert.match(html, /id="expenseLedgerFrom"/);
-  assert.match(html, /id="expenseLedgerTo"/);
-  assert.match(html, /if\s*\(viewName\s*===\s*'expenses'\)\s*renderExpenseLedger\(\)/);
-  assert.match(html, /function renderExpenseLedger\(\)/);
+test('expense ledger screen is injected into the staging shell and refreshes from AppData', () => {
+  for (const id of ['expenseLedgerPanel','expenseLedgerRows','expenseLedgerSearch','expenseLedgerMethod','expenseLedgerStatus','expenseLedgerFrom','expenseLedgerTo']) {
+    assert.ok(builder.includes(id), 'staging builder must inject ' + id);
+  }
+  assert.ok(builder.includes("if(viewName === 'expenses') renderExpenseLedger();"));
+  assert.ok(builder.includes('<script src="./expense-ledger-runtime.js"></script>'));
+  assert.ok(builder.includes("'expense-ledger-runtime.js'"));
 });
 
 test('expense ledger renderer filters by payment method and settlement status and totals in integer centimes', () => {
-  const start = html.indexOf('function renderExpenseLedger() {');
-  const end = html.indexOf('\n        function toggleCustomerDetails', start);
+  const start = expenseRuntime.indexOf('function renderExpenseLedger() {');
+  const end = expenseRuntime.indexOf('root.submitExpenseOperation', start);
   assert.ok(start >= 0 && end > start);
   const fields = {
     expenseLedgerRows: { innerHTML: '' }, expenseLedgerSummary: { innerHTML: '' },
@@ -168,7 +167,7 @@ test('expense ledger renderer filters by payment method and settlement status an
     Date, BigInt, Number, String, Array, Object, console
   };
   vm.createContext(context);
-  vm.runInContext(html.slice(start, end) + '; renderExpenseLedger();', context);
+  vm.runInContext(expenseRuntime.slice(start, end) + '; renderExpenseLedger();', context);
   assert.match(fields.expenseLedgerRows.innerHTML, /Internet/);
   assert.doesNotMatch(fields.expenseLedgerRows.innerHTML, /Fuel/);
   assert.match(fields.expenseLedgerSummary.innerHTML, /25,50/);

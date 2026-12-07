@@ -24,6 +24,7 @@ const CORE = [
   './vendor/pdfjs/pdf.min.js',
   './vendor/pdfjs/pdf.worker.min.js',
   './supplier-account-statement.js',
+  './expense-ledger-runtime.js',
   './cashbox-readonly-ledger.js',
   './arabic-query-engine.js',
   './customer-debt-protection.js',
