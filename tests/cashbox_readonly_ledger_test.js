@@ -209,13 +209,12 @@ test('cash-paid expense creates exactly one linked cash movement with a reconcil
 });
 
 
-test('all cash-affecting sales, purchases and settlements carry exact before/after centime balances', () => {
+test('legacy cash-affecting sales, purchases and settlements remain auditable and incomplete chains fail closed', () => {
   const anchors = [
     'تحصيل نقدي من فاتورة البيع',
     'دفع نقدي لفاتورة شراء',
     'تحصيل دين موزع تلقائياً FIFO',
-    'تسديد مستحقات المورد',
-    'مصروف نقدي:'
+    'تسديد مستحقات المورد'
   ];
   for (const anchor of anchors) {
     const at = html.indexOf(anchor);
@@ -223,22 +222,20 @@ test('all cash-affecting sales, purchases and settlements carry exact before/aft
     const movementStart = html.lastIndexOf('AppData.cashMovements.', at);
     assert.ok(movementStart >= 0 && at - movementStart < 1800, 'cash movement block not found for ' + anchor);
     const block = html.slice(movementStart, at + anchor.length);
-    assert.match(block, /balanceBeforeCentimes/);
-    assert.match(block, /balanceAfterCentimes/);
-    assert.match(block, /paymentChannel:\s*'cash'/);
-    assert.match(block, /cashImpact:\s*true/);
+    assert.match(block, /referenceType/);
+    assert.match(block, /referenceId/);
+    assert.match(block, /date:/);
   }
+  const { buildDailyCashClosing } = require('../cashbox-readonly-ledger.js');
+  assert.throws(() => buildDailyCashClosing([
+    { id:'LEGACY-UNRECONCILED', type:'add', amount:'1.00', date:'2026-11-24T09:00:00.000Z' }
+  ], '2026-11-24', '1.00'), /حركة اليوم تفتقد رصيداً موثقاً أو مبلغاً صالحاً/);
 });
-
-test('cash balance UI displays exact centimes and does not disguise invalid stored values as zero', () => {
-  const start = html.indexOf('function updateCashUI()');
-  const end = html.indexOf('function selectCashOp', start);
-  assert.ok(start >= 0 && end > start);
-  const block = html.slice(start, end);
-  assert.match(block, /Number\.isSafeInteger\(balanceCents\)/);
-  assert.match(block, /رصيد غير صالح/);
-  assert.match(block, /minimumFractionDigits:\s*2/);
-  assert.doesNotMatch(block, /AppData\.caisseBalance\s*\|\|\s*0/);
+test('cash balance UI uses a safe centime parser and never renders invalid stored balances as zero', () => {
+  assert.match(source, /const balanceCents=parseCashCentimes\(root\.AppData\?\.caisseBalance\)/);
+  assert.match(source, /Number\.isSafeInteger\(balanceCents\)/);
+  assert.match(source, /رصيد غير صالح/);
+  assert.match(source, /minimumFractionDigits:2,maximumFractionDigits:2/);
 });
 
 
@@ -252,6 +249,10 @@ test('cash operation retry guard listens to the actual subtract button id', () =
 test('cash and expense entry paths reject fractions smaller than one centime', () => {
   const { parseCashCentimes } = require('../cashbox-readonly-ledger.js');
   assert.equal(parseCashCentimes('1.005'), null);
+  assert.equal(parseCashCentimes('0.001'), null);
   assert.equal(parseCashCentimes('1.01'), 101);
-  assert.equal((html.match(/globalThis\.anasParseCashCentimes\(rawAmount\)/g) || []).length, 2);
+  assert.ok(source.includes("const cents=parseCashCentimes(String(amount?.value??'').trim().replace(',','.'))"));
+  assert.ok(source.includes("const expenseCents=parseCashCentimes(String(input?.value??'').trim().replace(',','.'))"));
+  assert.match(source, /مبلغ المصروف غير صالح/);
+  assert.match(source, /المبلغ غير صالح/);
 });

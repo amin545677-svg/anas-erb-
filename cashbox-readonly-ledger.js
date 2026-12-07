@@ -57,7 +57,17 @@ function renderCashLedgerUI(){
  if(!result.rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='لا توجد نتائج مطابقة';tr.appendChild(td);body.appendChild(tr);}
 }
 const originalUpdateCashUI=root.updateCashUI;
-if(typeof originalUpdateCashUI==='function')root.updateCashUI=function(){originalUpdateCashUI.apply(this,arguments);renderCashLedgerUI();};
+if(typeof originalUpdateCashUI==='function')root.updateCashUI=function(){
+ originalUpdateCashUI.apply(this,arguments);
+ const display=root.document&&root.document.getElementById('cashCurrentBalanceDisplay');
+ const balanceCents=parseCashCentimes(root.AppData?.caisseBalance);
+ if(display){
+  display.textContent=Number.isSafeInteger(balanceCents)
+   ?(balanceCents/100).toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' د.ج'
+   :'رصيد غير صالح';
+ }
+ renderCashLedgerUI();
+};
 root.anasRenderCashLedger=renderCashLedgerUI;
 
 function expectedClosingCash(openingCash, cashMovements, bankMovements = []) {
@@ -143,7 +153,7 @@ if(typeof originalSubmitCashOperation==='function'){
  ['cashAmountInput','cashDescInput','optAddCash','optSubCash'].forEach(id=>{const el=root.document&&root.document.getElementById(id);if(el)el.addEventListener(id.startsWith('opt')?'click':'input',clear);});
  root.submitCashOperation=async function(){
   const amount=root.document?.getElementById('cashAmountInput'),desc=root.document?.getElementById('cashDescInput'),add=root.document?.getElementById('optAddCash')?.classList?.contains('active');
-  const cents=parseCashCentimes(String(amount?.value??'').trim().replace(',','.'));if(cents===null||cents<=0)return originalSubmitCashOperation.apply(this,arguments);
+  const cents=parseCashCentimes(String(amount?.value??'').trim().replace(',','.'));if(cents===null||cents<=0){root.alert?.('المبلغ غير صالح: أدخل قيمة نقدية بدقة لا تتجاوز منزلتين عشريتين.');return false;}
   const fingerprint=JSON.stringify([add?'add':'subtract',cents,String(desc?.value||'').trim()||'حركة نقدية',String(root.AppData?.currentUser?.id??'')]);
   try{
    const saved=JSON.parse(root.localStorage?.getItem(storageKey)||'null');
@@ -152,6 +162,18 @@ if(typeof originalSubmitCashOperation==='function'){
    root.localStorage.setItem(storageKey,JSON.stringify(request));root.__ANAS_CASH_OPERATION_IDEMPOTENCY_KEY__=request.key;
   }catch(_){root.alert?.('تعذر تأمين مفتاح منع تكرار حركة الصندوق؛ لم يتم إرسال العملية.');return false;}
   try{return await originalSubmitCashOperation.apply(this,arguments);}finally{delete root.__ANAS_CASH_OPERATION_IDEMPOTENCY_KEY__;}
+ };
+}
+const originalSubmitExpenseOperation=root.submitExpenseOperation;
+if(typeof originalSubmitExpenseOperation==='function'){
+ root.submitExpenseOperation=async function(){
+  const input=root.document?.getElementById('expAmountInput');
+  const expenseCents=parseCashCentimes(String(input?.value??'').trim().replace(',','.'));
+  if(expenseCents===null||expenseCents<=0){
+   root.alert?.('مبلغ المصروف غير صالح: أدخل قيمة نقدية بدقة لا تتجاوز منزلتين عشريتين.');
+   return false;
+  }
+  return originalSubmitExpenseOperation.apply(this,arguments);
  };
 }
 root.anasParseCashCentimes=parseCashCentimes;
