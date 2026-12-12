@@ -224,14 +224,18 @@ async function awaitPendingV42DurableSaveAck(){
 }
 W.__ANAS_FLEET_AWAIT_PENDING_DURABLE_SAVE__=awaitPendingV42DurableSaveAck;
 function hookPosCartDurability(){
- const originalSaveDB=W.saveDB,originalSaveDBDurably=W.saveDBDurably;
+ const getSaveDB=()=>typeof W.__ANAS_GET_SAVE_DB__==="function"?W.__ANAS_GET_SAVE_DB__():W.saveDB;
+ const setSaveDB=fn=>{if(typeof W.__ANAS_SET_SAVE_DB__==="function")W.__ANAS_SET_SAVE_DB__(fn);else W.saveDB=fn;};
+ const getSaveDBDurably=()=>typeof W.__ANAS_GET_SAVE_DB_DURABLY__==="function"?W.__ANAS_GET_SAVE_DB_DURABLY__():W.saveDBDurably;
+ const setSaveDBDurably=fn=>{if(typeof W.__ANAS_SET_SAVE_DB_DURABLY__==="function")W.__ANAS_SET_SAVE_DB_DURABLY__(fn);else W.saveDBDurably=fn;};
+ const getConfirm=()=>typeof W.__ANAS_GET_CONFIRM_HASIB_PAYMENT_DURABLE__==="function"?W.__ANAS_GET_CONFIRM_HASIB_PAYMENT_DURABLE__():W.confirmHasibPaymentDurable;
+ const setConfirm=fn=>{if(typeof W.__ANAS_SET_CONFIRM_HASIB_PAYMENT_DURABLE__==="function")W.__ANAS_SET_CONFIRM_HASIB_PAYMENT_DURABLE__(fn);else W.confirmHasibPaymentDurable=fn;};
+ const originalSaveDB=getSaveDB(),originalSaveDBDurably=getSaveDBDurably();
  if(typeof originalSaveDB==="function"&&!originalSaveDB.__anasFleetInvoiceBundled){
   const wrappedSaveDB=function(){
    if(pendingTruckInvoiceRollback)throw Error("TRUCK_POS_DURABLE_SAVE_ALREADY_PENDING");
    const d=data(),t=active();
-   const latest=(d?.invoices||[]).slice().reverse().find(inv=>
-    t&&String(inv?.warehouse||inv?.warehouseName||"")===String(t.warehouseName)
-   );
+   const latest=(d?.invoices||[]).slice().reverse().find(inv=>t&&String(inv?.warehouse||inv?.warehouseName||"")===String(t.warehouseName));
    const rollback=latest?recordInvoice(latest):null;
    try{
     const result=originalSaveDB.apply(this,arguments);
@@ -241,7 +245,7 @@ function hookPosCartDurability(){
    }catch(error){if(typeof rollback==="function")rollback();throw error;}
   };
   wrappedSaveDB.__anasFleetInvoiceBundled=true;
-  W.saveDB=wrappedSaveDB;
+  setSaveDB(wrappedSaveDB);
  }
  if(typeof originalSaveDBDurably==="function"&&!originalSaveDBDurably.__anasFleetInvoiceBundled){
   const wrappedDurable=async function(){
@@ -250,22 +254,15 @@ function hookPosCartDurability(){
    pendingFleetDurableAck=acknowledgement;
    try{
     const result=await acknowledgement;
-    if(rollback){
-     pendingTruckInvoiceRollback=null;
-     if(result!==true)rollback();
-    }
+    if(rollback){pendingTruckInvoiceRollback=null;if(result!==true)rollback();}
     return result;
-   }catch(error){
-    if(rollback){pendingTruckInvoiceRollback=null;rollback();}
-    throw error;
-   }finally{
-    if(pendingFleetDurableAck===acknowledgement)pendingFleetDurableAck=null;
-   }
+   }catch(error){if(rollback){pendingTruckInvoiceRollback=null;rollback();}throw error;}
+   finally{if(pendingFleetDurableAck===acknowledgement)pendingFleetDurableAck=null;}
   };
   wrappedDurable.__anasFleetInvoiceBundled=true;
-  W.saveDBDurably=wrappedDurable;
+  setSaveDBDurably(wrappedDurable);
  }
- const originalConfirm=W.confirmHasibPaymentDurable;
+ const originalConfirm=getConfirm();
  if(typeof originalConfirm==="function"&&!originalConfirm.__anasFleetDurableWrapped){
   const wrappedConfirm=async function(){
    if(posCommitInFlight)return posCommitInFlight;
@@ -274,15 +271,9 @@ function hookPosCartDurability(){
     try{
      await awaitPendingV42DurableSaveAck();
      const result=await originalConfirm.apply(receiver,args);
-     if(pendingTruckInvoiceRollback){
-      const rollback=pendingTruckInvoiceRollback;pendingTruckInvoiceRollback=null;rollback();
-      throw Error("TRUCK_POS_CONFIRM_DID_NOT_COMPLETE_DURABLE_SAVE");
-     }
+     if(pendingTruckInvoiceRollback){const rollback=pendingTruckInvoiceRollback;pendingTruckInvoiceRollback=null;rollback();throw Error("TRUCK_POS_CONFIRM_DID_NOT_COMPLETE_DURABLE_SAVE");}
      return result;
-    }catch(error){
-     if(pendingTruckInvoiceRollback){const rollback=pendingTruckInvoiceRollback;pendingTruckInvoiceRollback=null;rollback();}
-     throw error;
-    }
+    }catch(error){if(pendingTruckInvoiceRollback){const rollback=pendingTruckInvoiceRollback;pendingTruckInvoiceRollback=null;rollback();}throw error;}
    })();
    posCommitInFlight=acknowledgement;
    W.__ANAS_POS_CART_DURABLE_SAVE__=acknowledgement;
@@ -290,19 +281,27 @@ function hookPosCartDurability(){
    finally{if(posCommitInFlight===acknowledgement)posCommitInFlight=null;}
   };
   wrappedConfirm.__anasFleetDurableWrapped=true;
-  W.confirmHasibPaymentDurable=wrappedConfirm;
+  setConfirm(wrappedConfirm);
  }
 }
-function hookDebt(){const original=W.collectCustDebt;if(typeof original!=="function"||original.__anasFleetWrapped)return;const wrapped=async function(id){
- if(posCommitInFlight){try{await posCommitInFlight;}catch(error){message("توقف قبض الدين حتى تُحسم عملية POS السابقة: "+String(error?.message||error),true);return false;}}
- const d=data(),c=d?.customers?.find(x=>String(x.id)===String(id)),before=minor(c?.debt||0),ids=new Set((d?.cashMovements||[]).map(x=>String(x.id)));
- const result=await original.apply(this,arguments);
- const added=(data()?.cashMovements||[]).filter(x=>!ids.has(String(x.id))&&x?.type==="add"&&x?.referenceType==="customer_debt");
- W.__ANAS_FLEET_LAST_DEBT_HOOK__={beforeCount:ids.size,added:added.map(x=>({id:String(x.id),referenceId:String(x.referenceId),amount:x.amount})),at:new Date().toISOString()};
- const m=added[0]||null;
- if(m)try{await recordDebt(m,before);}catch(e){message("تم حفظ قبض العميل لكن ربطه بالجولة يحتاج مراجعة: "+String(e.message||e),true);}
- return result;
-};wrapped.__anasFleetWrapped=true;W.collectCustDebt=wrapped;}
+function hookDebt(){
+ const getDebt=()=>typeof W.__ANAS_GET_COLLECT_CUST_DEBT__==="function"?W.__ANAS_GET_COLLECT_CUST_DEBT__():W.collectCustDebt;
+ const setDebt=fn=>{if(typeof W.__ANAS_SET_COLLECT_CUST_DEBT__==="function")W.__ANAS_SET_COLLECT_CUST_DEBT__(fn);else W.collectCustDebt=fn;};
+ const original=getDebt();
+ if(typeof original!=="function"||original.__anasFleetWrapped)return;
+ const wrapped=async function(id){
+  if(posCommitInFlight){try{await posCommitInFlight;}catch(error){message("توقف قبض الدين حتى تُحسم عملية POS السابقة: "+String(error?.message||error),true);return false;}}
+  const d=data(),c=d?.customers?.find(x=>String(x.id)===String(id)),before=minor(c?.debt||0),ids=new Set((d?.cashMovements||[]).map(x=>String(x.id)));
+  const result=await original.apply(this,arguments);
+  const added=(data()?.cashMovements||[]).filter(x=>!ids.has(String(x.id))&&x?.type==="add"&&x?.referenceType==="customer_debt");
+  W.__ANAS_FLEET_LAST_DEBT_HOOK__={beforeCount:ids.size,added:added.map(x=>({id:String(x.id),referenceId:String(x.referenceId),amount:x.amount})),at:new Date().toISOString()};
+  const m=added[0]||null;
+  if(m)try{await recordDebt(m,before);}catch(e){message("تم حفظ قبض العميل لكن ربطه بالجولة يحتاج مراجعة: "+String(e.message||e),true);}
+  return result;
+ };
+ wrapped.__anasFleetWrapped=true;
+ setDebt(wrapped);
+}
 function hookInvoicePrint(){const observer=new MutationObserver(()=>{const dialog=document.getElementById("anasInvoicePostSaveDialog");if(!dialog||dialog.querySelector("[data-anas-fleet-print]"))return;const b=document.createElement("button");b.type="button";b.dataset.anasFleetPrint="1";b.className="btn-pos-hasib";b.textContent="🖨️ طباعة حرارية عربية";b.addEventListener("click",()=>{const inv=(data()?.invoices||[]).find(x=>String(x.id)===String(lastInvoice?.id))||lastInvoice;if(inv)printInvoice(inv).catch(e=>message(String(e.message||e),true));});dialog.querySelector("div")?.appendChild(b);});observer.observe(document.body,{childList:true,subtree:true});}
 function setupConflictCenter(){const truckReview=x=>String(x?.reason||"").startsWith("TRUCK_FLEET_");W.addEventListener("anas:v42-sync-quarantine",e=>(e.detail||[]).filter(truckReview).forEach(showConflict));const rows=W.ANASResilientStorage?.getItem?.(MUTATION_KEYS.quarantined)||[];rows.filter(truckReview).forEach(showConflict);}
 function showConflict(item){const root=panel?.querySelector("#fleetConflict");if(!root)return;const isCas=item.reason==="TRUCK_FLEET_STATE_CONFLICT"||item.reason==="TRUCK_FLEET_SAME_TRUCK_CONFLICT";const cloud=item.cloudState??item.cloudWarehouse??null,local=item.localState??item.operation?.payload?.nextState??item.localWarehouse??null;root.innerHTML="<div style='border:1px solid #d97706;padding:10px;border-radius:10px'><strong>"+(isCas?"تعارض شاحنة HTTP 409":"مراجعة عملية شاحنة")+"</strong><p>السبب: "+esc(item.reason)+"</p><p>نسخة الخادم ونسخة الجهاز محفوظتان؛ لا توجد كتابة صامتة.</p><pre style='white-space:pre-wrap;max-height:100px;overflow:auto'>"+esc(JSON.stringify(cloud,null,2))+"</pre><pre style='white-space:pre-wrap;max-height:100px;overflow:auto'>"+esc(JSON.stringify(local,null,2))+"</pre>"+(isCas?"<button data-choice='cloud'>الاحتفاظ بنسخة الخادم</button><button data-choice='local'>إعادة تطبيق نسخة الجهاز</button>":"")+"</div>";root.querySelectorAll("[data-choice]").forEach(b=>b.addEventListener("click",()=>resolveConflict(item,b.dataset.choice).catch(e=>message(String(e.message||e),true))));}

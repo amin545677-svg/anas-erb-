@@ -217,10 +217,18 @@ export async function installANASV42Runtime(global = window) {
       if (typeof AppData !== "undefined") AppData = value;
       global.AppData = value;
     },
-    getSaveDB: () => global.saveDB,
-    setSaveDB: fn => { global.saveDB = fn; },
-    getSaveDBDurably: () => global.saveDBDurably,
-    setSaveDBDurably: fn => { global.saveDBDurably = fn; },
+    getSaveDB: () => typeof global.__ANAS_GET_SAVE_DB__ === "function"
+      ? global.__ANAS_GET_SAVE_DB__() : global.saveDB,
+    setSaveDB: fn => {
+      if (typeof global.__ANAS_SET_SAVE_DB__ === "function") global.__ANAS_SET_SAVE_DB__(fn);
+      else global.saveDB = fn;
+    },
+    getSaveDBDurably: () => typeof global.__ANAS_GET_SAVE_DB_DURABLY__ === "function"
+      ? global.__ANAS_GET_SAVE_DB_DURABLY__() : global.saveDBDurably,
+    setSaveDBDurably: fn => {
+      if (typeof global.__ANAS_SET_SAVE_DB_DURABLY__ === "function") global.__ANAS_SET_SAVE_DB_DURABLY__(fn);
+      else global.saveDBDurably = fn;
+    },
     mapMutation: mapV42Mutation,
     uuid: () => {
       if (!global.crypto || typeof global.crypto.randomUUID !== "function") {

@@ -365,13 +365,14 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
      receipts:d.cashMovements.filter(x=>x.referenceType==="customer_debt").length,
      clientRows:d.clientMovements.length,allocations:d.settlementAllocations.length,
      invoiceBalances:invoices.map(inv=>({id:String(inv.id),paid:inv.paid,remaining:inv.remaining,status:inv.status})),
-     debtHook:window.__ANAS_FLEET_LAST_DEBT_HOOK__||null,
-      tripPayments:(t?.debtPayments||[]).length,queue:Array.isArray(q)?q.length:Object.keys(q||{}).length,
+           tripPayments:(t?.debtPayments||[]).length,queue:Array.isArray(q)?q.length:Object.keys(q||{}).length,
       queueRows:Array.isArray(q)?q.map(item=>({opId:item?.opId,type:item?.type,status:item?.status,localSeq:item?.localSeq,fleetTripSales:item?.payload?.nextState?.trips?.map(t=>({id:t.id,sales:(t.sales||[]).length,debtPayments:(t.debtPayments||[]).length})),fleetDeltas:Object.keys(item?.payload?.collectionDeltas||{})})):[]};
    },{pendingKey:MUTATION_KEYS.pending});
   await page.evaluate(()=>{
-    const original=window.saveDB;let rejectOnce=true;
-    window.saveDB=function(...args){if(rejectOnce){rejectOnce=false;return false;}return original.apply(this,args);};
+     const original=typeof window.__ANAS_GET_SAVE_DB__==="function"?window.__ANAS_GET_SAVE_DB__():window.saveDB;
+     const set=typeof window.__ANAS_SET_SAVE_DB__==="function"?window.__ANAS_SET_SAVE_DB__:fn=>{window.saveDB=fn;};
+     let rejectOnce=true;
+     set(function(...args){if(rejectOnce){rejectOnce=false;return false;}return original.apply(this,args);});
   });
   await page.evaluate(async()=>{await collectCustDebt("C1");});
   const debtRollbackAfter=await page.evaluate(({pendingKey})=>{
@@ -386,7 +387,10 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
      tripPayments:(t?.debtPayments||[]).length,queue:Array.isArray(q)?q.length:Object.keys(q||{}).length,
       queueRows:Array.isArray(q)?q.map(item=>({opId:item?.opId,type:item?.type,status:item?.status,localSeq:item?.localSeq,fleetTripSales:item?.payload?.nextState?.trips?.map(t=>({id:t.id,sales:(t.sales||[]).length,debtPayments:(t.debtPayments||[]).length})),fleetDeltas:Object.keys(item?.payload?.collectionDeltas||{})})):[]};
    },{pendingKey:MUTATION_KEYS.pending});
-  assert.deepEqual(debtRollbackAfter,debtRollbackBefore,"a rejected debt saveDB must rollback the public ledgers and truck custody without queueing a partial mutation");
+  const debtHookAfter=await page.evaluate(()=>window.__ANAS_FLEET_LAST_DEBT_HOOK__||null);
+   assert.ok(debtHookAfter,"fleet debt hook must wrap the lexical collectCustDebt function");
+   assert.deepEqual(debtHookAfter.added,[],"a rejected debt save must not create a cash movement for fleet debt recording");
+   assert.deepEqual(debtRollbackAfter,debtRollbackBefore,"a rejected debt saveDB must rollback the public ledgers and truck custody without queueing a partial mutation");
   const debtRollbackReferencesPreserved=await page.evaluate(()=>{
     const refs=window.__ANAS_DEBT_ROLLBACK_REFS__;
     const customer=AppData.customers.find(x=>String(x.id)==="C1");

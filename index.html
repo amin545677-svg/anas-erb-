@@ -14556,10 +14556,26 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 lineTotalCents: anasLineTotalCents,
                 cartSubtotalCents: anasCartSubtotalCents, cartTotalCents: anasCartTotalCents
             });
-            if (typeof confirmHasibPaymentDurable === 'function') window.confirmHasibPaymentDurable = confirmHasibPaymentDurable;
-            if (typeof collectCustDebt === 'function') window.collectCustDebt = collectCustDebt;
-            if (typeof saveDB === 'function') window.saveDB = saveDB;
-            if (typeof saveDBDurably === 'function') window.saveDBDurably = saveDBDurably;
+            if (typeof confirmHasibPaymentDurable === 'function') {
+                window.confirmHasibPaymentDurable = confirmHasibPaymentDurable;
+                window.__ANAS_GET_CONFIRM_HASIB_PAYMENT_DURABLE__ = () => confirmHasibPaymentDurable;
+                window.__ANAS_SET_CONFIRM_HASIB_PAYMENT_DURABLE__ = fn => { confirmHasibPaymentDurable = fn; window.confirmHasibPaymentDurable = fn; };
+            }
+            if (typeof collectCustDebt === 'function') {
+                window.collectCustDebt = collectCustDebt;
+                window.__ANAS_GET_COLLECT_CUST_DEBT__ = () => collectCustDebt;
+                window.__ANAS_SET_COLLECT_CUST_DEBT__ = fn => { collectCustDebt = fn; window.collectCustDebt = fn; };
+            }
+            if (typeof saveDB === 'function') {
+                window.saveDB = saveDB;
+                window.__ANAS_GET_SAVE_DB__ = () => saveDB;
+                window.__ANAS_SET_SAVE_DB__ = fn => { saveDB = fn; window.saveDB = fn; };
+            }
+            if (typeof saveDBDurably === 'function') {
+                window.saveDBDurably = saveDBDurably;
+                window.__ANAS_GET_SAVE_DB_DURABLY__ = () => saveDBDurably;
+                window.__ANAS_SET_SAVE_DB_DURABLY__ = fn => { saveDBDurably = fn; window.saveDBDurably = fn; };
+            }
             window.__ANAS_APP_BRIDGE_READY__ = !!window.AppData && typeof window.openView === 'function' &&
                 !!window.ANASFinancialIntegerEngine && typeof window.confirmHasibPaymentDurable === 'function' &&
                 typeof window.saveDB === 'function' && typeof window.saveDBDurably === 'function' &&
