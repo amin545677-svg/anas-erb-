@@ -353,6 +353,8 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   await page.waitForFunction(()=>AppData.anasFleetState?.trips?.some(t=>t.sales?.some(s=>s.invoiceId)),null,{timeout:15000});
   const customerDebtAfterPosSale=await page.evaluate(()=>Number(AppData.customers.find(x=>String(x.id)==="C1")?.debt));
   assert.equal(customerDebtAfterPosSale,20,"a fully paid cash invoice without a selected customer must not change C1 debt");
+  const v42PendingAfterPos=await page.evaluate(()=>window.__ANAS_V42_GET_PENDING_STATE__?.()||null);
+  console.log("[truck-offline] V42 pending state after POS:",JSON.stringify(v42PendingAfterPos));
   const debtRollbackBefore=await page.evaluate(({pendingKey})=>{
     const q=window.ANASResilientStorage.getItem(pendingKey)||[];
     const d=AppData,t=d.anasFleetState.trips.find(x=>x.status==="ACTIVE");

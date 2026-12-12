@@ -37,6 +37,7 @@ export function installV42RuntimeWiring({
   const originalSyncPull = windowObject.anasFirebaseSyncPull;
   const originalSyncPush = windowObject.anasFirebaseSyncPush;
   const originalV42JournalRecovery = windowObject.__ANAS_V42_RECOVER_PENDING_JOURNAL__;
+  const originalV42PendingState = windowObject.__ANAS_V42_GET_PENDING_STATE__;
   const originalSaveDB = getSaveDB();
   if (typeof originalSaveDB !== "function") throw new Error("V42 saveDB binding is unavailable");
   const originalSaveDBDurably = typeof getSaveDBDurably === "function" ? getSaveDBDurably() : null;
@@ -1129,6 +1130,15 @@ export function installV42RuntimeWiring({
     windowObject.anasFirebaseSyncPull = wrappedPull;
     windowObject.anasFirebaseSyncPush = wrappedPush;
     windowObject.__ANAS_V42_RECOVER_PENDING_JOURNAL__ = recoverCommittedPreparedMutationForExternalCommit;
+    windowObject.__ANAS_V42_GET_PENDING_STATE__ = () => {
+      const raw = storage.getItem(MUTATION_KEYS.pending);
+      const queue = Array.isArray(raw) ? raw : typeof raw === "string" ? JSON.parse(raw || "[]") : [];
+      return {
+        pendingOpId: pendingPrepared?.operation?.opId || null,
+        pendingType: pendingPrepared?.operation?.type || null,
+        queue: Array.isArray(queue) ? queue.map(item => ({ opId: item?.opId, type: item?.type, status: item?.status, localSeq: item?.localSeq })) : []
+      };
+    };
     setSaveDB(wrappedSaveDB);
     if (originalSaveDBDurably) setSaveDBDurably(wrappedSaveDBDurably);
     installed = true;
@@ -1144,6 +1154,8 @@ export function installV42RuntimeWiring({
     else windowObject.anasFirebaseSyncPush = originalSyncPush;
     if (originalV42JournalRecovery === undefined) delete windowObject.__ANAS_V42_RECOVER_PENDING_JOURNAL__;
     else windowObject.__ANAS_V42_RECOVER_PENDING_JOURNAL__ = originalV42JournalRecovery;
+    if (originalV42PendingState === undefined) delete windowObject.__ANAS_V42_GET_PENDING_STATE__;
+    else windowObject.__ANAS_V42_GET_PENDING_STATE__ = originalV42PendingState;
     setSaveDB(originalSaveDB);
     if (originalSaveDBDurably) setSaveDBDurably(originalSaveDBDurably);
     installed = false;
