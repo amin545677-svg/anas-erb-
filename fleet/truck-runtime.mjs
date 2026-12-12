@@ -297,7 +297,9 @@ function hookDebt(){const original=W.collectCustDebt;if(typeof original!=="funct
  if(posCommitInFlight){try{await posCommitInFlight;}catch(error){message("توقف قبض الدين حتى تُحسم عملية POS السابقة: "+String(error?.message||error),true);return false;}}
  const d=data(),c=d?.customers?.find(x=>String(x.id)===String(id)),before=minor(c?.debt||0),ids=new Set((d?.cashMovements||[]).map(x=>String(x.id)));
  const result=await original.apply(this,arguments);
- const added=(data()?.cashMovements||[]).filter(x=>!ids.has(String(x.id))&&x?.type==="add"&&x?.referenceType==="customer_debt");\n W.__ANAS_FLEET_LAST_DEBT_HOOK__={beforeCount:ids.size,added:added.map(x=>({id:String(x.id),referenceId:String(x.referenceId),amount:x.amount})),at:new Date().toISOString()};\n const m=added[0]||null;
+ const added=(data()?.cashMovements||[]).filter(x=>!ids.has(String(x.id))&&x?.type==="add"&&x?.referenceType==="customer_debt");
+ W.__ANAS_FLEET_LAST_DEBT_HOOK__={beforeCount:ids.size,added:added.map(x=>({id:String(x.id),referenceId:String(x.referenceId),amount:x.amount})),at:new Date().toISOString()};
+ const m=added[0]||null;
  if(m)try{await recordDebt(m,before);}catch(e){message("تم حفظ قبض العميل لكن ربطه بالجولة يحتاج مراجعة: "+String(e.message||e),true);}
  return result;
 };wrapped.__anasFleetWrapped=true;W.collectCustDebt=wrapped;}
