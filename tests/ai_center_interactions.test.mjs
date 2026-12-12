@@ -23,6 +23,17 @@ test('AI Center actions resolve to implemented handlers', () => {
   assert.match(html, /data-anas-ai-action="ocr"/);
 });
 
+test('AI gateway health check validates rate-limit readiness instead of reporting a false green status', () => {
+  const start = html.indexOf('async function anasTestAiGateway()');
+  const end = html.indexOf("document.addEventListener('DOMContentLoaded',()=>{const i=document.getElementById('anasAiGateway')", start);
+  assert.ok(start >= 0 && end > start, 'gateway health check must remain independently inspectable');
+  const handler = html.slice(start, end);
+  assert.match(handler, /data\.ok!==true/);
+  assert.match(handler, /data\.rateLimitConfigured!==true/);
+  assert.match(handler, /محددات الاستخدام \(Rate Limits\) غير مكتملة/);
+  assert.match(handler, /محددات الاستخدام مُعدّة/);
+});
+
 test('AI Center delegated listeners bind after DOM readiness and are idempotent', () => {
   assert.ok(html.includes("body.addEventListener('click'"), 'click events must be delegated from persistent document.body');
   assert.ok(html.includes("body.addEventListener('change'"), 'file input changes must be delegated from persistent document.body');
