@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createFleetState,openTrip,loadTrip,recordTruckSale,recordCustomerReturn,returnToMainWarehouse,recordDamagedGoods,recordOldDebtPayment,recordFieldExpense,calculateTripInventory,settleTrip,assertFleetInvariants,toQuantityUnits,toMoneyMinor,fromQuantityUnits,fromMoneyMinor} from "../fleet/truck-settlement-engine.mjs";
+import {createFleetState,openTrip,loadTrip,recordTruckSale,recordCustomerReturn,returnToMainWarehouse,recordDamagedGoods,recordOldDebtPayment,recordFieldExpense,calculateTripInventory,settleTrip,assertFleetInvariants,restoreFleetAppData,toQuantityUnits,toMoneyMinor,fromQuantityUnits,fromMoneyMinor} from "../fleet/truck-settlement-engine.mjs";
 const base=()=>createFleetState({products:[{id:"P1",name:"Tea",mainStock:"250.000"}],trucks:[{id:"T1",stockUnits:{}}]});
 const opened=()=>openTrip(base(),{tripId:"TRIP-1",truckId:"T1",driverId:"D1"},"open").state;
 test("BigInt decimal conversion is exact",()=>{assert.equal(toQuantityUnits("100.125"),100125n);assert.equal(toMoneyMinor("1234567.89"),123456789n);assert.equal(fromQuantityUnits(100125n),"100.125");assert.equal(fromMoneyMinor(123456789n),"1234567.89");assert.throws(()=>toQuantityUnits("0.0001"),/invalid decimal/);});
@@ -31,3 +31,28 @@ test("fleet AppData rollback restores nested business data in place", async () =
 });
 
 import "./truck-warehouse-reconciliation.test.mjs";
+
+test("fleet rollback restores values in place without replacing ledger references",()=>{
+ const customer={id:"C1",debt:"20.00"};
+ const invoice={id:"INV-1",paid:"10.00"};
+ const warehouseStock={"Truck 1":"9.000"};
+ const product={id:"P1",stock:"100.000",warehouseStock};
+ const audit={id:"AUD-1",eventType:"SALE_COMMITTED"};
+ const target={customers:[customer],invoices:[invoice],products:[product],auditTrail:[audit],cashMovements:[{id:"CASH-1",amount:"10.00"}]};
+ const refs={customers:target.customers,invoices:target.invoices,products:target.products,auditTrail:target.auditTrail,
+  customer,invoice,product,warehouseStock,audit:target.auditTrail[0],cashMovement:target.cashMovements[0]};
+ const snapshot=structuredClone(target);
+ target.customers[0].debt="0.00";target.invoices[0].paid="20.00";target.products[0].stock="90.000";
+ target.products[0].warehouseStock["Truck 1"]="0.000";target.auditTrail[0].eventType="MUTATED";
+ target.cashMovements[0].amount="0.00";target.customers.push({id:"C2"});
+ restoreFleetAppData(target,snapshot);
+ assert.equal(target.customers,refs.customers);assert.equal(target.invoices,refs.invoices);
+ assert.equal(target.products,refs.products);assert.equal(target.auditTrail,refs.auditTrail);
+ assert.equal(target.customers[0],refs.customer);assert.equal(target.invoices[0],refs.invoice);
+ assert.equal(target.products[0],refs.product);assert.equal(target.products[0].warehouseStock,refs.warehouseStock);
+ assert.equal(target.auditTrail[0],refs.audit);assert.equal(target.cashMovements[0],refs.cashMovement);
+ assert.equal(target.customers[0].debt,"20.00");assert.equal(target.invoices[0].paid,"10.00");
+ assert.equal(target.products[0].stock,"100.000");assert.equal(target.products[0].warehouseStock["Truck 1"],"9.000");
+ assert.equal(target.auditTrail[0].eventType,"SALE_COMMITTED");assert.equal(target.cashMovements[0].amount,"10.00");
+ assert.equal(target.customers.length,1);
+});
