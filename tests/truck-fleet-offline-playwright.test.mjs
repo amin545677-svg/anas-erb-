@@ -342,13 +342,19 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   assert.equal(posSaveCountsAfter.durable-posSaveCountsBefore.durable,1,"truck POS invoice must perform exactly one durable save");
   const committedSale=await page.evaluate(()=>{
     const snapshot=window.ANASResilientStorage.getCommittedSnapshot();
+    const invoices=snapshot.invoices.filter(x=>String(x.warehouse)==="شاحنة 12345-31");
+    const invoice=invoices[0]||null;
+    const sales=snapshot.anasFleetState.trips.flatMap(t=>t.sales||[]);
     return {
-      invoiceCount:snapshot.invoices.filter(x=>String(x.warehouse)==="شاحنة 12345-31").length,
-      truckSales:snapshot.anasFleetState.trips.reduce((n,t)=>n+(t.sales||[]).length,0)
+      invoiceCount:invoices.length,
+      truckSales:sales.length,
+      linkedSaleCount:invoice?sales.filter(s=>String(s.invoiceId)===String(invoice.id)).length:0,
+      linkedSaleIds:invoice?sales.filter(s=>String(s.invoiceId)===String(invoice.id)).map(s=>String(s.id)):[]
     };
   });
   assert.equal(committedSale.invoiceCount,1,"POS ACK must include the durable invoice");
   assert.equal(committedSale.truckSales,1,"POS ACK must include the durable truck-invoice linkage");
+  assert.equal(committedSale.linkedSaleCount,1,"the durable fleet sale must be linked to the exact POS invoice ID");
   await page.waitForFunction(()=>AppData.invoices.some(x=>String(x.warehouse)==="شاحنة 12345-31"),null,{timeout:15000});
   await page.waitForFunction(()=>AppData.anasFleetState?.trips?.some(t=>t.sales?.some(s=>s.invoiceId)),null,{timeout:15000});
   const customerDebtAfterPosSale=await page.evaluate(()=>Number(AppData.customers.find(x=>String(x.id)==="C1")?.debt));
