@@ -207,7 +207,9 @@ async function awaitPendingV42DurableSaveAck(){
    throw Error("Previous V42 mutation remains unresolved after durable acknowledgement");
   W.__ANAS_FLEET_LAST_DURABLE_BARRIER__={
    type:String(prior.type||"unknown"),opId:String(prior.opId||""),
-   status:recovery?.status==="recovered"||recovery?.status==="already-pending"?"recovered-before-pos":"acknowledged-before-pos"
+   status:recovery?.status==="recovered"||recovery?.status==="already-pending"?"recovered-before-pos":"acknowledged-before-pos",
+   recoveryHookAvailable:typeof W.__ANAS_V42_RECOVER_PENDING_JOURNAL__==="function",
+   recoveryStatus:String(recovery?.status||"unknown")
   };
   return true;
  }
@@ -215,7 +217,7 @@ async function awaitPendingV42DurableSaveAck(){
   const recovery=await W.__ANAS_V42_RECOVER_PENDING_JOURNAL__();
   if(recovery?.status==="uncommitted")throw Error("Previous V42 mutation has no committed marker; POS commit remains blocked");
   if(recovery?.status==="recovered"||recovery?.status==="already-pending"){
-   W.__ANAS_FLEET_LAST_DURABLE_BARRIER__={type:"recovered-v42-operation",opId:String(recovery.opId||""),status:"recovered-before-pos"};
+   W.__ANAS_FLEET_LAST_DURABLE_BARRIER__={type:"recovered-v42-operation",opId:String(recovery.opId||""),status:"recovered-before-pos",recoveryHookAvailable:true,recoveryStatus:String(recovery.status||"unknown")};
   }
  }
  return true;

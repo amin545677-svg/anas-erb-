@@ -363,7 +363,8 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
      receipts:d.cashMovements.filter(x=>x.referenceType==="customer_debt").length,
      clientRows:d.clientMovements.length,allocations:d.settlementAllocations.length,
      invoiceBalances:invoices.map(inv=>({id:String(inv.id),paid:inv.paid,remaining:inv.remaining,status:inv.status})),
-     tripPayments:(t?.debtPayments||[]).length,queue:Array.isArray(q)?q.length:Object.keys(q||{}).length};
+     tripPayments:(t?.debtPayments||[]).length,queue:Array.isArray(q)?q.length:Object.keys(q||{}).length,
+      queueRows:Array.isArray(q)?q.map(item=>({opId:item?.opId,type:item?.type,status:item?.status,localSeq:item?.localSeq})):[]};
    },{pendingKey:MUTATION_KEYS.pending});
   await page.evaluate(()=>{
     const original=window.saveDB;let rejectOnce=true;
@@ -379,7 +380,8 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
      receipts:d.cashMovements.filter(x=>x.referenceType==="customer_debt").length,
      clientRows:d.clientMovements.length,allocations:d.settlementAllocations.length,
      invoiceBalances:invoices.map(inv=>({id:String(inv.id),paid:inv.paid,remaining:inv.remaining,status:inv.status})),
-     tripPayments:(t?.debtPayments||[]).length,queue:Array.isArray(q)?q.length:Object.keys(q||{}).length};
+     tripPayments:(t?.debtPayments||[]).length,queue:Array.isArray(q)?q.length:Object.keys(q||{}).length,
+      queueRows:Array.isArray(q)?q.map(item=>({opId:item?.opId,type:item?.type,status:item?.status,localSeq:item?.localSeq})):[]};
    },{pendingKey:MUTATION_KEYS.pending});
   assert.deepEqual(debtRollbackAfter,debtRollbackBefore,"a rejected debt saveDB must rollback the public ledgers and truck custody without queueing a partial mutation");
   const debtRollbackReferencesPreserved=await page.evaluate(()=>{
