@@ -36,6 +36,7 @@ export function installV42RuntimeWiring({
   // mutation sync has its own names so it cannot silently replace backup UX.
   const originalSyncPull = windowObject.anasFirebaseSyncPull;
   const originalSyncPush = windowObject.anasFirebaseSyncPush;
+  const originalV42JournalRecovery = windowObject.__ANAS_V42_RECOVER_PENDING_JOURNAL__;
   const originalSaveDB = getSaveDB();
   if (typeof originalSaveDB !== "function") throw new Error("V42 saveDB binding is unavailable");
   const originalSaveDBDurably = typeof getSaveDBDurably === "function" ? getSaveDBDurably() : null;
@@ -1054,7 +1055,8 @@ export function installV42RuntimeWiring({
     else windowObject.anasFirebaseSyncPull = originalSyncPull;
     if (originalSyncPush === undefined) delete windowObject.anasFirebaseSyncPush;
     else windowObject.anasFirebaseSyncPush = originalSyncPush;
-    delete windowObject.__ANAS_V42_RECOVER_PENDING_JOURNAL__;
+    if (originalV42JournalRecovery === undefined) delete windowObject.__ANAS_V42_RECOVER_PENDING_JOURNAL__;
+    else windowObject.__ANAS_V42_RECOVER_PENDING_JOURNAL__ = originalV42JournalRecovery;
     setSaveDB(originalSaveDB);
     if (originalSaveDBDurably) setSaveDBDurably(originalSaveDBDurably);
     installed = false;
