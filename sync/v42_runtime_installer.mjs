@@ -531,6 +531,42 @@ export function installV42RuntimeWiring({
     );
   }
 
+  function stableFleetSignatureValue(value) {
+    if (Array.isArray(value)) return value.map(stableFleetSignatureValue);
+    if (value && typeof value === "object") {
+      return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableFleetSignatureValue(value[key])]));
+    }
+    return value;
+  }
+
+  function fleetOperationSignature(operation) {
+    if (operation?.type !== "TRUCK_FLEET_OPERATION") return null;
+    const payload = operation.payload || {};
+    const deltas = { ...(payload.collectionDeltas || {}) };
+    // Audit rows carry generated opIds/timestamps; the business-state delta is
+    // the stable idempotency boundary for a repeated capture of the same fleet save.
+    delete deltas.auditTrail;
+    return JSON.stringify(stableFleetSignatureValue({
+      nextState: payload.nextState ?? null,
+      collectionDeltas: deltas,
+      warehouses: payload.warehouses ?? null,
+      caisseBalanceDelta: payload.caisseBalanceDelta ?? null,
+      actorId: payload.actorId ?? null
+    }));
+  }
+
+  function findEquivalentPendingFleetOperation(operation) {
+    const signature = fleetOperationSignature(operation);
+    if (!signature) return null;
+    const queue = JSON.parse(storage.getItem(MUTATION_KEYS.pending) || "[]");
+    if (!Array.isArray(queue)) throw new Error("Pending mutation queue is malformed");
+    return queue.find(item =>
+      item?.type === "TRUCK_FLEET_OPERATION" &&
+      item?.status === "PENDING" &&
+      fleetOperationSignature(item) === signature
+    ) || null;
+  }
+
   function persistPrepared(operation) {
     const queue = JSON.parse(storage.getItem(MUTATION_KEYS.pending) || "[]");
     if (!Array.isArray(queue)) throw new Error("Pending mutation queue is malformed");
@@ -874,6 +910,31 @@ export function installV42RuntimeWiring({
       if (auditRows.length && captured.operation.payload.auditRow) {
         captured.operation.payload.auditRow = structuredClone(auditRows[0]);
       }
+    }
+
+    const equivalentFleetOperation = findEquivalentPendingFleetOperation(captured.operation);
+    if (equivalentFleetOperation) {
+      // The same fleet state and collection write-set are already durably queued.
+      // Reuse that idempotent journal entry instead of minting a second operation.
+      if (beforeEntityMarker === undefined) delete captured.entity.syncOpId;
+      else captured.entity.syncOpId = beforeEntityMarker;
+      if (captured.entity.syncCreatedAt === captured.operation.createdAt) delete captured.entity.syncCreatedAt;
+      if (beforeEntityOpId === undefined) delete captured.entity.opId;
+      else captured.entity.opId = beforeEntityOpId;
+      if (beforeApplied === undefined) delete current.appliedOpIds;
+      else current.appliedOpIds = beforeApplied;
+      restoreAuditCapture();
+      const saved = originalSaveDB.apply(this, args);
+      if (saved === true) {
+        lastSnapshot = structuredClone(getAppData());
+        onStatus({
+          level: "info",
+          code: "V42_DUPLICATE_FLEET_OPERATION_COALESCED",
+          opId: equivalentFleetOperation.opId,
+          message: "A repeated fleet save reused its existing pending operation."
+        });
+      }
+      return saved;
     }
 
     try {
