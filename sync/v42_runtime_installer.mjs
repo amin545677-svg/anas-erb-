@@ -596,17 +596,29 @@ export function installV42RuntimeWiring({
 
   async function recoverCommittedPreparedMutationForExternalCommit() {
     // Wait for all V42 durable acknowledgements already queued before inspecting
-    // the capture lock; the fleet wrapper can observe the lock before its ACK tail settles.
+    // the capture lock; a PREPARED journal row can outlive its in-memory lock.
     await durableSaveTail;
     const pending = pendingPrepared;
-    if (!pending) return { status: "none" };
-    const operation = pending.operation || {};
-    const opId = String(operation.opId || "");
-    if (!opId) throw new Error("Pending V42 mutation has no operation ID");
     const rawQueue = storage.getItem(MUTATION_KEYS.pending);
     const queue = Array.isArray(rawQueue) ? rawQueue
       : typeof rawQueue === "string" ? JSON.parse(rawQueue || "[]") : [];
     if (!Array.isArray(queue)) throw new Error("Pending V42 mutation queue is malformed");
+    const preparedRows = queue.filter(item => item?.status === "PREPARED");
+    if (preparedRows.length > 1) throw new Error("Multiple PREPARED V42 operations block external commit");
+    if (!pending) {
+      if (!preparedRows.length) return { status: "none" };
+      const row = preparedRows[0];
+      const opId = String(row?.opId || "");
+      if (!opId) throw new Error("PREPARED V42 journal row has no operation ID");
+      if (!hasCommittedOperationMarker(opId)) return { status: "uncommitted", opId };
+      promote(opId, row);
+      if (typeof storage.flush === "function") await storage.flush();
+      lastSnapshot = structuredClone(getAppData());
+      return { status: "recovered", opId };
+    }
+    const operation = pending.operation || {};
+    const opId = String(operation.opId || "");
+    if (!opId) throw new Error("Pending V42 mutation has no operation ID");
     const rows = queue.filter(item => item?.opId === opId);
     if (rows.length > 1) throw new Error("Pending V42 operation has duplicate journal rows");
     const committed = hasCommittedOperationMarker(opId);
