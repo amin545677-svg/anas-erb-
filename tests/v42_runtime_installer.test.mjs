@@ -1343,7 +1343,10 @@ test("runtime wiring reconstructs a committed cash mutation when its PREPARED jo
   storage.getCommittedSnapshot = () => JSON.parse(storage.getItem(MUTATION_KEYS.appData) || "null");
   const statuses = [];
   const windowObject = {};
-  let durableSave;
+  let durableSave = async () => {
+    storage.setItem(MUTATION_KEYS.pending, "[]");
+    throw new Error("simulated durable acknowledgement interruption after AppData commit");
+  };
   const installer = installV42RuntimeWiring({
     windowObject, storage,
     orchestrator: { pushCurrent: async () => ({}), reconcileAndSync: async () => ({}) },
@@ -1361,11 +1364,6 @@ test("runtime wiring reconstructs a committed cash mutation when its PREPARED jo
     now: () => new Date("2026-12-12T10:00:00.000Z"),
     onStatus: value => statuses.push(value)
   });
-  durableSave = async () => {
-    storage.setItem(MUTATION_KEYS.pending, "[]");
-    throw new Error("simulated durable acknowledgement interruption after AppData commit");
-  };
-
   installer.install();
   assert.equal(installer.wrappedSaveDB(), true);
   const prepared = storage.json(MUTATION_KEYS.pending);
@@ -1419,10 +1417,58 @@ test("runtime wiring reconstructs a committed mutation when the journal disappea
   assert.equal(installer.wrappedSaveDB(), true);
   const recovered = storage.json(MUTATION_KEYS.pending);
   assert.equal(recovered.length, 1);
-  assert.equal(recovered[0].opId, "cash-legacy-recovery-op-75");
+  assert.equal(recovered[0].opId, "op_cash-legacy-recovery-op-75");
   assert.equal(recovered[0].type, "CASH_MOVEMENT");
   assert.equal(recovered[0].status, "PENDING");
   assert.equal(recovered[0].payload.movement.id, "manual-recovery-75");
   assert.ok(statuses.some(item => item.code === "V42_COMMITTED_OPERATION_JOURNAL_RECOVERED"));
+  assert.equal(installer.uninstall(), true);
+});
+
+
+test("fleet recovery API promotes a committed missing journal row without issuing another durable save", async () => {
+  const initial = fixture();
+  const current = structuredClone(initial);
+  current.caisseBalance += 25;
+  current.cashMovements.push({
+    id: "manual-recovery-25", type: "add", amount: 25,
+    referenceType: "manual_adjustment", referenceId: null
+  });
+  const storage = new MemoryStorage({
+    [MUTATION_KEYS.appData]: JSON.stringify(initial),
+    [MUTATION_KEYS.pending]: "[]"
+  });
+  storage.getCommittedSnapshot = () => JSON.parse(storage.getItem(MUTATION_KEYS.appData) || "null");
+  let durableCalls = 0;
+  let durableSave = async () => { durableCalls += 1; return true; };
+  const windowObject = {};
+  const installer = installV42RuntimeWiring({
+    windowObject, storage,
+    orchestrator: { pushCurrent: async () => ({}), reconcileAndSync: async () => ({}) },
+    getAppData: () => current,
+    setAppData: value => { Object.assign(current, value); },
+    getSaveDB: () => () => {
+      storage.setItem(MUTATION_KEYS.appData, JSON.stringify(current));
+      return true;
+    },
+    setSaveDB: () => {},
+    getSaveDBDurably: () => durableSave,
+    setSaveDBDurably: fn => { durableSave = fn; },
+    mapMutation: () => { throw new Error("manual cash adjustment must use the CASH_MOVEMENT contract"); },
+    uuid: () => "cash-no-extra-save-op-25",
+    now: () => new Date("2026-12-12T10:00:00.000Z")
+  });
+  installer.install();
+  assert.equal(installer.wrappedSaveDB(), true);
+  storage.setItem(MUTATION_KEYS.pending, "[]");
+
+  const recovered = await windowObject.__ANAS_V42_RECOVER_PENDING_JOURNAL__();
+  assert.equal(recovered.status, "recovered");
+  assert.equal(recovered.opId, "op_cash-no-extra-save-op-25");
+  assert.equal(durableCalls, 0, "journal recovery must not perform an extra durable save");
+  const pending = storage.json(MUTATION_KEYS.pending);
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].status, "PENDING");
+  assert.equal(pending[0].payload.movement.id, "manual-recovery-25");
   assert.equal(installer.uninstall(), true);
 });
