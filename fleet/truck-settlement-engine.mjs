@@ -174,16 +174,40 @@ export const FLEET_UNITS=Object.freeze({quantityScale:QS,moneyScale:MS});
 
 
 /** Restore a failed fleet mutation without replacing the live AppData root object. */
+function restoreFleetValue(target, snapshot) {
+  if (Array.isArray(snapshot)) {
+    const current = Array.isArray(target) ? target : [];
+    const identity = value => value && typeof value === "object"
+      ? ["id", "movementId", "allocationId", "opId"].map(key =>
+          value[key] == null ? "" : key + ":" + String(value[key])).find(Boolean) || ""
+      : "";
+    const byIdentity = new Map(current.map(value => [identity(value), value]).filter(([key]) => key));
+    const restored = snapshot.map((value, index) => {
+      const key = identity(value);
+      const candidate = key ? byIdentity.get(key) : current[index];
+      return restoreFleetValue(candidate, value);
+    });
+    current.splice(0, current.length, ...restored);
+    return current;
+  }
+  if (snapshot && typeof snapshot === "object") {
+    const current = target && typeof target === "object" && !Array.isArray(target) ? target : {};
+    for (const key of Object.keys(current)) {
+      if (!Object.prototype.hasOwnProperty.call(snapshot, key)) delete current[key];
+    }
+    for (const [key, value] of Object.entries(snapshot)) {
+      current[key] = restoreFleetValue(current[key], value);
+    }
+    return current;
+  }
+  return snapshot;
+}
+
 export function restoreFleetAppData(target, snapshot) {
   if (!target || typeof target !== "object" || Array.isArray(target) ||
       !snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
     throw new TypeError("FLEET_APP_DATA_ROLLBACK_REQUIRES_OBJECTS");
   }
-  for (const key of Object.keys(target)) {
-    if (!Object.prototype.hasOwnProperty.call(snapshot, key)) delete target[key];
-  }
-  for (const [key, value] of Object.entries(snapshot)) {
-    target[key] = structuredClone(value);
-  }
+  restoreFleetValue(target, snapshot);
   return target;
 }
