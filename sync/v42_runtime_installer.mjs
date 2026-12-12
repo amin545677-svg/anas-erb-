@@ -652,7 +652,7 @@ export function installV42RuntimeWiring({
         return result;
       } catch (error) {
         if (pending && hasCommittedOperationMarker(pending.operation.opId)) {
-          try { promote(pending.operation.opId); }
+          try { promote(pending.operation.opId, pending.operation); }
           catch (promotionError) {
             onStatus({ level: "warning", code: "V42_QUEUE_PROMOTION_DEFERRED", opId: pending.operation.opId, message: String(promotionError?.message || promotionError) });
           }
@@ -876,7 +876,7 @@ export function installV42RuntimeWiring({
     }
 
     try {
-      promote(captured.operation.opId);
+      promote(captured.operation.opId, captured.operation);
       lastSnapshot = structuredClone(getAppData());
       return true;
     } catch (error) {
