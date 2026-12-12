@@ -595,6 +595,9 @@ export function installV42RuntimeWiring({
   }
 
   async function recoverCommittedPreparedMutationForExternalCommit() {
+    // Wait for all V42 durable acknowledgements already queued before inspecting
+    // the capture lock; the fleet wrapper can observe the lock before its ACK tail settles.
+    await durableSaveTail;
     const pending = pendingPrepared;
     if (!pending) return { status: "none" };
     const operation = pending.operation || {};
