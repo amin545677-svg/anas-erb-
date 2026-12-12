@@ -80,6 +80,14 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
       debtSnapshot < debtPrepare && debtGraphRestore > debtRollback &&
       debtGraphRestore > debtCommitClear,
       'built customer-debt handler must snapshot before its first mutation and restore the complete graph after fleet rollback');
+    assert.match(erp, /debtPendingQueueBefore = \(\(\) => \{/,
+      'failed debt transactions must snapshot the pending V42 journal before mutating ledgers');
+    assert.match(erp, /staleDebtOpIds[\s\S]*contains\('cashMovements', debtMovementId\)/,
+      'failed debt rollback must remove only newly queued operations carrying this receipt movement');
+    assert.match(erp, /debtPendingQueueBefore\.includes\(String\(row\.opId\)\)/,
+      'debt rollback must preserve every pending operation that existed before the receipt attempt');
+    assert.match(erp, /debtPendingStorage\.flush\(\)/,
+      'debt rollback must durably flush removal of an aborted receipt operation');
     assert.match(erp, /const restoreDebtObjectGraph = \(target, snapshot\) => \{/,
       'built customer-debt handler must restore nested records in place to preserve UI references');
     assert.doesNotMatch(erp, /if \(hadDebt\) customer\.debt = oldDebtValue/,
