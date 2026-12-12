@@ -1326,3 +1326,103 @@ test("runtime wiring captures and safely replays standalone cashbox add/subtract
     assert.equal(installer.uninstall(), true);
   }
 });
+
+
+test("runtime wiring reconstructs a committed cash mutation when its PREPARED journal row disappears before durable acknowledgement", async () => {
+  const initial = fixture();
+  const current = structuredClone(initial);
+  current.caisseBalance += 100;
+  current.cashMovements.push({
+    id: "manual-recovery-100", type: "add", amount: 100,
+    referenceType: "manual_adjustment", referenceId: null
+  });
+  const storage = new MemoryStorage({
+    [MUTATION_KEYS.appData]: JSON.stringify(initial),
+    [MUTATION_KEYS.pending]: "[]"
+  });
+  storage.getCommittedSnapshot = () => JSON.parse(storage.getItem(MUTATION_KEYS.appData) || "null");
+  const statuses = [];
+  const windowObject = {};
+  let durableSave;
+  const installer = installV42RuntimeWiring({
+    windowObject, storage,
+    orchestrator: { pushCurrent: async () => ({}), reconcileAndSync: async () => ({}) },
+    getAppData: () => current,
+    setAppData: value => { Object.assign(current, value); },
+    getSaveDB: () => () => {
+      storage.setItem(MUTATION_KEYS.appData, JSON.stringify(current));
+      return true;
+    },
+    setSaveDB: () => {},
+    getSaveDBDurably: () => durableSave,
+    setSaveDBDurably: fn => { durableSave = fn; },
+    mapMutation: () => { throw new Error("manual cash adjustment must use the CASH_MOVEMENT contract"); },
+    uuid: () => "cash-recovery-op-100",
+    now: () => new Date("2026-12-12T10:00:00.000Z"),
+    onStatus: value => statuses.push(value)
+  });
+  durableSave = async () => {
+    storage.setItem(MUTATION_KEYS.pending, "[]");
+    throw new Error("simulated durable acknowledgement interruption after AppData commit");
+  };
+
+  installer.install();
+  assert.equal(installer.wrappedSaveDB(), true);
+  const prepared = storage.json(MUTATION_KEYS.pending);
+  assert.equal(prepared.length, 1);
+  assert.equal(prepared[0].status, "PREPARED");
+
+  assert.equal(await durableSave(), true,
+    "a committed operation marker must recover the lost journal row and acknowledge the durable save");
+  const recovered = storage.json(MUTATION_KEYS.pending);
+  assert.equal(recovered.length, 1);
+  assert.equal(recovered[0].opId, "cash-recovery-op-100");
+  assert.equal(recovered[0].type, "CASH_MOVEMENT");
+  assert.equal(recovered[0].status, "PENDING");
+  assert.equal(recovered[0].payload.movement.id, "manual-recovery-100");
+  assert.ok(statuses.some(item => item.code === "V42_COMMITTED_OPERATION_JOURNAL_RECOVERED"));
+  assert.equal(installer.uninstall(), true);
+});
+
+test("runtime wiring reconstructs a committed mutation when the journal disappears during legacy saveDB", () => {
+  const initial = fixture();
+  const current = structuredClone(initial);
+  current.caisseBalance += 75;
+  current.cashMovements.push({
+    id: "manual-recovery-75", type: "add", amount: 75,
+    referenceType: "manual_adjustment", referenceId: null
+  });
+  const storage = new MemoryStorage({
+    [MUTATION_KEYS.appData]: JSON.stringify(initial),
+    [MUTATION_KEYS.pending]: "[]"
+  });
+  storage.getCommittedSnapshot = () => JSON.parse(storage.getItem(MUTATION_KEYS.appData) || "null");
+  const statuses = [];
+  const installer = installV42RuntimeWiring({
+    windowObject: {}, storage,
+    orchestrator: { pushCurrent: async () => ({}), reconcileAndSync: async () => ({}) },
+    getAppData: () => current,
+    setAppData: value => { Object.assign(current, value); },
+    getSaveDB: () => () => {
+      storage.setItem(MUTATION_KEYS.appData, JSON.stringify(current));
+      storage.setItem(MUTATION_KEYS.pending, "[]");
+      return true;
+    },
+    setSaveDB: () => {},
+    mapMutation: () => { throw new Error("manual cash adjustment must use the CASH_MOVEMENT contract"); },
+    uuid: () => "cash-legacy-recovery-op-75",
+    now: () => new Date("2026-12-12T10:00:00.000Z"),
+    onStatus: value => statuses.push(value)
+  });
+
+  installer.install();
+  assert.equal(installer.wrappedSaveDB(), true);
+  const recovered = storage.json(MUTATION_KEYS.pending);
+  assert.equal(recovered.length, 1);
+  assert.equal(recovered[0].opId, "cash-legacy-recovery-op-75");
+  assert.equal(recovered[0].type, "CASH_MOVEMENT");
+  assert.equal(recovered[0].status, "PENDING");
+  assert.equal(recovered[0].payload.movement.id, "manual-recovery-75");
+  assert.ok(statuses.some(item => item.code === "V42_COMMITTED_OPERATION_JOURNAL_RECOVERED"));
+  assert.equal(installer.uninstall(), true);
+});
