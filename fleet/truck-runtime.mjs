@@ -127,9 +127,17 @@ function prepareInvoiceCommit(inv){
   let s=state(),t=s.trips.find(x=>x.status==="ACTIVE"&&String(x.warehouseName||"")===String(inv.warehouse||inv.warehouseName||""));
   if(!t)return null;
   let paid=minor(inv.paid||0),changed=false;
+  const linkedLineCounts=new Map(),seenInvoiceLineCounts=new Map();
+  for(const sale of t.sales||[]){
+   if(String(sale?.invoiceId??"")!==String(inv.id))continue;
+   const productId=String(sale?.productId??"");
+   if(productId)linkedLineCounts.set(productId,(linkedLineCounts.get(productId)||0)+1);
+  }
   for(let i=0;i<(inv.items||[]).length;i++){
    const row=inv.items[i],id=String(row.id??row.productId??"");if(!id)continue;
-   const saleId=String(inv.id)+":"+i;if(t.sales.some(x=>String(x.id)===saleId))continue;
+   const saleId=String(inv.id)+":"+i;
+   const lineOrdinal=seenInvoiceLineCounts.get(id)||0;seenInvoiceLineCounts.set(id,lineOrdinal+1);
+   if(t.sales.some(x=>String(x.id)===saleId)||lineOrdinal<(linkedLineCounts.get(id)||0))continue;
    const product=d.products.find(x=>String(x.id)===id);if(!product)throw Error("المنتج غير موجود في فاتورة الشاحنة");
    const qty=String(row.qty??row.quantity??0),price=String(row.price??0),line=minor(row.total??(Number(qty)*Number(price))),cash=paid>0n?(paid<line?paid:line):0n;paid-=cash;
    const next=recordTruckSale(s,t.id,{productId:id,quantity:qty,catalogPrice:String(product.price1??price),salePrice:price,minimumPrice:String(product.minimumPrice??product.minSalePrice??0),cashPaid:fromMoneyMinor(cash),invoiceId:String(inv.id),saleId},key("TRUCK-POS-"+inv.id+"-"+i),actor());
