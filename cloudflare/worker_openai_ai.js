@@ -10,6 +10,7 @@ const MAX_BODY_BYTES = 120 * 1024;
 const MAX_BUSINESS_DATA_CHARS = 30000;
 const DEFAULT_ORIGINS = "https://amin545677-svg.github.io,https://anas-erp-staging-a25e1.web.app,https://anas-erp-staging-a25e1.firebaseapp.com";
 const DEFAULT_MODEL = "gpt-4.1-mini";
+const DEFAULT_WEB_SEARCH_MODEL = "gpt-6.3-astra";
 const DEFAULT_FIREBASE_PROJECT_ID = "anas-erb";
 const STAGING_FIREBASE_PROJECT_ID = "anas-erp-staging-a25e1";
 const STAGING_ORIGINS = new Set([
@@ -189,7 +190,8 @@ export default {
           env.AI_ANON_USER_RATE_LIMITER && typeof env.AI_ANON_USER_RATE_LIMITER.limit === "function" &&
           env.AI_IP_RATE_LIMITER && typeof env.AI_IP_RATE_LIMITER.limit === "function"
         ),
-        model: env.OPENAI_MODEL || DEFAULT_MODEL
+        model: env.OPENAI_MODEL || DEFAULT_MODEL,
+        webSearchModel: env.OPENAI_WEB_SEARCH_MODEL || DEFAULT_WEB_SEARCH_MODEL
       }, 200);
     }
 
@@ -282,7 +284,7 @@ export default {
     let upstream;
     try {
       const openAiPayload = {
-        model: env.OPENAI_MODEL || DEFAULT_MODEL,
+        model: webSearch ? (env.OPENAI_WEB_SEARCH_MODEL || DEFAULT_WEB_SEARCH_MODEL) : (env.OPENAI_MODEL || DEFAULT_MODEL),
         instructions,
         input: userInput,
         max_output_tokens: outputFormat === "xlsx" ? 5000 : (webSearch ? 1800 : 1000),
