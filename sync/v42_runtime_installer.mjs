@@ -532,10 +532,19 @@ export function installV42RuntimeWiring({
     );
   }
 
+  const FLEET_SIGNATURE_VOLATILE_KEYS = new Set([
+    "appliedOperations", "auditTrail", "movements",
+    "at", "createdAt", "updatedAt",
+    "idempotencyKey", "opId", "syncOpId", "syncCreatedAt"
+  ]);
+
   function stableFleetSignatureValue(value) {
     if (Array.isArray(value)) return value.map(stableFleetSignatureValue);
     if (value && typeof value === "object") {
-      return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableFleetSignatureValue(value[key])]));
+      return Object.fromEntries(Object.keys(value)
+        .filter(key => !FLEET_SIGNATURE_VOLATILE_KEYS.has(key))
+        .sort()
+        .map(key => [key, stableFleetSignatureValue(value[key])]));
     }
     return value;
   }

@@ -1472,3 +1472,90 @@ test("fleet recovery API promotes a committed missing journal row without issuin
   assert.equal(pending[0].payload.movement.id, "manual-recovery-25");
   assert.equal(installer.uninstall(), true);
 });
+
+
+test("runtime wiring coalesces duplicate fleet captures when only generated audit timestamps and markers differ", async () => {
+  const initial = {
+    ...fixture(),
+    warehouses: [], trucks: [], truckTrips: [], stockMovements: [],
+    expenses: [], returns: [], warehouseTransfers: [], auditTrail: []
+  };
+  const current = structuredClone(initial);
+  current.anasFleetState = {
+    schemaVersion: 1,
+    products: [{ id: "item_a", mainStockUnits: { __anasFleetBigInt: "89000" } }],
+    trucks: [{ id: "fleet-truck-1", warehouseName: "شاحنة 1", stockUnits: { item_a: { __anasFleetBigInt: "1000" } } }],
+    trips: [{
+      id: "fleet-trip-1", truckId: "fleet-truck-1", driverId: "user_1",
+      warehouseName: "شاحنة 1", status: "ACTIVE",
+      sales: [{ id: "invoice-1:0", productId: "item_a", quantityUnits: "1000", createdAt: "2026-12-12T10:00:00.000Z" }]
+    }],
+    movements: [{ id: "FM-1", type: "TRUCK_SALE", createdAt: "2026-12-12T10:00:00.000Z", idempotencyKey: "first-key" }],
+    auditTrail: [{ type: "TRUCK_SALE_PRICE_AUDIT", at: "2026-12-12T10:00:00.000Z" }],
+    appliedOperations: [{ idempotencyKey: "first-key", createdAt: "2026-12-12T10:00:00.000Z" }]
+  };
+  current.products[0].stock = 89;
+  current.trucks.push({ id: "truck-1", plate: "1", stock: "1.000" });
+  current.truckTrips.push({ id: "trip-1", truckId: "truck-1", status: "ACTIVE" });
+  current.stockMovements.push({ id: "stock-sale-1", type: "TRUCK_SALE", productId: "item_a", quantity: "1.000" });
+  current.invoices.push({ id: "invoice-1", warehouse: "شاحنة 1", total: "10.00", paid: "10.00", remaining: "0.00" });
+  current.cashMovements.push({ id: "cash-sale-1", type: "add", amount: "10.00", referenceType: "sale", referenceId: "invoice-1" });
+  current.auditTrail.push({ id: "audit-sale-1", eventType: "TRUCK_SALE", createdAt: "2026-12-12T10:00:00.000Z" });
+
+  const storage = new MemoryStorage({
+    [MUTATION_KEYS.appData]: JSON.stringify(initial),
+    [MUTATION_KEYS.pending]: "[]",
+    [MUTATION_KEYS.rescue]: "null",
+    [MUTATION_KEYS.quarantined]: "[]",
+    [MUTATION_KEYS.revision]: "0"
+  });
+  const statuses = [];
+  const context = {
+    AppData: current,
+    saveDB: () => { storage.setItem(MUTATION_KEYS.appData, JSON.stringify(current)); return true; },
+    saveDBDurably: async () => true
+  };
+  const installer = installV42RuntimeWiring({
+    windowObject: {},
+    storage,
+    orchestrator: { pushCurrent: async () => ({}), reconcileAndSync: async () => ({}) },
+    getAppData: () => context.AppData,
+    setAppData: value => { context.AppData = value; },
+    getSaveDB: () => context.saveDB,
+    setSaveDB: fn => { context.saveDB = fn; },
+    getSaveDBDurably: () => context.saveDBDurably,
+    setSaveDBDurably: fn => { context.saveDBDurably = fn; },
+    mapMutation: () => { throw new Error("fleet operation must use the dedicated fleet capture contract"); },
+    uuid: () => "fleet-capture-" + (++operationSequence),
+    now: () => new Date("2026-12-12T10:00:00.000Z"),
+    onStatus: value => statuses.push(value)
+  });
+  let operationSequence = 0;
+  installer.install();
+
+  assert.equal(installer.wrappedSaveDB(), true);
+  await context.saveDBDurably();
+  const firstQueue = storage.json(MUTATION_KEYS.pending);
+  assert.equal(firstQueue.length, 1);
+  assert.equal(firstQueue[0].type, "TRUCK_FLEET_OPERATION");
+  const firstOpId = firstQueue[0].opId;
+
+  // Simulate a delayed legacy caller recapturing the same committed sale from
+  // a stale snapshot while audit timestamps and generated operation markers differ.
+  storage.setItem(MUTATION_KEYS.appData, JSON.stringify(initial));
+  current.anasFleetState.trips[0].sales[0].createdAt = "2026-12-12T10:00:01.000Z";
+  current.anasFleetState.movements[0].createdAt = "2026-12-12T10:00:01.000Z";
+  current.anasFleetState.movements[0].idempotencyKey = "second-generated-key";
+  current.anasFleetState.auditTrail[0].at = "2026-12-12T10:00:01.000Z";
+  current.anasFleetState.appliedOperations[0].idempotencyKey = "second-generated-key";
+  current.anasFleetState.appliedOperations[0].createdAt = "2026-12-12T10:00:01.000Z";
+  current.auditTrail[0].createdAt = "2026-12-12T10:00:01.000Z";
+
+  assert.equal(installer.wrappedSaveDB(), true);
+  const afterDuplicate = storage.json(MUTATION_KEYS.pending);
+  assert.equal(afterDuplicate.length, 1, "same fleet sale must not create a second pending journal row");
+  assert.equal(afterDuplicate[0].opId, firstOpId);
+  assert.equal(afterDuplicate[0].status, "PENDING");
+  assert.ok(statuses.some(item => item.code === "V42_DUPLICATE_FLEET_OPERATION_COALESCED"));
+  assert.equal(installer.uninstall(), true);
+});
