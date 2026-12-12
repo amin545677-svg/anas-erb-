@@ -7761,21 +7761,10 @@ function renderPurchasesTable() {
                 if (hadDebt) customer.debt = oldDebtValue; else delete customer.debt;
                 if (hadLedgerVersion) customer.ledgerVersion = oldLedgerVersion; else delete customer.ledgerVersion;
                 if (hadCashBalance) AppData.caisseBalance = oldCashBalance; else delete AppData.caisseBalance;
-                // Roll back ledger contents in place: other UI/runtime modules retain
-                // references to these arrays and their existing rows.
-                const restoreDebtLedger = (key, existed, snapshot) => {
-                    if (!existed) { delete AppData[key]; return; }
-                    const current = AppData[key];
-                    if (Array.isArray(current) && Array.isArray(snapshot)) {
-                        current.splice(0, current.length, ...snapshot);
-                    } else {
-                        AppData[key] = snapshot;
-                    }
-                };
-                restoreDebtLedger('cashMovements', hadCashMovements, cashMovementsBefore);
-                restoreDebtLedger('clientMovements', hadClientMovements, clientMovementsBefore);
-                restoreDebtLedger('settlementAllocations', hadSettlementAllocations, settlementAllocationsBefore);
-                restoreDebtLedger('auditTrail', hadAuditTrail, auditTrailBefore);
+                if (hadCashMovements) AppData.cashMovements = cashMovementsBefore; else delete AppData.cashMovements;
+                if (hadClientMovements) AppData.clientMovements = clientMovementsBefore; else delete AppData.clientMovements;
+                if (hadSettlementAllocations) AppData.settlementAllocations = settlementAllocationsBefore; else delete AppData.settlementAllocations;
+                if (hadAuditTrail) AppData.auditTrail = auditTrailBefore; else delete AppData.auditTrail;
                 try { if (typeof updateCashUI === 'function') updateCashUI(); if (typeof renderCustomersDebts === 'function') renderCustomersDebts(); } catch (_) {}
                 alert('لم يتم اعتماد القبض: ' + (error?.message || 'فشل الحفظ') + '. أُعيدت الحالة والدفاتر إلى ما قبل العملية.');
                 return;
