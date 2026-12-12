@@ -735,14 +735,10 @@ export function installV42RuntimeWiring({
         const result = await originalSaveDBDurably.apply(receiver, args);
         if (!pending) return result;
         if (result === true || hasCommittedOperationMarker(pending.operation.opId)) {
-          try {
-            promote(pending.operation.opId, pending.operation);
-            if (typeof storage.flush === "function") await storage.flush();
-          } catch (error) {
-            // The durable business snapshot is authoritative. Keep PREPARED so
-            // boot recovery can promote it from the persisted operation marker.
-            onStatus({ level: "warning", code: "V42_QUEUE_PROMOTION_DEFERRED", opId: pending.operation.opId, message: String(error?.message || error) });
-          }
+          // Keep the in-memory mutation lock until this exact operation is PENDING
+          // and the journal flush has completed. A failed promotion is retried below.
+          promote(pending.operation.opId, pending.operation);
+          if (typeof storage.flush === "function") await storage.flush();
           if (pendingPrepared === pending) {
             pendingPrepared = null;
             lastSnapshot = structuredClone(getAppData());
@@ -754,9 +750,15 @@ export function installV42RuntimeWiring({
         return result;
       } catch (error) {
         if (pending && hasCommittedOperationMarker(pending.operation.opId)) {
-          try { promote(pending.operation.opId, pending.operation); }
-          catch (promotionError) {
-            onStatus({ level: "warning", code: "V42_QUEUE_PROMOTION_DEFERRED", opId: pending.operation.opId, message: String(promotionError?.message || promotionError) });
+          try {
+            promote(pending.operation.opId, pending.operation);
+            if (typeof storage.flush === "function") await storage.flush();
+          } catch (promotionError) {
+            onStatus({ level: "critical", code: "V42_QUEUE_PROMOTION_DEFERRED", opId: pending.operation.opId, message: String(promotionError?.message || promotionError) });
+            // The business snapshot is committed but its replay record is not.
+            // Retain the lock and fail closed until journal recovery is durable.
+            throw new Error("V42_COMMITTED_OPERATION_QUEUE_RECOVERY_REQUIRED:" +
+              String(promotionError?.message || promotionError));
           }
           if (pendingPrepared === pending) {
             pendingPrepared = null;
@@ -793,7 +795,7 @@ export function installV42RuntimeWiring({
       }
       return originalSaveDB.apply(this, args);
     }
-    const previous = readStoredAppData() || lastSnapshot || {};
+    const previous = lastSnapshot || readStoredAppData() || {};
     const hasBusinessDelta = hasUnsupportedBusinessDelta(current, previous);
     // Check before makeOperation: sale capture may synthesize an audit row, so
     // a blocked overlapping write must not leave even that mutation in memory.
