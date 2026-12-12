@@ -5,6 +5,7 @@ workers_dev = true
 
 [vars]
 OPENAI_MODEL = "gpt-4.1-mini"
+OPENAI_WEB_SEARCH_MODEL = "gpt-6.3-astra"
 FIREBASE_PROJECT_ID = "anas-erb"
 ALLOWED_ORIGINS = "https://amin545677-svg.github.io"
 
