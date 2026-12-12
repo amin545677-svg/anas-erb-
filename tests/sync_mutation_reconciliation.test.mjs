@@ -893,3 +893,57 @@ test("quarantines a debt collection that skips an older eligible invoice after a
   assert.equal(result.snapshot.cashMovements.some(row => row.id === op.payload.cashMovementId), false);
   assert.equal((result.snapshot.settlementAllocations || []).length, 0);
 });
+
+
+test("CASH_MOVEMENT preserves a corrupted cash collection without changing balance", () => {
+  const initial = cloud();
+  initial.cashMovements = "corrupted";
+  const operation = {
+    opId: "cash-corrupt-collection", type: "CASH_MOVEMENT",
+    payload: { movement: { id: "cash-new", type: "add", amount: 100 }, direction: "add", amountCentimes: 10000 }
+  };
+  const result = reconcilePendingMutations(initial, [operation]);
+  assert.equal(result.snapshot.cashMovements, "corrupted");
+  assert.equal(result.snapshot.caisseBalance, initial.caisseBalance);
+  assert.equal(result.review[0].reason, "INVALID_CASH_MOVEMENTS_COLLECTION");
+});
+
+test("CASH_MOVEMENT rejects a reused opId with a different movement ID", () => {
+  const initial = cloud();
+  initial.cashMovements.push({ id: "old-cash-id", opId: "cash-op-collision", type: "add", amount: 100 });
+  const operation = {
+    opId: "cash-op-collision", type: "CASH_MOVEMENT",
+    payload: { movement: { id: "new-cash-id", type: "add", amount: 100 }, direction: "add", amountCentimes: 10000 }
+  };
+  const result = reconcilePendingMutations(initial, [operation]);
+  assert.equal(result.review[0].reason, "CASH_MOVEMENT_ID_COLLISION");
+  assert.equal(result.snapshot.caisseBalance, initial.caisseBalance);
+  assert.equal(result.snapshot.cashMovements.length, 2);
+});
+
+test("DEBT_COLLECTION preserves corrupted V42 client ledger without financial mutation", () => {
+  const initial = cloud();
+  initial.clientMovements = "corrupted";
+  const operation = collection("collection-corrupt-ledger");
+  operation.payload.v42Ledger = { clientMovements: [], settlementAllocations: [] };
+  const result = reconcilePendingMutations(initial, [operation]);
+  assert.equal(result.snapshot.clientMovements, "corrupted");
+  assert.equal(result.snapshot.caisseBalance, initial.caisseBalance);
+  assert.equal(result.snapshot.customers[0].debt, 26000);
+  assert.equal(result.snapshot.cashMovements.length, 1);
+  assert.equal(result.review[0].reason, "INVALID_COLLECTION_CLIENTMOVEMENTS");
+});
+
+test("DEBT_COLLECTION rejects reused opId with a different cash movement ID", () => {
+  const initial = cloud();
+  const operation = collection("collection-op-collision");
+  initial.cashMovements.push({
+    id: "different-movement-id", opId: operation.opId,
+    type: "debt_collection", amount: 5000, customerId: "cust_s"
+  });
+  const result = reconcilePendingMutations(initial, [operation]);
+  assert.equal(result.review[0].reason, "CASH_MOVEMENT_ID_COLLISION");
+  assert.equal(result.snapshot.caisseBalance, 54000);
+  assert.equal(result.snapshot.customers[0].debt, 26000);
+  assert.equal(result.snapshot.cashMovements.length, 2);
+});

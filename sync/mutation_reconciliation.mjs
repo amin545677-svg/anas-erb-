@@ -848,115 +848,18 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
           review.push({ opId: op.opId, reason: "INVALID_EXPENSE_CASH_MOVEMENTS_COLLECTION", operation: op });
           continue;
         }
-        if (!Array.isArray(snapshot.cashMovements)) snapshot.cashMovements = [];
-        let movementCollision = false;
-        for (const movement of associatedRows) {
-          const isAudit = movement === auditRow;
-          const targetCollection = isAudit ? snapshot.auditTrail : snapshot.cashMovements;
-          if (isAudit && Object.prototype.hasOwnProperty.call(snapshot, "auditTrail") && !Array.isArray(snapshot.auditTrail)) {
-            review.push({ opId: op.opId, reason: "INVALID_EXPENSE_AUDIT_COLLECTION", operation: op });
-            movementCollision = true;
-            break;
-          }
-          if (isAudit && !Array.isArray(snapshot.auditTrail)) snapshot.auditTrail = [];
-          const collection = isAudit ? snapshot.auditTrail : snapshot.cashMovements;
-          const existingMovement = collection.find(row => String(row?.id ?? "") === String(movement.id));
-          const alreadyApplied = Boolean(existingMovement &&
-            (existingMovement.syncOpId === op.opId || existingMovement.opId === op.opId) &&
-            (isAudit
-              ? String(existingMovement.eventType || "") === String(movement.eventType || "") &&
-                String(existingMovement.entityType || "") === "expense" &&
-                String(existingMovement.entityId ?? "") === String(expense.id) &&
-                existingMovement.amountCentimes === amountCentimes &&
-                String(existingMovement.paymentMethod || "") === paymentMethod
-              : String(existingMovement.type || "").toLowerCase() === String(movement.type || "").toLowerCase() &&
-                moneyCents(existingMovement.amount) === moneyCents(movement.amount) &&
-                String(existingMovement.referenceType || "").toLowerCase() === String(movement.referenceType || "").toLowerCase() &&
-                String(existingMovement.referenceId ?? "") === String(movement.referenceId ?? "")));
-          if (existingMovement && !alreadyApplied) {
-            movementCollision = true;
-            break;
-          }
-          anyMovementAlreadyApplied = anyMovementAlreadyApplied || alreadyApplied;
-          allMovementRowsAlreadyApplied = allMovementRowsAlreadyApplied && alreadyApplied;
-        }
-        if (movementCollision) {
-          review.push({ opId: op.opId, reason: "EXPENSE_CASH_MOVEMENT_ID_COLLISION", operation: op });
-          continue;
-        }
-        if (anyMovementAlreadyApplied !== expenseAlreadyApplied ||
-            (expenseAlreadyApplied && !allMovementRowsAlreadyApplied)) {
-          review.push({ opId: op.opId, reason: "EXPENSE_PARTIAL_CLOUD_COMMIT", operation: op });
-          continue;
-        }
-      }
-      if (expenseAlreadyApplied) {
-        markApplied();
-        appliedNow.push({ opId: op.opId, outcome: "already-applied", reason: "EXPENSE_ENTITY_EXISTS" });
+        if (snapshot.cashMovements !== undefined && !Array.isArray(snapshot.cashMovements)) {
+        review.push({ opId: op.opId, reason: "INVALID_CASH_MOVEMENTS_COLLECTION", operation: op });
         continue;
       }
-      const balanceCentimes = moneyCents(snapshot.caisseBalance);
-      if (balanceCentimes === null) {
-        review.push({ opId: op.opId, reason: "INVALID_CASH_BALANCE", operation: op });
-        continue;
-      }
-      const nextBalance = balanceCentimes + balanceDeltaCentimes;
-      if (!Number.isSafeInteger(nextBalance) || nextBalance < 0) {
-        review.push({ opId: op.opId, reason: "EXPENSE_CASH_BALANCE_UNDERFLOW_OR_OVERFLOW", operation: op });
-        continue;
-      }
-      const expectedExpenseMovementBefore = balanceCentimes + (openingCentimes || 0);
-      if (openingMovement && (
-          (openingMovement.balanceBeforeCentimes !== undefined &&
-            openingMovement.balanceBeforeCentimes !== balanceCentimes) ||
-          (openingMovement.balanceAfterCentimes !== undefined &&
-            openingMovement.balanceAfterCentimes !== expectedExpenseMovementBefore))) {
-        review.push({ opId: op.opId, reason: "EXPENSE_OPENING_BALANCE_MOVEMENT_MISMATCH", operation: op });
-        continue;
-      }
-      if (expenseMovement && (
-          expenseMovement.balanceBeforeCentimes !== expectedExpenseMovementBefore ||
-          expenseMovement.balanceAfterCentimes !== nextBalance)) {
-        review.push({ opId: op.opId, reason: "EXPENSE_CASH_MOVEMENT_BALANCE_MISMATCH", operation: op });
-        continue;
-      }
-      snapshot.expenses.push({ ...structuredClone(expense), opId: op.opId, syncOpId: op.opId });
-      if (movementRows.length) {
-        if (!Array.isArray(snapshot.cashMovements)) snapshot.cashMovements = [];
-        snapshot.cashMovements.push(...movementRows.map(row => ({ ...structuredClone(row), opId: op.opId, syncOpId: op.opId })));
-      }
-      if (auditRow) {
-        if (Object.prototype.hasOwnProperty.call(snapshot, "auditTrail") && !Array.isArray(snapshot.auditTrail)) {
-          review.push({ opId: op.opId, reason: "INVALID_EXPENSE_AUDIT_COLLECTION", operation: op });
-          continue;
-        }
-        if (!Array.isArray(snapshot.auditTrail)) snapshot.auditTrail = [];
-        snapshot.auditTrail.push({ ...structuredClone(auditRow), opId: op.opId, syncOpId: op.opId });
-      }
-      snapshot.caisseBalance = fromMoneyCents(nextBalance);
-      markApplied();
-      appliedNow.push({ opId: op.opId, outcome: "applied" });
-      continue;
-    }
-
-    if (op.type === "CASH_MOVEMENT") {
-      const movement = payload.movement;
-      const direction = String(payload.direction || movement?.type || "").toLowerCase();
-      const amountCentimes = payload.amountCentimes;
-      if (!movement || typeof movement !== "object" || Array.isArray(movement) ||
-          movement.id == null || String(movement.id).trim() === "" ||
-          !["add", "subtract"].includes(direction) ||
-          movement.type !== direction ||
-          !Number.isSafeInteger(amountCentimes) || amountCentimes <= 0 ||
-          moneyCents(movement.amount) !== amountCentimes) {
-        review.push({ opId: op.opId, reason: "INVALID_CASH_MOVEMENT_OPERATION", operation: op });
-        continue;
-      }
-      if (!Array.isArray(snapshot.cashMovements)) snapshot.cashMovements = [];
       const movementId = String(movement.id);
-      const existing = snapshot.cashMovements.find(row => String(row?.id ?? "") === movementId);
-      if (existing) {
-        if ((existing.syncOpId === op.opId || existing.opId === op.opId) &&
+      const cashRows = snapshot.cashMovements || [];
+      const matchingIds = cashRows.filter(row => String(row?.id ?? "") === movementId);
+      const matchingOps = cashRows.filter(row => row?.syncOpId === op.opId || row?.opId === op.opId);
+      if (matchingIds.length || matchingOps.length) {
+        const existing = matchingIds.length === 1 ? matchingIds[0] : null;
+        const identityMatches = matchingIds.length === 1 && matchingOps.length === 1 && matchingOps[0] === existing;
+        if (identityMatches &&
             String(existing.type || "").toLowerCase() === direction &&
             moneyCents(existing.amount) === amountCentimes) {
           markApplied();
@@ -982,6 +885,7 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
         review.push({ opId: op.opId, reason: "CASH_MOVEMENT_BALANCE_UNDERFLOW_OR_OVERFLOW", operation: op });
         continue;
       }
+      if (snapshot.cashMovements === undefined) snapshot.cashMovements = [];
       snapshot.cashMovements.push({
         ...structuredClone(movement), opId: op.opId, syncOpId: op.opId
       });
@@ -1004,14 +908,30 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
         review.push({ opId: op.opId, reason: "MISSING_CASH_MOVEMENT_ID", operation: op });
         continue;
       }
-      if (!Array.isArray(snapshot.cashMovements)) snapshot.cashMovements = [];
       const v42Ledger = payload.v42Ledger;
-      const existingMovement = snapshot.cashMovements.find(movement => movement?.id === movementId);
-      if (existingMovement) {
-        const existingAmountCents = moneyCents(existingMovement.amount);
-        const customerMatches = existingMovement.customerId == null ||
-          String(existingMovement.customerId) === String(payload.customerId);
-        const operationMatches = existingMovement.opId === op.opId;
+      const collectionKeys = ["cashMovements"];
+      if (v42Ledger !== undefined) {
+        collectionKeys.push("clientMovements", "settlementAllocations");
+        if (v42Ledger?.auditTrail !== undefined) collectionKeys.push("auditTrail");
+      }
+      const corruptCollection = collectionKeys.find(key =>
+        snapshot[key] !== undefined && !Array.isArray(snapshot[key])
+      );
+      if (corruptCollection) {
+        review.push({ opId: op.opId, reason: "INVALID_COLLECTION_" + corruptCollection.toUpperCase(), operation: op });
+        continue;
+      }
+      const cashRows = snapshot.cashMovements || [];
+      const matchingIds = cashRows.filter(row => String(row?.id ?? "") === movementId);
+      const matchingOps = cashRows.filter(row => row?.syncOpId === op.opId || row?.opId === op.opId);
+      if (matchingIds.length || matchingOps.length) {
+        const existingMovement = matchingIds.length === 1 ? matchingIds[0] : null;
+        const identityMatches = matchingIds.length === 1 && matchingOps.length === 1 && matchingOps[0] === existingMovement;
+        const existingAmountCents = existingMovement ? moneyCents(existingMovement.amount) : null;
+        const customerMatches = !!existingMovement &&
+          (existingMovement.customerId == null || String(existingMovement.customerId) === String(payload.customerId));
+        const operationMatches = !!existingMovement &&
+          (existingMovement.syncOpId === op.opId || existingMovement.opId === op.opId);
         let completeBundle = true;
         if (v42Ledger !== undefined) {
           if (!v42Ledger || !Array.isArray(v42Ledger.clientMovements) ||
@@ -1022,33 +942,40 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
           } else {
             const existingCustomer = findById(snapshot.customers, payload.customerId);
             const postDebtCents = moneyCents(existingCustomer?.debt);
-            const expectedOpeningCents = postDebtCents === null
-              ? null : postDebtCents + amountCents;
+            const expectedOpeningCents = postDebtCents === null ? null : postDebtCents + amountCents;
+            const matchesExactlyOnce = (expectedRows, actualRows, idKey, normalize = row => row) => {
+              const ids = new Set(), used = new Set();
+              for (const source of expectedRows) {
+                const id = source?.[idKey];
+                if (id == null || String(id).trim() === "" || ids.has(String(id))) return false;
+                ids.add(String(id));
+                if (actualRows.filter(old => String(old?.[idKey] ?? "") === String(id)).length !== 1) return false;
+                const expected = normalize(source);
+                const matches = [];
+                for (let index = 0; index < actualRows.length; index++) {
+                  if (JSON.stringify(actualRows[index]) === JSON.stringify(expected)) matches.push(index);
+                }
+                if (matches.length !== 1 || used.has(matches[0])) return false;
+                used.add(matches[0]);
+              }
+              return true;
+            };
             completeBundle = expectedOpeningCents !== null &&
-              v42Ledger.clientMovements.every(row => {
-                const expected = row?.type === "opening_balance"
-                  ? { ...row, amountCentimes: expectedOpeningCents }
-                  : row;
-                return (Array.isArray(snapshot.clientMovements) ? snapshot.clientMovements : [])
-                  .some(existing => JSON.stringify(existing) === JSON.stringify(expected));
-              }) &&
-              v42Ledger.settlementAllocations.every(row =>
-                (Array.isArray(snapshot.settlementAllocations) ? snapshot.settlementAllocations : [])
-                  .some(existing => JSON.stringify(existing) === JSON.stringify(row))) &&
-              (v42Ledger.auditTrail === undefined || v42Ledger.auditTrail.every(row =>
-                (Array.isArray(snapshot.auditTrail) ? snapshot.auditTrail : [])
-                  .some(existing => JSON.stringify(existing) === JSON.stringify(row))));
+              matchesExactlyOnce(v42Ledger.clientMovements, snapshot.clientMovements || [], "movementId",
+                row => row?.type === "opening_balance" ? { ...row, amountCentimes: expectedOpeningCents } : row) &&
+              matchesExactlyOnce(v42Ledger.settlementAllocations, snapshot.settlementAllocations || [], "allocationId") &&
+              (v42Ledger.auditTrail === undefined ||
+                matchesExactlyOnce(v42Ledger.auditTrail, snapshot.auditTrail || [], "id"));
           }
         }
-        if (existingAmountCents === amountCents && customerMatches && operationMatches && completeBundle) {
+        if (identityMatches && existingAmountCents === amountCents && customerMatches && operationMatches && completeBundle) {
           markApplied();
           appliedNow.push({ opId: op.opId, outcome: "already-applied", reason: "CASH_MOVEMENT_ENTITY_EXISTS" });
         } else {
           review.push({
             opId: op.opId,
-            reason: !customerMatches || !operationMatches || existingAmountCents !== amountCents
-              ? "CASH_MOVEMENT_ID_COLLISION"
-              : "V42_COLLECTION_LEDGER_INCOMPLETE",
+            reason: !identityMatches || !customerMatches || !operationMatches || existingAmountCents !== amountCents
+              ? "CASH_MOVEMENT_ID_COLLISION" : "V42_COLLECTION_LEDGER_INCOMPLETE",
             operation: op
           });
         }
@@ -1271,6 +1198,7 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
         : { id: movementId, type: "debt_collection", amount, customerId: payload.customerId, opId: op.opId };
       movement.id = movementId;
       movement.opId = op.opId;
+      if (snapshot.cashMovements === undefined) snapshot.cashMovements = [];
       snapshot.cashMovements.unshift(movement);
       if (v42Ledger !== undefined) {
         if (!Array.isArray(snapshot.clientMovements)) snapshot.clientMovements = [];

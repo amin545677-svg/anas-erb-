@@ -259,3 +259,34 @@ test('cash and expense entry paths reject fractions smaller than one centime', (
   assert.match(source, /مبلغ المصروف غير صالح/);
   assert.match(source, /المبلغ غير صالح/);
 });
+
+
+test('duplicate cash IDs remain visible and are excluded from totals', () => {
+  const result = buildCashLedger([
+    { id: 'DUP-1', type: 'add', amount: 100 },
+    { id: 'DUP-1', type: 'add', amount: 100 },
+    { id: 'UNIQUE', type: 'subtract', amount: 20 }
+  ]);
+  assert.equal(result.total, 3);
+  assert.equal(result.duplicateCount, 2);
+  assert.equal(result.incoming, 0);
+  assert.equal(result.outgoing, 2000);
+  assert.equal(result.rows.filter(row => row.duplicate).length, 2);
+  assert.equal(result.rows.filter(row => row.valid).length, 1);
+});
+
+test('duplicate movementId values are detected in legacy cash rows', () => {
+  const result = buildCashLedger([
+    { movementId: 'LEGACY-1', type: 'add', amount: 10 },
+    { movementId: 'LEGACY-1', type: 'add', amount: 10 }
+  ]);
+  assert.equal(result.duplicateCount, 2);
+  assert.equal(result.incoming, 0);
+});
+
+test('expected closing cash rejects duplicate movement identities', () => {
+  assert.throws(() => expectedClosingCash('100', [
+    { id: 'DUP-CASH', type: 'add', amount: '10' },
+    { id: 'DUP-CASH', type: 'add', amount: '10' }
+  ]), /مكرر/);
+});
