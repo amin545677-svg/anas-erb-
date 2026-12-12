@@ -593,6 +593,35 @@ export function installV42RuntimeWiring({
     storage.setItem(MUTATION_KEYS.pending, JSON.stringify(next));
   }
 
+  async function recoverCommittedPreparedMutationForExternalCommit() {
+    const pending = pendingPrepared;
+    if (!pending) return { status: "none" };
+    const operation = pending.operation || {};
+    const opId = String(operation.opId || "");
+    if (!opId) throw new Error("Pending V42 mutation has no operation ID");
+    const queue = storage.getItem(MUTATION_KEYS.pending) || [];
+    if (!Array.isArray(queue)) throw new Error("Pending V42 mutation queue is malformed");
+    const rows = queue.filter(item => item?.opId === opId);
+    if (rows.length > 1) throw new Error("Pending V42 operation has duplicate journal rows");
+    const committed = hasCommittedOperationMarker(opId);
+    if (rows.length === 1 && rows[0].status === "PREPARED") return { status: "prepared", opId };
+    if (rows.length === 1 && rows[0].status === "PENDING" && committed) {
+      if (pendingPrepared === pending) {
+        pendingPrepared = null;
+        lastSnapshot = structuredClone(getAppData());
+      }
+      return { status: "already-pending", opId };
+    }
+    if (!committed) return { status: "uncommitted", opId };
+    promote(opId, operation);
+    if (typeof storage.flush === "function") await storage.flush();
+    if (pendingPrepared === pending) {
+      pendingPrepared = null;
+      lastSnapshot = structuredClone(getAppData());
+    }
+    return { status: "recovered", opId };
+  }
+
   function hasCommittedOperationMarker(opId) {
     try {
       const snapshot = typeof storage.getCommittedSnapshot === "function"
@@ -1011,6 +1040,7 @@ export function installV42RuntimeWiring({
     if (installed) throw new Error("V42 runtime wiring is already installed");
     windowObject.anasFirebaseSyncPull = wrappedPull;
     windowObject.anasFirebaseSyncPush = wrappedPush;
+    windowObject.__ANAS_V42_RECOVER_PENDING_JOURNAL__ = recoverCommittedPreparedMutationForExternalCommit;
     setSaveDB(wrappedSaveDB);
     if (originalSaveDBDurably) setSaveDBDurably(wrappedSaveDBDurably);
     installed = true;
@@ -1024,6 +1054,7 @@ export function installV42RuntimeWiring({
     else windowObject.anasFirebaseSyncPull = originalSyncPull;
     if (originalSyncPush === undefined) delete windowObject.anasFirebaseSyncPush;
     else windowObject.anasFirebaseSyncPush = originalSyncPush;
+    delete windowObject.__ANAS_V42_RECOVER_PENDING_JOURNAL__;
     setSaveDB(originalSaveDB);
     if (originalSaveDBDurably) setSaveDBDurably(originalSaveDBDurably);
     installed = false;

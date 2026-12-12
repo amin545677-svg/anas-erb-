@@ -196,15 +196,23 @@ async function awaitPendingV42DurableSaveAck(){
  if(!Array.isArray(queue))throw Error("V42 durable-save journal is malformed before POS commit");
  const prepared=queue.filter(item=>item?.status==="PREPARED");
  if(prepared.length>1)throw Error("Multiple PREPARED V42 operations exist; POS commit is blocked for ledger safety");
- // The in-memory V42 capture lock can outlive its PREPARED queue row when the
- // operation marker was committed but queue promotion was interrupted. Always
- // pass through the serialized durable-ACK path before POS, even when the
- // persisted queue currently contains no PREPARED row.
  const prior=prepared[0]||null;
- if(prior)W.__ANAS_FLEET_LAST_DURABLE_BARRIER__={type:String(prior.type||"unknown"),opId:String(prior.opId||""),status:"awaiting-prior-ack"};
- if(typeof W.saveDBDurably!=="function"||await W.saveDBDurably()!==true)
-  throw Error("Previous V42 mutation did not receive a durable save acknowledgement");
- if(prior)W.__ANAS_FLEET_LAST_DURABLE_BARRIER__={type:String(prior.type||"unknown"),opId:String(prior.opId||""),status:"acknowledged-before-pos"};
+ if(prior){
+  W.__ANAS_FLEET_LAST_DURABLE_BARRIER__={type:String(prior.type||"unknown"),opId:String(prior.opId||""),status:"awaiting-prior-ack"};
+  if(typeof W.saveDBDurably!=="function"||await W.saveDBDurably()!==true)
+   throw Error("Previous V42 mutation did not receive a durable save acknowledgement");
+  W.__ANAS_FLEET_LAST_DURABLE_BARRIER__={type:String(prior.type||"unknown"),opId:String(prior.opId||""),status:"acknowledged-before-pos"};
+  return true;
+ }
+ // Recover a committed in-memory V42 capture lock without issuing a second
+ // durable save. An uncommitted operation remains a hard POS barrier.
+ if(typeof W.__ANAS_V42_RECOVER_PENDING_JOURNAL__==="function"){
+  const recovery=await W.__ANAS_V42_RECOVER_PENDING_JOURNAL__();
+  if(recovery?.status==="uncommitted")throw Error("Previous V42 mutation has no committed marker; POS commit remains blocked");
+  if(recovery?.status==="recovered"||recovery?.status==="already-pending"){
+   W.__ANAS_FLEET_LAST_DURABLE_BARRIER__={type:"recovered-v42-operation",opId:String(recovery.opId||""),status:"recovered-before-pos"};
+  }
+ }
  return true;
 }
 W.__ANAS_FLEET_AWAIT_PENDING_DURABLE_SAVE__=awaitPendingV42DurableSaveAck;
