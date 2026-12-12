@@ -162,7 +162,38 @@ function prepareDebtCommit(m){
  if(!d||m?.type!=="add"||m?.referenceType!=="customer_debt"||m?.id==null||m?.referenceId==null)return null;
  const s=state(),t=active(s);
  if(!t||t.status!=="ACTIVE"||(t.debtPayments||[]).some(x=>String(x.referenceId)===String(m.id)))return null;
- const before=structuredClone(d),previousLastPayment=lastPayment;
+ const beforeFleetStatePresent=Object.prototype.hasOwnProperty.call(d,"anasFleetState");
+ const beforeFleetStateRef=d.anasFleetState;
+ const beforeAuditTrailPresent=Object.prototype.hasOwnProperty.call(d,"auditTrail");
+ const beforeAuditTrailRef=d.auditTrail;
+ const beforeAuditTrailRows=Array.isArray(d.auditTrail)?d.auditTrail.slice():null;
+ const beforeProducts=(Array.isArray(d.products)?d.products:[]).map(product=>({
+  product,hadStock:Object.prototype.hasOwnProperty.call(product,"stock"),stock:product.stock,
+  hadWarehouseStock:Object.prototype.hasOwnProperty.call(product,"warehouseStock"),
+  warehouseStockRef:product.warehouseStock,
+  warehouseStockSnapshot:product.warehouseStock&&typeof product.warehouseStock==="object"&&!Array.isArray(product.warehouseStock)?structuredClone(product.warehouseStock):product.warehouseStock
+ }));
+ const previousLastPayment=lastPayment;
+ const rollbackFleetMirror=()=>{
+  if(beforeFleetStatePresent)d.anasFleetState=beforeFleetStateRef;else delete d.anasFleetState;
+  for(const row of beforeProducts){
+   if(row.hadStock)row.product.stock=row.stock;else delete row.product.stock;
+   if(!row.hadWarehouseStock){delete row.product.warehouseStock;continue;}
+   const target=row.warehouseStockRef,snapshot=row.warehouseStockSnapshot;
+   if(target&&typeof target==="object"&&!Array.isArray(target)&&snapshot&&typeof snapshot==="object"&&!Array.isArray(snapshot)){
+    for(const key of Object.keys(target))if(!Object.prototype.hasOwnProperty.call(snapshot,key))delete target[key];
+    for(const [key,value] of Object.entries(snapshot))target[key]=structuredClone(value);
+   }
+   row.product.warehouseStock=target;
+  }
+  if(beforeAuditTrailPresent){
+   if(Array.isArray(beforeAuditTrailRef)&&Array.isArray(beforeAuditTrailRows)){
+    beforeAuditTrailRef.splice(0,beforeAuditTrailRef.length,...beforeAuditTrailRows);
+   }
+   d.auditTrail=beforeAuditTrailRef;
+  }else delete d.auditTrail;
+  lastPayment=previousLastPayment;
+ };
  try{
   const next=recordOldDebtPayment(s,t.id,{customerId:String(m.referenceId),referenceId:String(m.id),amount:String(m.amount)},key("TRUCK-DEBT-"+m.id),actor());
   mirror(d,next.state);d.anasFleetState=encode(next.state);
@@ -171,11 +202,11 @@ function prepareDebtCommit(m){
   let rolledBack=false;
   return ()=>{
    if(rolledBack)return;rolledBack=true;
-   restoreFleetAppData(d,before);lastPayment=previousLastPayment;
+   rollbackFleetMirror();
    try{render();}catch(_){}
   };
  }catch(error){
-  restoreFleetAppData(d,before);lastPayment=previousLastPayment;
+  rollbackFleetMirror();
   try{render();}catch(_){}
   throw error;
  }
