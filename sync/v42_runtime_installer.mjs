@@ -552,13 +552,12 @@ export function installV42RuntimeWiring({
   function fleetOperationSignature(operation) {
     if (operation?.type !== "TRUCK_FLEET_OPERATION") return null;
     const payload = operation.payload || {};
-    const deltas = { ...(payload.collectionDeltas || {}) };
-    // Audit rows carry generated opIds/timestamps; the business-state delta is
-    // the stable idempotency boundary for a repeated capture of the same fleet save.
-    delete deltas.auditTrail;
+    // The canonical fleet aggregate carries invoice, sale and payment identities.
+    // Mirror collectionDeltas can be empty after lastSnapshot advances, although
+    // a later legacy save is still the same fleet operation. Compare the aggregate
+    // rather than its incidental before/after mirror diff.
     return JSON.stringify(stableFleetSignatureValue({
       nextState: payload.nextState ?? null,
-      collectionDeltas: deltas,
       warehouses: payload.warehouses ?? null,
       caisseBalanceDelta: payload.caisseBalanceDelta ?? null,
       actorId: payload.actorId ?? null
