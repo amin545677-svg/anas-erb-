@@ -73,13 +73,14 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     assert.ok(debtCollect >= 0 && debtPrepare > debtCollect && debtSave > debtPrepare &&
       debtDurable > debtSave && debtCommitClear > debtDurable && debtRollback > debtCommitClear,
       'built customer-debt handler must prepare fleet custody before its single saveDB, clear rollback only after durable ACK, and rollback in its catch path');
-    const debtSnapshot = debtCollect >= 0 ? erp.indexOf('const debtRollbackSnapshot = structuredClone(AppData);', debtCollect) : -1;
+    const debtRootCapture = debtCollect >= 0 ? erp.indexOf('const debtRollbackOriginalRoot = AppData;', debtCollect) : -1;
+    const debtSnapshot = debtCollect >= 0 ? erp.indexOf('const debtRollbackSnapshot = structuredClone(debtRollbackOriginalRoot);', debtCollect) : -1;
     const debtFirstMutation = debtCollect >= 0 ? erp.indexOf('AppData.clientMovements = [];', debtCollect) : -1;
-    const debtGraphRestore = debtCollect >= 0 ? erp.indexOf('restoreDebtObjectGraph(AppData, debtRollbackSnapshot)', debtCollect) : -1;
-    assert.ok(debtSnapshot > debtCollect && debtSnapshot < debtFirstMutation &&
-      debtSnapshot < debtPrepare && debtGraphRestore > debtRollback &&
-      debtGraphRestore > debtCommitClear,
-      'built customer-debt handler must snapshot before its first mutation and restore the complete graph after fleet rollback');
+    const debtGraphRestore = debtCollect >= 0 ? erp.indexOf('AppData = restoreDebtObjectGraph(debtRollbackOriginalRoot, debtRollbackSnapshot);', debtCollect) : -1;
+    assert.ok(debtRootCapture > debtCollect && debtSnapshot > debtRootCapture &&
+      debtSnapshot < debtFirstMutation && debtSnapshot < debtPrepare &&
+      debtGraphRestore > debtRollback && debtGraphRestore > debtCommitClear,
+      'built customer-debt handler must capture the lexical root before mutation and restore the complete original graph after fleet rollback');
     assert.match(erp, /debtPendingQueueBefore = \(\(\) => \{/,
       'failed debt transactions must snapshot the pending V42 journal before mutating ledgers');
     assert.match(erp, /staleDebtOpIds[\s\S]*contains\('cashMovements', debtMovementId\)/,
