@@ -167,6 +167,7 @@ test("successful request returns only the expected answer contract", async () =>
     assert.match(init.headers.Authorization, /^Bearer test-secret$/);
     const body = JSON.parse(init.body);
     assert.equal(body.store, false);
+    assert.equal(body.model, "gpt-4.1-mini", "ordinary business analysis must keep the configured low-latency model");
     return new Response(JSON.stringify({
       output: [{ type: "message", content: [{ type: "output_text", text: "تحليل تجريبي" }] }]
     }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -537,6 +538,7 @@ test("web research requests require the live Responses API web_search tool and r
     }), testEnv());
     const data = await response.json();
     assert.equal(response.status, 200);
+    assert.equal(sentPayload.model, "gpt-6.3-astra", "web research must use the current documented search-capable model");
     assert.equal(sentPayload.tools[0].type, "web_search");
     assert.equal(sentPayload.tool_choice, "required");
     assert.equal(sentPayload.include.includes("web_search_call.action.sources"), true);
@@ -575,6 +577,7 @@ test("AI workbook requests use JSON mode and return a validated XLSX payload wit
     }), testEnv());
     const data = await response.json();
     assert.equal(response.status, 200);
+    assert.equal(sentPayload.model, "gpt-6.3-astra", "web-backed workbooks must use the search-capable model");
     assert.equal(sentPayload.text.format.type, "json_object");
     assert.equal(sentPayload.tool_choice, "required");
     assert.equal(data.workbook.title, "مقارنة الموردين");
