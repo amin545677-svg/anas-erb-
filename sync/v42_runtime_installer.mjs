@@ -607,7 +607,16 @@ export function installV42RuntimeWiring({
     const rows = queue.filter(item => item?.opId === opId);
     if (rows.length > 1) throw new Error("Pending V42 operation has duplicate journal rows");
     const committed = hasCommittedOperationMarker(opId);
-    if (rows.length === 1 && rows[0].status === "PREPARED") return { status: "prepared", opId };
+    if (rows.length === 1 && rows[0].status === "PREPARED") {
+      if (!committed) return { status: "prepared", opId };
+      promote(opId, operation);
+      if (typeof storage.flush === "function") await storage.flush();
+      if (pendingPrepared === pending) {
+        pendingPrepared = null;
+        lastSnapshot = structuredClone(getAppData());
+      }
+      return { status: "recovered", opId };
+    }
     if (rows.length === 1 && rows[0].status === "PENDING" && committed) {
       if (pendingPrepared === pending) {
         pendingPrepared = null;

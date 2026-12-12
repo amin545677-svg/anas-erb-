@@ -201,11 +201,16 @@ async function awaitPendingV42DurableSaveAck(){
   W.__ANAS_FLEET_LAST_DURABLE_BARRIER__={type:String(prior.type||"unknown"),opId:String(prior.opId||""),status:"awaiting-prior-ack"};
   if(typeof W.saveDBDurably!=="function"||await W.saveDBDurably()!==true)
    throw Error("Previous V42 mutation did not receive a durable save acknowledgement");
-  W.__ANAS_FLEET_LAST_DURABLE_BARRIER__={type:String(prior.type||"unknown"),opId:String(prior.opId||""),status:"acknowledged-before-pos"};
+  const recovery=typeof W.__ANAS_V42_RECOVER_PENDING_JOURNAL__==="function"
+   ?await W.__ANAS_V42_RECOVER_PENDING_JOURNAL__():{status:"unavailable"};
+  if(recovery?.status==="uncommitted"||recovery?.status==="prepared")
+   throw Error("Previous V42 mutation remains unresolved after durable acknowledgement");
+  W.__ANAS_FLEET_LAST_DURABLE_BARRIER__={
+   type:String(prior.type||"unknown"),opId:String(prior.opId||""),
+   status:recovery?.status==="recovered"||recovery?.status==="already-pending"?"recovered-before-pos":"acknowledged-before-pos"
+  };
   return true;
  }
- // Recover a committed in-memory V42 capture lock without issuing a second
- // durable save. An uncommitted operation remains a hard POS barrier.
  if(typeof W.__ANAS_V42_RECOVER_PENDING_JOURNAL__==="function"){
   const recovery=await W.__ANAS_V42_RECOVER_PENDING_JOURNAL__();
   if(recovery?.status==="uncommitted")throw Error("Previous V42 mutation has no committed marker; POS commit remains blocked");
