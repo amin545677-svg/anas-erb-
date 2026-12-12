@@ -600,7 +600,9 @@ export function installV42RuntimeWiring({
     const operation = pending.operation || {};
     const opId = String(operation.opId || "");
     if (!opId) throw new Error("Pending V42 mutation has no operation ID");
-    const queue = storage.getItem(MUTATION_KEYS.pending) || [];
+    const rawQueue = storage.getItem(MUTATION_KEYS.pending);
+    const queue = Array.isArray(rawQueue) ? rawQueue
+      : typeof rawQueue === "string" ? JSON.parse(rawQueue || "[]") : [];
     if (!Array.isArray(queue)) throw new Error("Pending V42 mutation queue is malformed");
     const rows = queue.filter(item => item?.opId === opId);
     if (rows.length > 1) throw new Error("Pending V42 operation has duplicate journal rows");

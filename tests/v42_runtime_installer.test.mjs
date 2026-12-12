@@ -1374,7 +1374,7 @@ test("runtime wiring reconstructs a committed cash mutation when its PREPARED jo
     "a committed operation marker must recover the lost journal row and acknowledge the durable save");
   const recovered = storage.json(MUTATION_KEYS.pending);
   assert.equal(recovered.length, 1);
-  assert.equal(recovered[0].opId, "cash-recovery-op-100");
+  assert.equal(recovered[0].opId, "op_cash-recovery-op-100");
   assert.equal(recovered[0].type, "CASH_MOVEMENT");
   assert.equal(recovered[0].status, "PENDING");
   assert.equal(recovered[0].payload.movement.id, "manual-recovery-100");
