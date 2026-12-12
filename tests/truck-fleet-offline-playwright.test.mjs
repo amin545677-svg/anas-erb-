@@ -366,7 +366,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
     const d=AppData,t=d.anasFleetState.trips.find(x=>x.status==="ACTIVE");
     const customer=d.customers.find(x=>String(x.id)==="C1");
     const invoices=(d.invoices||[]).filter(inv=>String(inv.customerId??inv.customerObj?.id??"")==="C1");
-    if(!window.__ANAS_DEBT_ROLLBACK_REFS__) window.__ANAS_DEBT_ROLLBACK_REFS__={customer,invoices:d.invoices,invoiceObjects:invoices};
+    if(!window.__ANAS_DEBT_ROLLBACK_REFS__) window.__ANAS_DEBT_ROLLBACK_REFS__={customer,invoices:d.invoices,invoiceObjects:invoices,products:d.products,product:d.products[0],warehouseStock:d.products[0]?.warehouseStock,auditTrail:d.auditTrail};
     return {debt:Number(customer?.debt),cash:Number(d.caisseBalance),
      receipts:d.cashMovements.filter(x=>x.referenceType==="customer_debt").length,
      clientRows:d.clientMovements.length,allocations:d.settlementAllocations.length,
@@ -401,7 +401,9 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
     const refs=window.__ANAS_DEBT_ROLLBACK_REFS__;
     const customer=AppData.customers.find(x=>String(x.id)==="C1");
     return Boolean(refs&&refs.customer===customer&&refs.invoices===AppData.invoices&&
-      refs.invoiceObjects.every(invoice=>AppData.invoices.includes(invoice)));
+      refs.invoiceObjects.every(invoice=>AppData.invoices.includes(invoice))&&
+      refs.products===AppData.products&&refs.product===AppData.products[0]&&
+      refs.warehouseStock===AppData.products[0]?.warehouseStock&&refs.auditTrail===AppData.auditTrail);
   });
   assert.equal(debtRollbackReferencesPreserved,true,"deep rollback must preserve customer, invoice-array, and invoice-record references");
   const debtSaveCountsBefore=await page.evaluate(()=>({saveDB:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.saveDBCalls,durable:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.calls}));
