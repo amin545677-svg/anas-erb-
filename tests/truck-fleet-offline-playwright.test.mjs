@@ -397,15 +397,16 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
    assert.ok(debtHookAfter,"fleet debt hook must wrap the lexical collectCustDebt function");
    assert.deepEqual(debtHookAfter.added,[],"a rejected debt save must not create a cash movement for fleet debt recording");
    assert.deepEqual(debtRollbackAfter,debtRollbackBefore,"a rejected debt saveDB must rollback the public ledgers and truck custody without queueing a partial mutation");
-  const debtRollbackReferencesPreserved=await page.evaluate(()=>{
+  const debtRollbackReferenceDiagnostics=await page.evaluate(()=>{
     const refs=window.__ANAS_DEBT_ROLLBACK_REFS__;
     const customer=AppData.customers.find(x=>String(x.id)==="C1");
-    return Boolean(refs&&refs.customer===customer&&refs.invoices===AppData.invoices&&
-      refs.invoiceObjects.every(invoice=>AppData.invoices.includes(invoice))&&
-      refs.products===AppData.products&&refs.product===AppData.products[0]&&
-      refs.warehouseStock===AppData.products[0]?.warehouseStock&&refs.auditTrail===AppData.auditTrail);
+    return {refsPresent:Boolean(refs),customer:refs?.customer===customer,invoicesArray:refs?.invoices===AppData.invoices,
+      invoiceRecords:refs?.invoiceObjects?.map(invoice=>AppData.invoices.includes(invoice))||[],
+      productsArray:refs?.products===AppData.products,product:refs?.product===AppData.products[0],
+      warehouseStock:refs?.warehouseStock===AppData.products[0]?.warehouseStock,auditTrail:refs?.auditTrail===AppData.auditTrail};
   });
-  assert.equal(debtRollbackReferencesPreserved,true,"deep rollback must preserve customer, invoice-array, and invoice-record references");
+  console.log("[truck-offline] debt rollback reference diagnostics:",JSON.stringify(debtRollbackReferenceDiagnostics));
+  assert.equal(Object.values(debtRollbackReferenceDiagnostics).every(value=>Array.isArray(value)?value.every(Boolean):value),true,"deep rollback reference identity diagnostics: "+JSON.stringify(debtRollbackReferenceDiagnostics));
   const debtSaveCountsBefore=await page.evaluate(()=>({saveDB:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.saveDBCalls,durable:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.calls}));
   await page.evaluate(async()=>{await collectCustDebt("C1");});
   const debtSaveCountsAfter=await page.evaluate(()=>({saveDB:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.saveDBCalls,durable:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.calls}));
