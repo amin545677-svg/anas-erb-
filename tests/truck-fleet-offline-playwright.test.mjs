@@ -363,7 +363,8 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
      receipts:d.cashMovements.filter(x=>x.referenceType==="customer_debt").length,
      clientRows:d.clientMovements.length,allocations:d.settlementAllocations.length,
      invoiceBalances:invoices.map(inv=>({id:String(inv.id),paid:inv.paid,remaining:inv.remaining,status:inv.status})),
-     debtHook:window.__ANAS_FLEET_LAST_DEBT_HOOK__||null,\n      tripPayments:(t?.debtPayments||[]).length,queue:Array.isArray(q)?q.length:Object.keys(q||{}).length,
+     debtHook:window.__ANAS_FLEET_LAST_DEBT_HOOK__||null,
+      tripPayments:(t?.debtPayments||[]).length,queue:Array.isArray(q)?q.length:Object.keys(q||{}).length,
       queueRows:Array.isArray(q)?q.map(item=>({opId:item?.opId,type:item?.type,status:item?.status,localSeq:item?.localSeq,fleetTripSales:item?.payload?.nextState?.trips?.map(t=>({id:t.id,sales:(t.sales||[]).length,debtPayments:(t.debtPayments||[]).length})),fleetDeltas:Object.keys(item?.payload?.collectionDeltas||{})})):[]};
    },{pendingKey:MUTATION_KEYS.pending});
   await page.evaluate(()=>{
