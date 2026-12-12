@@ -552,7 +552,7 @@ export function installV42RuntimeWiring({
     ]));
   }
 
-  function promote(operationId) {
+  function promote(operationId, committedOperation = null) {
     const queue = JSON.parse(storage.getItem(MUTATION_KEYS.pending) || "[]");
     if (!Array.isArray(queue)) throw new Error("Pending mutation queue is malformed");
     let found = false;
@@ -561,7 +561,35 @@ export function installV42RuntimeWiring({
       found = true;
       return { ...item, status: "PENDING" };
     });
-    if (!found) throw new Error("PREPARED mutation disappeared before promotion");
+    if (!found) {
+      // A committed AppData marker is authoritative evidence that the business
+      // mutation reached durable storage. If its PREPARED journal row vanished,
+      // reconstruct the exact captured operation rather than releasing the lock
+      // and silently losing the only replay record.
+      if (!committedOperation || committedOperation.opId !== operationId ||
+          !hasCommittedOperationMarker(operationId)) {
+        throw new Error("PREPARED mutation disappeared before promotion");
+      }
+      const currentData = getAppData();
+      const previousSequence = Number(currentData?.anasLocalMutationSequence) || 0;
+      const maxPendingSequence = queue.reduce((max, item) =>
+        Math.max(max, Number(item?.localSeq) || 0), 0);
+      next.push({
+        ...structuredClone(committedOperation),
+        idempotencyKey: committedOperation.idempotencyKey ||
+          ("ANAS:" + committedOperation.type + ":" + committedOperation.opId),
+        createdAtMs: Number.isSafeInteger(committedOperation.createdAtMs)
+          ? committedOperation.createdAtMs : Date.parse(committedOperation.createdAt),
+        localSeq: Math.max(previousSequence, maxPendingSequence) + 1,
+        status: "PENDING"
+      });
+      onStatus({
+        level: "warning",
+        code: "V42_COMMITTED_OPERATION_JOURNAL_RECOVERED",
+        opId: operationId,
+        message: "A committed mutation journal row was reconstructed from its durable operation marker."
+      });
+    }
     storage.setItem(MUTATION_KEYS.pending, JSON.stringify(next));
   }
 
@@ -606,7 +634,7 @@ export function installV42RuntimeWiring({
         if (!pending) return result;
         if (result === true || hasCommittedOperationMarker(pending.operation.opId)) {
           try {
-            promote(pending.operation.opId);
+            promote(pending.operation.opId, pending.operation);
             if (typeof storage.flush === "function") await storage.flush();
           } catch (error) {
             // The durable business snapshot is authoritative. Keep PREPARED so
