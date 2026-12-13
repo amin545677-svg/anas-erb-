@@ -642,8 +642,9 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   assert.equal(localProof.debtBundle.clientMovements,2,"the atomic debt operation must contain both client ledger movements");
   assert.equal(localProof.debtBundle.settlementAllocations,1,"the atomic debt operation must contain one fleet settlement allocation");
   assert.equal(localProof.debtBundle.tripDebtPayments,1,"the atomic debt operation must link exactly one debt payment to the active trip");
-  console.log('[truck-offline] local mutation sequence proof:', JSON.stringify({sequence:localProof.sequence,liveSequence:localProof.liveSequence,pendingSequences:localProof.pendingSequences,maxPendingSequence:localProof.maxPendingSequence}));
-  assert.ok(Number(localProof.sequence)>=5,"local mutation sequence must persist across all truck, invoice and debt operations");
+  assert.ok(Number(localProof.sequence)>=4,"the four committed truck, POS and debt operations must have durable sequence numbers");
+  assert.equal(Number(localProof.sequence),Number(localProof.maxPendingSequence),"the persisted mutation sequence must equal the highest durable pending sequence; a saveDB rejection before the original save must not consume a sequence");
+  assert.deepEqual(localProof.pendingSequences.map(Number).sort((a,b)=>a-b),[1,2,3,4],"the four committed offline operations must have unique contiguous local sequence numbers");
   assert.match(localProof.db,/anas_erp_v42_resilient_db/i);
   assert.deepEqual(errors,[],"offline hard reload must not produce uncaught browser exceptions");
   await context.setOffline(false);
