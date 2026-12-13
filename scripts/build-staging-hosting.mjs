@@ -481,6 +481,8 @@ export async function buildStagingHosting(options = {}) {
     "                        if (typeof debtPendingStorage.flush === 'function') await debtPendingStorage.flush();\n" +
     "                    }\n" +
     "                }\n" +
+    "                if (typeof saveDB !== 'function' || saveDB() !== true) throw new Error('تعذر حفظ الحالة المستعادة بعد رفض القبض.');\n" +
+    "                if (typeof saveDBDurably !== 'function' || await saveDBDurably() !== true) throw new Error('لم يؤكد التخزين الدائم للحالة المستعادة بعد رفض القبض.');\n" +
     "                collectionLocks.delete(collectionLockKey);");
 
   const fleetPosFinalizeAnchor = "            finalizeSale();\n            return true;";
