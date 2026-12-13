@@ -140,6 +140,11 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   await page.locator('#aiHubTabContent [data-ai-workspace-tab="assistant"]').click();
   await page.locator('#aiHubTabContent [data-ai-workspace-panel="assistant"]').waitFor({ state: 'visible' });
   await page.locator('#anasAiQuickAuthPanel').waitFor({ state: 'visible' });
+  await page.locator('#anasAiConversationToolbar').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#anasAiConversationSelect').isDisabled(), true,
+    'conversation selection must remain disabled until an authenticated Firebase UID is established');
+  assert.equal(await page.locator('#anasAiNewConversationBtn').isVisible(), true,
+    'the staging AI Center must expose a new-conversation control');
   assert.equal(await page.locator('#anasAiQuickEmail').isVisible(), true,
     'the assistant must expose an inline email field when Firebase has no session');
   assert.equal(await page.locator('#anasAiQuickPassword').getAttribute('type'), 'password',
