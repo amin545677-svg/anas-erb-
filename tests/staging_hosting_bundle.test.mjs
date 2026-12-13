@@ -334,7 +334,7 @@ test('live staging verification binds hosted ERP to the exact deployment SHA and
   ), 'live ERP must prove the Arabic POS search engine is served');
 });
 
-test('staging-only AI conversation UI and per-account history are built without changing source index.html', async () => {
+test('source-integrated AI conversation UI and per-account history are built into Staging', async () => {
   const rootDir = path.resolve('.');
   const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'anas-staging-ai-conversations-'));
   try {
@@ -349,18 +349,19 @@ test('staging-only AI conversation UI and per-account history are built without 
     const source = await fs.readFile(path.join(rootDir, 'index.html'), 'utf8');
     const built = await fs.readFile(path.join(outDir, 'erp/index.html'), 'utf8');
     const helper = await fs.readFile(path.join(outDir, 'erp/core/ai-conversations.js'), 'utf8');
-    assert.doesNotMatch(source, /anasAiConversationToolbar/,
-      'canonical source HTML must not be edited for staging-only conversation UI');
+    assert.match(source, /id="anasAiConversationToolbar"/);
     assert.match(built, /id="anasAiConversationToolbar"/);
-    assert.match(built, /payload\.history=aiConversationStore\.history\(\)/);
-    assert.match(built, /تعذر استعادة سجل المحادثات من هذا الجهاز/,
+    assert.match(built, /history:\\(window\\.ANASAIConversations&&typeof window\\.ANASAIConversations\\.history==='function'/);
+    assert.match(built, /api\\.uidFromToken\\(token\\)/);
+    assert.match(built, /تعذر تحميل سجل المحادثة المحفوظ/,
       'local conversation storage failures must not prevent a cloud AI request');
-    assert.match(built, /aiConversationStore\.uidFromToken\(firebaseIdToken\)/);
-    assert.match(built, /core\/ai-conversations\.js/);
-    assert.match(helper, /index\('uid'\)\.getAll\(uidValue\)/);
-    assert.match(helper, /conversation\.messages=conversation\.messages\.slice\(-MAX_MESSAGES\)/);
+    assert.match(built, /core\\/ai-conversations\\.js/);
+    assert.match(helper, /index\\('uid'\\)\\.getAll\\(uidValue\\)/);
+    assert.match(helper, /conversation\\.messages=conversation\\.messages\\.slice\\(-MAX_MESSAGES\\)/);
     assert.match(helper, /const DB_NAME='anas_erp_ai_conversations_v1'/);
-    assert.match(helper, /const stored=await list\(uidValue\)/, 'a failed IndexedDB read must not poison the active Firebase UID state');
+    assert.match(helper, /const stored=await list\\(uidValue\\)/, 'a failed IndexedDB read must not poison the active Firebase UID state');
+    assert.match(helper, /async function begin\\(question\\)/);
+    assert.match(helper, /async function complete\\(answer\\)/);
     assert.doesNotThrow(() => new Function(helper), 'conversation helper must parse as JavaScript');
   } finally {
     await fs.rm(outDir, { recursive: true, force: true });
