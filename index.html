@@ -12831,8 +12831,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const log=document.getElementById('anasAiChatLog'); if(!log)return null;
             const item=document.createElement('div'); item.style.cssText='padding:9px 10px;margin:7px 0;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;background:rgba(124,58,237,.10);';
             const label=document.createElement('strong'); label.textContent='Anas AI: '; item.appendChild(label);
-            const content=document.createElement('span'); item.appendChild(content);
-            const content=document.createTextNode(''); item.appendChild(content); log.appendChild(item); log.scrollTop=log.scrollHeight;
+            const content=document.createElement('span'); item.appendChild(content); log.appendChild(item); log.scrollTop=log.scrollHeight;
             return {content,log};
         }
         async function anasAiReadEventStream(response,onDelta){
