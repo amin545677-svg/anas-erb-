@@ -535,11 +535,16 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   const restoredConversationIds = await page.locator('#anasAiConversationSelect').locator('option').evaluateAll(options => options.map(option => option.value));
   assert.ok(restoredConversationIds.length >= 2, 'both user A conversations must be restored after switching accounts');
   await page.locator('#anasAiConversationSelect').selectOption(firstConversationId);
+  await page.waitForFunction(firstId => {
+    const api=window.ANASAIConversations;
+    return api?.currentId === firstId &&
+      api.history().some(message => /ما الفرق بين معدل الدوران/.test(message.content));
+  }, firstConversationId, { timeout: 10000 });
   const accountSwitchDiagnostics = await page.evaluate(async id => {
     const api=window.ANASAIConversations;
     const db=await new Promise((resolve,reject)=>{const request=indexedDB.open('anas_erp_ai_conversations_v1',1);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
     const records=await new Promise((resolve,reject)=>{const tx=db.transaction('conversations','readonly');const request=tx.objectStore('conversations').index('uid').getAll('ai-conversation-user-a');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
-    return {uid:api?.uid,currentHistory:api?.history?.(),selectedId:document.querySelector('#anasAiConversationSelect')?.value,expectedId:id,log:document.querySelector('#anasAiChatLog')?.textContent,records:records.map(row=>({id:row.id,title:row.title,messages:row.messages}))};
+    return {uid:api?.uid,currentId:api?.currentId,currentHistory:api?.history?.(),selectedId:document.querySelector('#anasAiConversationSelect')?.value,expectedId:id,log:document.querySelector('#anasAiChatLog')?.textContent,records:records.map(row=>({id:row.id,title:row.title,messages:row.messages}))};
   }, firstConversationId);
   console.log('[ai-conversation-switch-diagnostics]', JSON.stringify(accountSwitchDiagnostics));
   await page.waitForFunction(() => /معدل الدوران/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), null, { timeout: 10000 });
