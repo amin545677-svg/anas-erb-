@@ -788,6 +788,15 @@
           if (!durableAcknowledged) target.AppData = snapshot;
           return durableAcknowledged;
         }
+        // The V42 debt collector may already have restored and durably persisted
+        // the pre-operation graph. Do not replace that live graph with this
+        // wrapper's detached clone or issue a second rollback save.
+        if (failureMessage && failureMessage.includes('أُعيدت الحالة السابقة وحُفظت دائماً.')) {
+          if (typeof target.updateCashUI === 'function') target.updateCashUI();
+          if (typeof target.renderCustomersDebts === 'function') target.renderCustomersDebts();
+          if (typeof originalAlert === 'function') originalAlert.call(target, failureMessage);
+          return false;
+        }
         target.AppData = snapshot;
         let rollbackPersisted = false;
         try {

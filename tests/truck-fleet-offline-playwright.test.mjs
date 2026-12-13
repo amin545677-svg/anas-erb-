@@ -380,7 +380,11 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
      let rejectOnce=true;
      set(function(...args){if(rejectOnce){rejectOnce=false;return false;}return original.apply(this,args);});
   });
+  const debtFailureSaveCountsBefore=await page.evaluate(()=>({saveDB:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.saveDBCalls,durable:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.calls}));
   await page.evaluate(async()=>{await collectCustDebt("C1");});
+  const debtFailureSaveCountsAfter=await page.evaluate(()=>({saveDB:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.saveDBCalls,durable:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.calls}));
+  assert.equal(debtFailureSaveCountsAfter.saveDB-debtFailureSaveCountsBefore.saveDB,2,"failed debt commit must perform one rejected save and one rollback save only");
+  assert.equal(debtFailureSaveCountsAfter.durable-debtFailureSaveCountsBefore.durable,1,"inner debt rollback must persist exactly once; outer wrapper must not duplicate it");
   const debtRollbackAfter=await page.evaluate(({pendingKey})=>{
     const q=window.ANASResilientStorage.getItem(pendingKey)||[];
     const d=AppData,t=d.anasFleetState.trips.find(x=>x.status==="ACTIVE");
