@@ -105,6 +105,9 @@ async function createInternal(){
 async function ensure(uidValue){
  if(typeof uidValue!=='string'||!uidValue||uidValue.length>128)throw new Error('هوية حساب Firebase غير صالحة.');
  if(uid!==uidValue){
+  // Drop the previous account context before any asynchronous read. If IndexedDB
+  // fails, no subsequent response may be written into the previous UID's store.
+  uid='';items=[];currentId='';
   const stored=await list(uidValue);
   const nextItems=stored.filter(item=>item&&item.uid===uidValue&&typeof item.id==='string'&&Array.isArray(item.messages))
    .map(item=>({...item,messages:item.messages.filter(message=>message&&['user','assistant'].includes(message.role)&&typeof message.content==='string').slice(-MAX_MESSAGES)}))
