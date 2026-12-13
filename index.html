@@ -12104,7 +12104,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                             </div>
                         </section>
                         <div class="anas-ai-chat-card">
-                            <div class="anas-ai-conversation-toolbar" style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+                            <div id="anasAiConversationToolbar" class="anas-ai-conversation-toolbar" style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
                                 <select id="anasAiConversationSelect" aria-label="المحادثات المحفوظة" style="flex:1;min-width:150px;padding:9px;border:1px solid var(--mp-border,#cbd5e1);border-radius:9px;background:var(--mp-card,#fff);color:var(--mp-text,#1e293b)"><option value="">تحميل المحادثات بعد تسجيل الدخول</option></select>
                                 <button type="button" class="anas-ai-secondary-button" onclick="window.ANASAIConversations?.create()">＋ محادثة جديدة</button>
                                 <button type="button" class="anas-ai-secondary-button" onclick="window.ANASAIConversations?.renameCurrent()">إعادة تسمية</button>
