@@ -12902,9 +12902,22 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 if(api&&api.uid&&typeof api.record==='function')await api.record(question,answer);
             }catch(error){console.warn('ANAS AI conversation persistence failed:',String(error&&error.message||error));}
         }
-        async function anasAiBeginConversationMessage(question){
-            try{const api=window.ANASAIConversations;if(api&&api.uid&&typeof api.begin==='function')await api.begin(question);}
-            catch(error){console.warn('ANAS AI question persistence failed:',String(error&&error.message||error));}
+        async function anasAiPrepareConversationForRequest(token,payload,question){
+            const api=window.ANASAIConversations;
+            if(!api)return;
+            payload.history=[];
+            try{
+                const uid=api.uidFromToken(token);
+                if(!uid)return;
+                await api.ensure(uid);
+                payload.history=api.history();
+                await api.begin(question);
+            }catch(error){
+                payload.history=[];
+                console.warn('ANAS AI conversation history unavailable:',String(error&&error.message||error));
+                const fallback=document.getElementById('anasAiOfflineFallback');
+                if(fallback){fallback.hidden=false;fallback.textContent='تعذر تحميل سجل المحادثة المحفوظ؛ سيُرسل السؤال الحالي دون سياق سابق.';}
+            }
         }
         async function anasAiCompleteConversationMessage(answer){
             try{const api=window.ANASAIConversations;if(api&&api.uid&&typeof api.complete==='function')await api.complete(answer);}
@@ -12967,7 +12980,6 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 return;
             }
             anasAiAppendMessage('user',question); input.value='';
-            await anasAiBeginConversationMessage(question);
             if(fallback){fallback.style.display='block';fallback.textContent=shareContext?'سيُرسل السؤال وملخص النشاط الذي وافقت عليه إلى خادم الذكاء الاصطناعي عبر HTTPS.':'سيُرسل السؤال فقط؛ لم تتم الموافقة على إرسال بيانات النشاط.';}
             if(btn){btn.disabled=true;btn.textContent='⏳ جارٍ التحليل…';}
             let firebaseIdToken="";
@@ -12976,6 +12988,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     throw new Error('مكوّن مصادقة Firebase غير جاهز؛ سجّل الدخول بالبريد أو Google لتفعيل التحليل السحابي.');
                 firebaseIdToken=await window.anasGetAuthenticatedAiIdToken(12000);
                 if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');
+                await anasAiPrepareConversationForRequest(firebaseIdToken,payload,question);
             }catch(err){
                 const local=anasAiLocalFallback(question);
                 if(fallback){fallback.style.display='block';fallback.textContent='تعذر بدء الاتصال السحابي؛ تم التحويل إلى الوضع المحلي. '+local;}
