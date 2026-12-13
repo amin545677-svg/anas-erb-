@@ -580,7 +580,9 @@ test('AI conversations persist across reloads and remain isolated by Firebase UI
   await page.waitForSelector('#anasAiConversationSelect');
   await page.waitForTimeout(300);
   await page.evaluate(() => openView('ai-excel-hub'));
-  await page.waitForSelector('#anasAiConversationSelect');
+  await page.waitForSelector('[data-ai-workspace-tab="assistant"]');
+  await page.locator('[data-ai-workspace-tab="assistant"]').click();
+  await page.waitForSelector('#anasAiConversationSelect', { state: 'visible' });
   const first = await page.evaluate(async () => {
     const api = window.ANASAIConversations;
     await api.ensure('uid-alpha');
