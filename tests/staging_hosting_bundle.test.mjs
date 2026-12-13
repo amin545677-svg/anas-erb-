@@ -333,3 +333,33 @@ test('live staging verification binds hosted ERP to the exact deployment SHA and
     'fetch_expect "/erp/arabic-query-engine.js" "Arabic POS search collation" "Intl.Collator"'
   ), 'live ERP must prove the Arabic POS search engine is served');
 });
+
+test('staging-only AI conversation UI and per-account history are built without changing source index.html', async () => {
+  const rootDir = path.resolve('.');
+  const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'anas-staging-ai-conversations-'));
+  try {
+    await buildStagingHosting({
+      rootDir, outDir,
+      env: {
+        FIREBASE_STAGING_WEB_API_KEY: 'STAGING_PUBLIC_API_KEY',
+        FIREBASE_STAGING_WEB_APP_ID: '1:123456:web:staging',
+        GITHUB_SHA: 'ai-conversation-test'
+      }
+    });
+    const source = await fs.readFile(path.join(rootDir, 'index.html'), 'utf8');
+    const built = await fs.readFile(path.join(outDir, 'erp/index.html'), 'utf8');
+    const helper = await fs.readFile(path.join(outDir, 'erp/core/ai-conversations.js'), 'utf8');
+    assert.doesNotMatch(source, /anasAiConversationToolbar/,
+      'canonical source HTML must not be edited for staging-only conversation UI');
+    assert.match(built, /id="anasAiConversationToolbar"/);
+    assert.match(built, /payload\.history=aiConversationStore\.history\(\)/);
+    assert.match(built, /aiConversationStore\.uidFromToken\(firebaseIdToken\)/);
+    assert.match(built, /core\/ai-conversations\.js/);
+    assert.match(helper, /index\('uid'\)\.getAll\(uidValue\)/);
+    assert.match(helper, /conversation\.messages=conversation\.messages\.slice\(-MAX_MESSAGES\)/);
+    assert.match(helper, /const DB_NAME='anas_erp_ai_conversations_v1'/);
+    assert.doesNotThrow(() => new Function(helper), 'conversation helper must parse as JavaScript');
+  } finally {
+    await fs.rm(outDir, { recursive: true, force: true });
+  }
+});

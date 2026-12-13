@@ -35,6 +35,7 @@ const ERP_FILES = [
   'storage/android-resilient-storage.js',
   'core/ai-operations-engine.js',
   'core/ai-hybrid-engine.js',
+  'core/ai-conversations.js',
   'core/pos-quick-sale-transaction-bridge.js',
   'micro-pos-core.js',
   'pos/micro-pos-engine.mjs',
@@ -211,6 +212,51 @@ export async function buildStagingHosting(options = {}) {
     if (count !== expected) throw new Error('Staging hotfix anchor mismatch (' + label + '): ' + count);
     return source.split(before).join(after);
   };
+
+  // Staging-only AI conversation UX. Keep the canonical V42 source index blob immutable.
+  const aiConversationToolbarAnchor = "                        <div class=\"anas-ai-chat-card\">\n                            <div id=\"anasAiChatLog\"";
+  const aiConversationToolbarMarkup = "                        <div class=\"anas-ai-chat-card\">\n" +
+    "                            <div id=\"anasAiConversationToolbar\" style=\"display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:9px\">\n" +
+    "                                <select id=\"anasAiConversationSelect\" aria-label=\"المحادثات المحفوظة\" disabled style=\"flex:1;min-width:130px;max-width:100%;padding:8px;border:1px solid var(--mp-border,#cbd5e1);border-radius:8px;background:var(--mp-card,#fff);color:var(--mp-text-dark,inherit)\"><option value=\"\">سجّل الدخول لاستعادة المحادثات</option></select>\n" +
+    "                                <button id=\"anasAiRestoreConversationsBtn\" type=\"button\" class=\"anas-ai-secondary-button\" onclick=\"ANASAIConversations.restore()\">استعادة</button>\n" +
+    "                                <button id=\"anasAiNewConversationBtn\" type=\"button\" class=\"anas-ai-secondary-button\" onclick=\"ANASAIConversations.create()\">محادثة جديدة</button>\n" +
+    "                                <button id=\"anasAiDeleteConversationBtn\" type=\"button\" class=\"anas-ai-secondary-button\" onclick=\"ANASAIConversations.removeCurrent()\" disabled>حذف</button>\n" +
+    "                            </div>\n" +
+    "                            <div style=\"font-size:11px;color:var(--mp-text-muted,#64748b);margin:-3px 0 7px\">تُحفظ المحادثات محلياً على هذا الجهاز وتُفصل حسب حساب Firebase.</div>\n" +
+    "                            <div id=\"anasAiChatLog\"";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiConversationToolbarAnchor, aiConversationToolbarMarkup, 'AI conversation toolbar');
+
+  const aiAskUserAppend = "            anasAiAppendMessage('user',question); input.value='';\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiAskUserAppend, "            input.value='';\n", 'AI cloud user-message placement');
+
+  const aiTokenReadyAnchor = "                if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');\n";
+  const aiTokenReadyReplacement = aiTokenReadyAnchor +
+    "                const aiConversationStore=window.ANASAIConversations;\n" +
+    "                if(!aiConversationStore)throw new Error('مخزن محادثات AI غير جاهز.');\n" +
+    "                const aiConversationUid=aiConversationStore.uidFromToken(firebaseIdToken);\n" +
+    "                if(!aiConversationUid)throw new Error('تعذر التحقق من هوية حساب Firebase للمحادثات.');\n" +
+    "                await aiConversationStore.ensure(aiConversationUid);\n" +
+    "                aiConversationStore.renderMessages();\n" +
+    "                payload.history=aiConversationStore.history();\n" +
+    "                anasAiAppendMessage('user',question);\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiTokenReadyAnchor, aiTokenReadyReplacement, 'AI conversation history request');
+
+  const aiTokenFailureAnchor = "            }catch(err){\n                const local=anasAiLocalFallback(question);\n                if(fallback){fallback.style.display='block';fallback.textContent='تعذر بدء الاتصال السحابي؛ تم التحويل إلى الوضع المحلي. '+local;}\n";
+  const aiTokenFailureReplacement = "            }catch(err){\n                anasAiAppendMessage('user',question);\n                const local=anasAiLocalFallback(question);\n                if(fallback){fallback.style.display='block';fallback.textContent='تعذر بدء الاتصال السحابي؛ تم التحويل إلى الوضع المحلي. '+local;}\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiTokenFailureAnchor, aiTokenFailureReplacement, 'AI conversation token fallback');
+
+  const aiCachedAnswerAnchor = "                anasAiAppendMessage('ai','📌 إجابة من الذاكرة المؤقتة لهذه الجلسة:\\n'+anasAiAnswerCache.get(cacheKey));\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiCachedAnswerAnchor,
+    aiCachedAnswerAnchor + "                if(window.ANASAIConversations?.uid)void window.ANASAIConversations.record(question,anasAiAnswerCache.get(cacheKey));\n",
+    'AI cached conversation turn');
+
+  const aiResponseCompleteAnchor = "                if(!webSearch&&outputFormat==='text'){\n                    anasAiAnswerCache.set(cacheKey,answer);";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiResponseCompleteAnchor,
+    "                if(answer&&window.ANASAIConversations)await window.ANASAIConversations.record(question,answer);\n" + aiResponseCompleteAnchor,
+    'AI persisted conversation turn');
+
+  stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>',
+    '<script src=\"./core/ai-conversations.js\"></script>\n');
   const expenseFormAnchor = "                <button class=\"btn-full-submit\" style=\"background:var(--mp-navy);\" onclick=\"submitExpenseOperation()\">حفظ</button>\n            </div>\n        </section>";
   const expensePanelMarkup = "            <div class=\"panel-card-form\" id=\"expenseLedgerPanel\" style=\"margin-top:14px;\">\n                <div style=\"display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;\"><h3 style=\"margin:0;font-size:16px;\">سجل المصروفات</h3><button type=\"button\" class=\"btn-header-action\" onclick=\"renderExpenseLedger()\">تحديث السجل ↻</button></div>\n                <div class=\"field-group\" style=\"margin-top:12px;\"><label for=\"expenseLedgerSearch\">بحث في البيان أو الحساب أو المستخدم</label><input id=\"expenseLedgerSearch\" class=\"field-input\" type=\"search\" placeholder=\"اكتب كلمة للبحث...\" oninput=\"renderExpenseLedger()\"></div>\n                <div style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;\">\n                    <div class=\"field-group\"><label for=\"expenseLedgerMethod\">طريقة الدفع</label><select id=\"expenseLedgerMethod\" class=\"field-input\" onchange=\"renderExpenseLedger()\"><option value=\"all\">كل الطرق</option><option value=\"cash\">نقداً</option><option value=\"card\">بطاقة</option><option value=\"cheque\">شيك</option><option value=\"driver_advance\">عهدة / على الحساب</option></select></div>\n                    <div class=\"field-group\"><label for=\"expenseLedgerStatus\">حالة التسوية</label><select id=\"expenseLedgerStatus\" class=\"field-input\" onchange=\"renderExpenseLedger()\"><option value=\"all\">كل الحالات</option><option value=\"settled\">مسدد</option><option value=\"pending\">قيد التسوية</option></select></div>\n                    <div class=\"field-group\"><label for=\"expenseLedgerFrom\">من تاريخ</label><input id=\"expenseLedgerFrom\" class=\"field-input\" type=\"date\" onchange=\"renderExpenseLedger()\"></div>\n                    <div class=\"field-group\"><label for=\"expenseLedgerTo\">إلى تاريخ</label><input id=\"expenseLedgerTo\" class=\"field-input\" type=\"date\" onchange=\"renderExpenseLedger()\"></div>\n                </div>\n                <div id=\"expenseLedgerSummary\" style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:12px 0;\" aria-live=\"polite\"></div>\n                <div id=\"expenseLedgerRows\" role=\"list\" aria-live=\"polite\"><p style=\"text-align:center;color:var(--mp-text-muted);\">جارٍ تحميل سجل المصروفات...</p></div>\n                <p style=\"font-size:11px;color:var(--mp-text-muted);margin:10px 0 0;\">السجل للقراءة والتدقيق؛ لا يُحذف قيد مالي معتمد مباشرةً. استخدم قيداً عكسياً موثقاً عند التصحيح.</p>\n            </div>";
   stagedHtml = replaceStagingOnce(stagedHtml, expenseFormAnchor,
@@ -538,6 +584,7 @@ export async function buildStagingHosting(options = {}) {
     'erp/truck-warehouse-reconciliation.js',
     'erp/printing/arabic-escpos-engine.js',
     'erp/core/ai-operations-engine.js',
+    'erp/core/ai-conversations.js',
     'erp/core/sovereign-kernel.mjs',
     'erp/safe-update-ui.js',
     'erp/sync/v42-prepared-recovery-runtime.mjs',
