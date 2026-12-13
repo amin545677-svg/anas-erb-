@@ -512,14 +512,22 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   assert.deepEqual(aiRequests[2].history.map(message => message.role), ['user', 'assistant'],
     'a selected thread must restore its prior turn pair into the model request');
 
-  await page.evaluate(token => { window.__aiConversationToken = token; }, tokenFor('ai-conversation-user-b'));
+  await page.evaluate(token => {
+    window.__aiConversationToken = token;
+    window.anasGetAuthenticatedAiIdToken = async () => window.__aiConversationToken;
+  }, tokenFor('ai-conversation-user-b'));
   await page.locator('#anasAiRestoreConversationsBtn').click();
+  await page.waitForFunction(() => window.ANASAIConversations?.uid === 'ai-conversation-user-b', { timeout: 10000 });
   await page.waitForFunction(() => document.querySelector('#anasAiChatLog')?.textContent.includes('ابدأ بسؤال'), { timeout: 10000 });
   assert.doesNotMatch(await page.locator('#anasAiChatLog').innerText(), /معدل الدوران|AI synthetic response/,
     'a different Firebase UID must not see the first account conversation');
 
-  await page.evaluate(token => { window.__aiConversationToken = token; }, tokenFor('ai-conversation-user-a'));
+  await page.evaluate(token => {
+    window.__aiConversationToken = token;
+    window.anasGetAuthenticatedAiIdToken = async () => window.__aiConversationToken;
+  }, tokenFor('ai-conversation-user-a'));
   await page.locator('#anasAiRestoreConversationsBtn').click();
+  await page.waitForFunction(() => window.ANASAIConversations?.uid === 'ai-conversation-user-a', { timeout: 10000 });
   await page.waitForFunction(() => /معدل الدوران/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
 });
 
