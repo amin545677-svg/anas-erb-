@@ -12103,13 +12103,6 @@ function anasGetAiHubKpiMetrics(tabKey) {
                             </div>
                         </section>
                         <div class="anas-ai-chat-card">
-                            <div id="anasAiConversationToolbar" style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:9px">
-                                <select id="anasAiConversationSelect" aria-label="المحادثات المحفوظة" disabled style="flex:1;min-width:130px;max-width:100%;padding:8px;border:1px solid var(--mp-border,#cbd5e1);border-radius:8px;background:var(--mp-card,#fff);color:var(--mp-text-dark,inherit)"><option value="">سجّل الدخول لاستعادة المحادثات</option></select>
-                                <button id="anasAiRestoreConversationsBtn" type="button" class="anas-ai-secondary-button" onclick="anasAiRestoreConversations()">استعادة</button>
-                                <button id="anasAiNewConversationBtn" type="button" class="anas-ai-secondary-button" onclick="anasAiNewConversation()">محادثة جديدة</button>
-                                <button id="anasAiDeleteConversationBtn" type="button" class="anas-ai-secondary-button" onclick="anasAiDeleteConversation()" disabled>حذف</button>
-                            </div>
-                            <div style="font-size:11px;color:var(--mp-text-muted,#64748b);margin:-3px 0 7px">تُحفظ المحادثات محلياً على هذا الجهاز وتُفصل حسب حساب Firebase.</div>
                             <div id="anasAiChatLog" role="log" aria-live="polite"><div class="anas-ai-empty-state">ابدأ بسؤال عن المبيعات أو المخزون أو المشتريات أو الحسابات.</div></div>
                             <textarea id="anasAiQuestion" rows="3" placeholder="اكتب سؤالك التجاري هنا…" aria-label="سؤالك إلى Anas AI"></textarea>
                             <div class="anas-ai-chat-options">
@@ -12894,198 +12887,6 @@ function anasGetAiHubKpiMetrics(tabKey) {
             ].join('\n'):'تعذر قراءة مؤشرات AppData المحلية.';
             return '🟠 المساعد السحابي غير متاح حالياً. لم تُرسل بيانات إلى الخادم.\n'+summary+(tips.length?'\n\nخطوات محلية مقترحة:\n• '+tips.join('\n• '):'');
         }
-        let anasAiConversationUid='';
-        let anasAiConversations=[];
-        let anasAiCurrentConversationId='';
-        let anasAiConversationDbPromise=null;
-        function anasAiOpenConversationDb(){
-            if(anasAiConversationDbPromise)return anasAiConversationDbPromise;
-            anasAiConversationDbPromise=new Promise((resolve,reject)=>{
-                if(!window.indexedDB){reject(new Error('التخزين المحلي للمحادثات غير متاح في هذا المتصفح.'));return;}
-                const request=window.indexedDB.open('anas_erp_ai_conversations_v1',1);
-                request.onupgradeneeded=()=>{
-                    const db=request.result;
-                    if(!db.objectStoreNames.contains('conversations')){
-                        const store=db.createObjectStore('conversations',{keyPath:'key'});
-                        store.createIndex('uid','uid',{unique:false});
-                        store.createIndex('updatedAt','updatedAt',{unique:false});
-                    }
-                };
-                request.onsuccess=()=>resolve(request.result);
-                request.onerror=()=>reject(request.error||new Error('تعذر فتح مخزن محادثات AI.'));
-                request.onblocked=()=>reject(new Error('تحديث مخزن المحادثات محجوب بعلامة تبويب أخرى.'));
-            }).catch(error=>{anasAiConversationDbPromise=null;throw error;});
-            return anasAiConversationDbPromise;
-        }
-        async function anasAiReadStoredConversations(uid){
-            const db=await anasAiOpenConversationDb();
-            return new Promise((resolve,reject)=>{
-                const tx=db.transaction('conversations','readonly');
-                const request=tx.objectStore('conversations').index('uid').getAll(uid);
-                request.onsuccess=()=>resolve(Array.isArray(request.result)?request.result:[]);
-                request.onerror=()=>reject(request.error||new Error('تعذر قراءة المحادثات المحفوظة.'));
-                tx.onabort=()=>reject(tx.error||new Error('أُلغيت قراءة المحادثات.'));
-            });
-        }
-        async function anasAiWriteConversation(conversation){
-            const db=await anasAiOpenConversationDb();
-            return new Promise((resolve,reject)=>{
-                const tx=db.transaction('conversations','readwrite');
-                tx.objectStore('conversations').put(conversation);
-                tx.oncomplete=()=>resolve(true);
-                tx.onerror=()=>reject(tx.error||new Error('تعذر حفظ المحادثة محلياً.'));
-                tx.onabort=()=>reject(tx.error||new Error('أُلغيت كتابة المحادثة.'));
-            });
-        }
-        async function anasAiRemoveStoredConversation(uid,id){
-            const db=await anasAiOpenConversationDb();
-            return new Promise((resolve,reject)=>{
-                const tx=db.transaction('conversations','readwrite');
-                tx.objectStore('conversations').delete(uid+':'+id);
-                tx.oncomplete=()=>resolve(true);
-                tx.onerror=()=>reject(tx.error||new Error('تعذر حذف المحادثة.'));
-                tx.onabort=()=>reject(tx.error||new Error('أُلغي حذف المحادثة.'));
-            });
-        }
-        function anasAiConversationUidFromToken(token){
-            try{
-                const part=String(token||'').split('.')[1];
-                if(!part)return '';
-                const binary=atob(part.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(part.length/4)*4,'='));
-                const claims=JSON.parse(decodeURIComponent(Array.from(binary,character=>'%'+character.charCodeAt(0).toString(16).padStart(2,'0')).join('')));
-                return typeof claims.sub==='string'&&claims.sub.length>0&&claims.sub.length<=128?claims.sub:'';
-            }catch(_){return '';}
-        }
-        function anasAiCurrentConversation(){
-            return anasAiConversations.find(item=>item.id===anasAiCurrentConversationId)||null;
-        }
-        function anasAiRenderConversationControls(){
-            const select=document.getElementById('anasAiConversationSelect');
-            const remove=document.getElementById('anasAiDeleteConversationBtn');
-            if(!select)return;
-            select.replaceChildren();
-            if(!anasAiConversations.length){
-                const option=document.createElement('option');option.value='';option.textContent='لا توجد محادثات محفوظة';select.appendChild(option);
-            }else{
-                for(const conversation of anasAiConversations){
-                    const option=document.createElement('option');
-                    option.value=conversation.id;option.textContent=String(conversation.title||'محادثة جديدة').slice(0,72);
-                    select.appendChild(option);
-                }
-            }
-            select.value=anasAiCurrentConversationId||'';
-            select.disabled=!anasAiConversationUid||!anasAiConversations.length;
-            if(remove)remove.disabled=!anasAiConversationUid||!anasAiCurrentConversationId;
-        }
-        function anasAiRenderConversationMessages(){
-            const log=document.getElementById('anasAiChatLog');
-            if(!log)return;
-            log.replaceChildren();
-            const conversation=anasAiCurrentConversation();
-            if(!conversation||!conversation.messages.length){
-                const empty=document.createElement('div');empty.className='anas-ai-empty-state';
-                empty.textContent='ابدأ بسؤال عن المبيعات أو المخزون أو المشتريات أو الحسابات.';
-                log.appendChild(empty);return;
-            }
-            for(const message of conversation.messages){
-                if(!message||!['user','assistant'].includes(message.role))continue;
-                anasAiAppendMessage(message.role==='user'?'user':'ai',message.content);
-            }
-        }
-        async function anasAiEnsureConversation(uid){
-            if(!uid)throw new Error('تعذر تحديد هوية حساب Firebase للمحادثات.');
-            if(anasAiConversationUid!==uid){
-                anasAiConversationUid=uid;
-                anasAiConversations=(await anasAiReadStoredConversations(uid))
-                    .filter(item=>item&&item.uid===uid&&typeof item.id==='string'&&Array.isArray(item.messages))
-                    .map(item=>({...item,messages:item.messages.filter(message=>message&&['user','assistant'].includes(message.role)&&typeof message.content==='string').slice(-40)}))
-                    .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')))
-                    .slice(0,20);
-                anasAiCurrentConversationId=anasAiConversations[0]?.id||'';
-            }
-            if(!anasAiCurrentConversation()){
-                const conversation={key:uid+':'+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)),uid,
-                    id:'',title:'محادثة جديدة',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[]};
-                conversation.id=conversation.key.slice(uid.length+1);
-                anasAiConversations.unshift(conversation);anasAiCurrentConversationId=conversation.id;
-                await anasAiWriteConversation(conversation);
-            }
-            anasAiRenderConversationControls();
-            return anasAiCurrentConversation();
-        }
-        function anasAiConversationHistoryForGateway(conversation){
-            const messages=Array.isArray(conversation?.messages)?conversation.messages:[];
-            const selected=messages.slice(-12);
-            let remaining=16000;const bounded=[];
-            for(let index=selected.length-1;index>=0;index--){
-                const item=selected[index];if(!item||!['user','assistant'].includes(item.role))continue;
-                let content=String(item.content||'').slice(-4000);
-                if(content.length>remaining)content=content.slice(-remaining);
-                if(!content)break;
-                bounded.unshift({role:item.role,content});remaining-=content.length;
-                if(remaining<=0)break;
-            }
-            return bounded;
-        }
-        async function anasAiRecordConversationTurn(question,answer){
-            const conversation=anasAiCurrentConversation();if(!conversation||!anasAiConversationUid)return false;
-            conversation.messages.push({role:'user',content:String(question||'').slice(0,4000)},
-                {role:'assistant',content:String(answer||'').slice(0,4000)});
-            conversation.messages=conversation.messages.slice(-40);
-            if(conversation.title==='محادثة جديدة'){
-                conversation.title=String(question||'محادثة جديدة').replace(/\s+/g,' ').trim().slice(0,64)||'محادثة جديدة';
-            }
-            conversation.updatedAt=new Date().toISOString();
-            anasAiConversations.sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
-            try{await anasAiWriteConversation(conversation);anasAiRenderConversationControls();return true;}
-            catch(error){
-                const status=document.getElementById('anasAiOfflineFallback');
-                if(status){status.hidden=false;status.textContent='تمت الإجابة، لكن تعذر حفظ المحادثة على هذا الجهاز: '+String(error?.message||error);}
-                return false;
-            }
-        }
-        async function anasAiRestoreConversations(){
-            const status=document.getElementById('anasAiOfflineFallback');
-            try{
-                if(typeof window.anasGetAuthenticatedAiIdToken!=='function')throw new Error('سجّل الدخول إلى Firebase أولاً لاستعادة محادثات الحساب.');
-                const token=await window.anasGetAuthenticatedAiIdToken(12000);
-                const uid=anasAiConversationUidFromToken(token);if(!uid)throw new Error('تعذر التحقق من هوية الحساب.');
-                await anasAiEnsureConversation(uid);anasAiRenderConversationMessages();
-                if(status){status.hidden=false;status.textContent='تم تحميل محادثات هذا الحساب من التخزين المحلي الآمن للمتصفح؛ لا تُرفع المحادثات إلى الخادم.';}
-            }catch(error){if(status){status.hidden=false;status.textContent=String(error?.message||error);}}
-        }
-        async function anasAiNewConversation(){
-            if(!anasAiConversationUid){await anasAiRestoreConversations();if(!anasAiConversationUid)return;}
-            const uid=anasAiConversationUid;
-            const id=crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
-            const conversation={key:uid+':'+id,uid,id,title:'محادثة جديدة',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[]};
-            anasAiConversations.unshift(conversation);anasAiCurrentConversationId=id;
-            const evictedConversations=anasAiConversations.slice(20);
-            anasAiConversations=anasAiConversations.slice(0,20);
-            try{for(const evicted of evictedConversations)await anasAiRemoveStoredConversation(uid,evicted.id);await anasAiWriteConversation(conversation);anasAiRenderConversationControls();anasAiRenderConversationMessages();}
-            catch(error){const status=document.getElementById('anasAiOfflineFallback');if(status){status.hidden=false;status.textContent='تعذر إنشاء محادثة محفوظة: '+String(error?.message||error);}}
-        }
-        function anasAiSelectConversation(id){
-            if(!anasAiConversations.some(item=>item.id===id))return;
-            anasAiCurrentConversationId=id;anasAiRenderConversationControls();anasAiRenderConversationMessages();
-        }
-        async function anasAiDeleteConversation(){
-            const conversation=anasAiCurrentConversation();if(!conversation||!anasAiConversationUid)return;
-            if(!confirm('هل تريد حذف هذه المحادثة المحفوظة من هذا الجهاز؟'))return;
-            try{
-                await anasAiRemoveStoredConversation(anasAiConversationUid,conversation.id);
-                anasAiConversations=anasAiConversations.filter(item=>item.id!==conversation.id);
-                anasAiCurrentConversationId=anasAiConversations[0]?.id||'';
-                if(!anasAiCurrentConversation())await anasAiNewConversation();
-                anasAiRenderConversationControls();anasAiRenderConversationMessages();
-            }catch(error){const status=document.getElementById('anasAiOfflineFallback');if(status){status.hidden=false;status.textContent='تعذر حذف المحادثة: '+String(error?.message||error);}}
-        }
-        document.addEventListener("DOMContentLoaded",()=>{
-            const select=document.getElementById("anasAiConversationSelect");
-            if(select)select.addEventListener("change",()=>anasAiSelectConversation(select.value));
-            anasAiRenderConversationControls();
-        });
-
         async function askAnasBusinessAI(){
             const input=document.getElementById('anasAiQuestion'),btn=document.getElementById('anasAiAskBtn');
             const shareContext=!!document.getElementById('anasAiShareContext')?.checked;
@@ -13139,11 +12940,10 @@ function anasGetAiHubKpiMetrics(tabKey) {
             if(!webSearch&&outputFormat==='text'&&anasAiAnswerCache.has(cacheKey)){
                 anasAiAppendMessage('user',question);
                 anasAiAppendMessage('ai','📌 إجابة من الذاكرة المؤقتة لهذه الجلسة:\n'+anasAiAnswerCache.get(cacheKey));
-                if(anasAiConversationUid)void anasAiRecordConversationTurn(question,anasAiAnswerCache.get(cacheKey));
                 input.value='';
                 return;
             }
-            input.value='';
+            anasAiAppendMessage('user',question); input.value='';
             if(fallback){fallback.style.display='block';fallback.textContent=shareContext?'سيُرسل السؤال وملخص النشاط الذي وافقت عليه إلى خادم الذكاء الاصطناعي عبر HTTPS.':'سيُرسل السؤال فقط؛ لم تتم الموافقة على إرسال بيانات النشاط.';}
             if(btn){btn.disabled=true;btn.textContent='⏳ جارٍ التحليل…';}
             let firebaseIdToken="";
@@ -13152,15 +12952,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     throw new Error('مكوّن مصادقة Firebase غير جاهز؛ سجّل الدخول بالبريد أو Google لتفعيل التحليل السحابي.');
                 firebaseIdToken=await window.anasGetAuthenticatedAiIdToken(12000);
                 if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');
-                const conversationUid=anasAiConversationUidFromToken(firebaseIdToken);
-                if(!conversationUid)throw new Error('تعذر قراءة هوية حساب Firebase من رمز الجلسة.');
-                try{await anasAiEnsureConversation(conversationUid);anasAiRenderConversationMessages();}
-                catch(storageError){console.warn('ANAS AI conversation storage unavailable:',storageError);}
-                const activeConversation=anasAiCurrentConversation();
-                payload.history=anasAiConversationHistoryForGateway(activeConversation);
-                anasAiAppendMessage('user',question);
             }catch(err){
-                anasAiAppendMessage('user',question);
                 const local=anasAiLocalFallback(question);
                 if(fallback){fallback.style.display='block';fallback.textContent='تعذر بدء الاتصال السحابي؛ تم التحويل إلى الوضع المحلي. '+local;}
                 anasAiAppendMessage('ai','🟢 وضع محلي: '+local);
@@ -13196,7 +12988,6 @@ function anasGetAiHubKpiMetrics(tabKey) {
                         anasAiAppendMessage('ai',answer);
                     }
                 }
-                if(answer&&anasAiConversationUid)await anasAiRecordConversationTurn(question,answer);
                 if(!webSearch&&outputFormat==='text'){
                     anasAiAnswerCache.set(cacheKey,answer);
                     while(anasAiAnswerCache.size>20)anasAiAnswerCache.delete(anasAiAnswerCache.keys().next().value);
