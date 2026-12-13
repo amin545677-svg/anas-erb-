@@ -24,3 +24,26 @@ test("restoring an account does not hide older persisted conversations beyond th
   assert.match(ensure, /\.sort\(\(a,b\)=>String\(b\.updatedAt\|\|''\)\.localeCompare\(String\(a\.updatedAt\|\|''\)\)\);/);
   assert.doesNotMatch(ensure, /slice\(0,MAX_CONVERSATIONS\)/);
 });
+
+test("an AI answer is committed to the conversation that started its request, not whichever conversation is selected later", () => {
+  const beginStart = source.indexOf("async function begin(question){");
+  const beginEnd = source.indexOf("\nasync function complete", beginStart);
+  const begin = source.slice(beginStart, beginEnd);
+  const completeStart = source.indexOf("async function complete(answer,turn){");
+  const completeEnd = source.indexOf("\nasync function record", completeStart);
+  const complete = source.slice(completeStart, completeEnd);
+  assert.match(begin, /const turn=\{uid,conversationId:conversation\.id,turnId:randomId\(\)\}/);
+  assert.match(begin, /return turn/);
+  assert.match(complete, /turn&&turn\.uid===uid/);
+  assert.match(complete, /items\.find\(item=>item\.id===turn\.conversationId&&item\.uid===turn\.uid\)/);
+  assert.match(complete, /لم تُحفظ في محادثة أخرى/);
+  assert.doesNotMatch(complete, /const conversation=current\(\)/);
+});
+
+test("record uses the same conversation-scoped turn token for both question and answer", () => {
+  const start = source.indexOf("async function record(question,answer){");
+  const end = source.indexOf("\nfunction restore", start);
+  const record = source.slice(start, end);
+  assert.match(record, /const turn=await begin\(question\)/);
+  assert.match(record, /return complete\(answer,turn\)/);
+});

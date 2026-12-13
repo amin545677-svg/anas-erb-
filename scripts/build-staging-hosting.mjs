@@ -232,13 +232,15 @@ export async function buildStagingHosting(options = {}) {
   const aiAskUserAppend = "            anasAiAppendMessage('user',question); input.value='';\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiAskUserAppend, "            input.value='';\n", 'AI cloud user-message placement');
 
+  const aiTurnScopeAnchor = "            let firebaseIdToken=\"\";\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiTurnScopeAnchor, aiTurnScopeAnchor + "            let aiConversationTurn=null;\n", 'AI conversation request-scoped turn token');
   const aiTokenReadyAnchor = "                if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');\n";
   const aiTokenReadyReplacement = aiTokenReadyAnchor +
     "                const aiConversationStore=window.ANASAIConversations;\n" +
     "                if(aiConversationStore){\n" +
     "                    const aiConversationUid=aiConversationStore.uidFromToken(firebaseIdToken);\n" +
     "                    if(aiConversationUid){\n" +
-    "                        try{await aiConversationStore.ensure(aiConversationUid);payload.history=aiConversationStore.history();await aiConversationStore.begin(question);}\n" +
+    "                        try{await aiConversationStore.ensure(aiConversationUid);payload.history=aiConversationStore.history();aiConversationTurn=await aiConversationStore.begin(question);}\n" +
     "                        catch(storageError){payload.history=[];console.warn('ANAS AI conversation storage unavailable:',storageError);if(fallback){fallback.style.display='block';fallback.textContent='تعذر استعادة سجل المحادثات من هذا الجهاز؛ سيُرسل السؤال الحالي فقط.';}}\n" +
     "                    }\n" +
     "                }\n" +
@@ -273,12 +275,12 @@ export async function buildStagingHosting(options = {}) {
 
   const aiResponseCompleteAnchor = "                if(!webSearch&&outputFormat==='text'){\n                    anasAiAnswerCache.set(cacheKey,answer);";
   stagedHtml = replaceStagingOnce(stagedHtml, aiResponseCompleteAnchor,
-    "                if(answer&&window.ANASAIConversations)await window.ANASAIConversations.complete(answer);\n" + aiResponseCompleteAnchor,
+    "                if(answer&&window.ANASAIConversations)await window.ANASAIConversations.complete(answer,aiConversationTurn);\n" + aiResponseCompleteAnchor,
     'AI persisted conversation answer');
 
   const aiResponseFailureAnchor = "                anasAiAppendMessage('ai','تعذر الحصول على إجابة سحابية: '+message+'\\n'+local+'\\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.');\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiResponseFailureAnchor,
-    aiResponseFailureAnchor + "                if(window.ANASAIConversations?.uid)await window.ANASAIConversations.complete('تعذر الحصول على إجابة سحابية: '+message+'\\n'+local+'\\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.');\n",
+    aiResponseFailureAnchor + "                if(window.ANASAIConversations?.uid)await window.ANASAIConversations.complete('تعذر الحصول على إجابة سحابية: '+message+'\\n'+local+'\\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.',aiConversationTurn);\n",
     'AI persisted failed response');
 
   stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>',
@@ -287,8 +289,8 @@ export async function buildStagingHosting(options = {}) {
   if (stagedHtml.split(aiConversationScriptTag).length - 1 !== 1 ||
       !stagedHtml.includes('id="anasAiConversationToolbar"') ||
       !stagedHtml.includes('payload.history=aiConversationStore.history()') ||
-      !stagedHtml.includes('await aiConversationStore.begin(question)') ||
-      !stagedHtml.includes('window.ANASAIConversations.complete(answer)')) {
+      !stagedHtml.includes('aiConversationTurn=await aiConversationStore.begin(question)') ||
+      !stagedHtml.includes('window.ANASAIConversations.complete(answer,aiConversationTurn)')) {
     throw new Error('Staging AI conversation injection is incomplete or duplicated');
   }
   const customerDebtRendererBridgeAnchor = "            if (typeof updateDashboardStats === 'function') window.updateDashboardStats = updateDashboardStats;\n";

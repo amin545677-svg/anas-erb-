@@ -124,22 +124,26 @@ function history(){
  return out;
 }
 async function begin(question){
- const conversation=current();if(!conversation||!uid)return false;
+ const conversation=current();if(!conversation||!uid)return null;
+ const turn={uid,conversationId:conversation.id,turnId:randomId()};
  conversation.messages.push({role:'user',content:String(question||'').slice(0,4000)});
  conversation.messages=conversation.messages.slice(-MAX_MESSAGES);
  if(conversation.title==='محادثة جديدة')conversation.title=String(question||'محادثة جديدة').replace(/\s+/g,' ').trim().slice(0,64)||'محادثة جديدة';
  conversation.updatedAt=new Date().toISOString();
- try{await put(conversation);renderControls();return true;}catch(error){status('تعذر حفظ السؤال على هذا الجهاز: '+String(error?.message||error));return false;}
+ try{await put(conversation);renderControls();return turn;}catch(error){status('تعذر حفظ السؤال على هذا الجهاز: '+String(error?.message||error));return null;}
 }
-async function complete(answer){
- const conversation=current();if(!conversation||!uid)return false;
+async function complete(answer,turn){
+ const conversation=turn&&turn.uid===uid
+  ?items.find(item=>item.id===turn.conversationId&&item.uid===turn.uid)
+  :null;
+ if(!conversation){status('تعذر ربط الإجابة بالمحادثة الأصلية؛ لم تُحفظ في محادثة أخرى.');return false;}
  conversation.messages.push({role:'assistant',content:String(answer||'').slice(0,4000)});
  conversation.messages=conversation.messages.slice(-MAX_MESSAGES);
  conversation.updatedAt=new Date().toISOString();items.sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
  try{await put(conversation);renderControls();return true;}catch(error){status('وصلت الإجابة، لكن تعذر حفظها على هذا الجهاز: '+String(error?.message||error));return false;}
 }
 async function record(question,answer){
- await begin(question);return complete(answer);
+ const turn=await begin(question);if(!turn)return false;return complete(answer,turn);
 }
 async function restore(){
  try{
