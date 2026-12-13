@@ -840,10 +840,20 @@ export function installV42RuntimeWiring({
         const ok = originalSaveDB.apply(this, args);
         if (ok === true) {
           unsupportedLocalMutations = true;
+          const unsupportedBusinessCollections = [
+            "products", "customers", "suppliers", "supplierMovements", "invoices", "purchases",
+            "purchaseInvoices", "expenses", "cashMovements", "bankMovements", "stockMovements",
+            "clientMovements", "settlementAllocations", "payments", "treasury",
+            "warehouseTransfers", "truckTrips", "returns", "trucks", "warehouses",
+            "stocktakeRecords", "users", "alerts", "productCategories", "productUnits", "auditTrail", "anasFleetState"
+          ].filter(key => JSON.stringify(current[key] ?? null) !== JSON.stringify(previous[key] ?? null));
           storage.setItem(MUTATION_KEYS.unsupported, JSON.stringify({
             version: 1,
             status: "BLOCKED",
             reason: "UNSUPPORTED_BUSINESS_MUTATION_TYPE",
+            changedCollections: unsupportedBusinessCollections,
+            caisseBalanceChanged: JSON.stringify(current.caisseBalance ?? null) !== JSON.stringify(previous.caisseBalance ?? null),
+            fleetStateChanged: JSON.stringify(current.anasFleetState ?? null) !== JSON.stringify(previous.anasFleetState ?? null),
             recordedAt: now().toISOString()
           }));
           lastSnapshot = structuredClone(getAppData());

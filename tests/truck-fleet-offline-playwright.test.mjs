@@ -687,9 +687,10 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
      retryCount:item?.retryCount??item?.retries??item?.attempts??null,
      lastError:item?.lastError??item?.error??null
     })),
-    quarantinedOps:(()=>{let value=safe(()=>storage?.getItem?.(quarantinedKey)||[],[]);if(typeof value==="string"){try{value=JSON.parse(value);}catch{value=[];}}return Array.isArray(value)?value.map(item=>({opId:item?.opId??null,reason:item?.reason??null,collection:item?.collection??null,status:item?.status??null,operationType:item?.operation?.type??null,baseState:fleetLengths(item?.operation?.payload?.baseState),nextState:fleetLengths(item?.operation?.payload?.nextState),cloudState:fleetLengths(item?.cloudState),baseCloudDiff:diffPaths(item?.operation?.payload?.baseState,item?.cloudState)})):[];})()
+    unsupportedMutationMarker:safe(()=>storage?.getItem?.(unsupportedKey),null),
+     quarantinedOps:(()=>{let value=safe(()=>storage?.getItem?.(quarantinedKey)||[],[]);if(typeof value==="string"){try{value=JSON.parse(value);}catch{value=[];}}return Array.isArray(value)?value.map(item=>({opId:item?.opId??null,reason:item?.reason??null,collection:item?.collection??null,status:item?.status??null,operationType:item?.operation?.type??null,baseState:fleetLengths(item?.operation?.payload?.baseState),nextState:fleetLengths(item?.operation?.payload?.nextState),cloudState:fleetLengths(item?.cloudState),baseCloudDiff:diffPaths(item?.operation?.payload?.baseState,item?.cloudState)})):[];})()
    };
-  },{pendingKey:MUTATION_KEYS.pending,quarantinedKey:MUTATION_KEYS.quarantined});
+  },{pendingKey:MUTATION_KEYS.pending,quarantinedKey:MUTATION_KEYS.quarantined,unsupportedKey:MUTATION_KEYS.unsupported});
   console.log("[truck-offline] CAS replay proof:",safeJson({operationChain:localProof.operationChain,pendingOperationDiagnostics:localProof.pendingOperationDiagnostics,snapshotTrace,serverDebtRows:(JSON.parse(serverSnapshot).cashMovements||[]).filter(row=>row?.referenceType==="customer_debt"),syncFailureDiagnostics}));
   assert.ok(["synced","pushed"].includes(syncResult?.status),
    "offline operations must reconcile after the simulated 409 CAS response; diagnostics="+safeJson({
