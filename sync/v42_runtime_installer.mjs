@@ -1175,6 +1175,8 @@ export function installV42RuntimeWiring({
         unsupportedLocalMutations,
         unsupportedMutationDiagnostic,
         unsupportedMarker: storage.getItem(MUTATION_KEYS.unsupported) || null,
+        quarantined: (() => { try { return JSON.parse(storage.getItem(MUTATION_KEYS.quarantined) || "[]"); } catch { return []; } })(),
+        rescue: (() => { try { return JSON.parse(storage.getItem(MUTATION_KEYS.rescue) || "null"); } catch { return null; } })(),
         queue: Array.isArray(queue) ? queue.map(item => ({ opId: item?.opId, type: item?.type, status: item?.status, localSeq: item?.localSeq })) : []
       };
     };
