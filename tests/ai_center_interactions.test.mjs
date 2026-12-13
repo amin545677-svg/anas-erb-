@@ -344,6 +344,6 @@ test('streaming AI message factory declares and returns one mutable content node
   const source = html.slice(start, end);
   assert.equal((source.match(/\bconst\s+content\b/g) || []).length, 1,
     'streaming message factory must not redeclare its content binding');
-  assert.match(source, /item\\.appendChild\\(content\\)/);
-  assert.match(source, /return \\{content,log\\}/);
+  assert.match(source, /item\.appendChild\(content\)/);
+  assert.match(source, /return \{content,log\}/);
 });
