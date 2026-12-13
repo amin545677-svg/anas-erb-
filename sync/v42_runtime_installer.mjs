@@ -782,8 +782,18 @@ export function installV42RuntimeWiring({
   }
 
   function wrappedSaveDB(...args) {
-    // Reconciliation and explicit debt rollback persist restored snapshots; neither is a new business mutation.
-    if (isReconcilingWrite || windowObject.__ANAS_DEBT_ROLLBACK_IN_PROGRESS__ === true) {
+    // Reconciliation snapshots are not new local business mutations.
+    if (isReconcilingWrite) {
+      const saved = originalSaveDB.apply(this, args);
+      if (saved === true) lastSnapshot = structuredClone(getAppData());
+      return saved;
+    }
+    // A debt rollback is also a snapshot restore, but it may not bypass an
+    // outstanding PREPARED operation whose durable acknowledgement is missing.
+    if (windowObject.__ANAS_DEBT_ROLLBACK_IN_PROGRESS__ === true) {
+      if (pendingPrepared) {
+        throw new Error("A previous V42 mutation is still awaiting its durable save acknowledgement");
+      }
       const saved = originalSaveDB.apply(this, args);
       if (saved === true) lastSnapshot = structuredClone(getAppData());
       return saved;
