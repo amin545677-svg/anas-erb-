@@ -421,10 +421,19 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   // the selected thread's previous user/assistant turns are sent to the AI gateway.
   const aiRequests = [];
   await page.route('https://ai.test/**', async route => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'POST, OPTIONS',
+        'access-control-allow-headers': 'content-type, authorization'
+      }});
+      return;
+    }
     const body = route.request().postDataJSON();
     aiRequests.push(body);
     await route.fulfill({
       status: 200,
+      headers: { 'access-control-allow-origin': '*' },
       contentType: 'application/json',
       body: JSON.stringify({ text: 'AI synthetic response: ' + String(body.message || '').slice(0, 80) })
     });
@@ -440,7 +449,7 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
 
   await page.locator('#anasAiQuestion').fill('ما الفرق بين معدل الدوران والسيولة النقدية؟');
   await page.locator('#anasAiAskBtn').click();
-  await page.waitForFunction(() => /AI synthetic response/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
+  await page.waitForFunction(() => /AI synthetic response: ما الفرق بين معدل الدوران/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
   assert.equal(aiRequests.length, 1);
   assert.deepEqual(aiRequests[0].history, [], 'a new conversation must not inherit another thread');
 
@@ -448,14 +457,14 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   await page.locator('#anasAiNewConversationBtn').click();
   await page.locator('#anasAiQuestion').fill('اشرح هامش الربح الإجمالي.');
   await page.locator('#anasAiAskBtn').click();
-  await page.waitForFunction(() => /AI synthetic response/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
+  await page.waitForFunction(() => /AI synthetic response: اشرح هامش الربح الإجمالي/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
   assert.equal(aiRequests.length, 2);
   assert.deepEqual(aiRequests[1].history, [], 'a newly created thread must start with empty context');
 
   await page.locator('#anasAiConversationSelect').selectOption(firstConversationId);
   await page.locator('#anasAiQuestion').fill('تابع المقارنة السابقة.');
   await page.locator('#anasAiAskBtn').click();
-  await page.waitForFunction(() => /AI synthetic response/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
+  await page.waitForFunction(() => /AI synthetic response: تابع المقارنة السابقة/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
   assert.equal(aiRequests.length, 3);
   assert.deepEqual(aiRequests[2].history.map(message => message.role), ['user', 'assistant'],
     'a selected thread must restore its prior turn pair into the model request');
