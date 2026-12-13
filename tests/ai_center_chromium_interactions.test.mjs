@@ -416,6 +416,59 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   const builtConfig = await fs.readFile(path.join(siteRoot, 'erp/index.html'), 'utf8');
   assert.match(builtConfig, /"projectId":"anas-erp-staging-a25e1"/);
   await fs.access(path.join(siteRoot, 'erp/sync/mutation_queue_orchestrator.mjs'));
+
+  // Real browser persistence: threads are partitioned by Firebase UID, and only
+  // the selected thread's previous user/assistant turns are sent to the AI gateway.
+  const aiRequests = [];
+  await page.route('https://ai.test/**', async route => {
+    const body = route.request().postDataJSON();
+    aiRequests.push(body);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ text: 'AI synthetic response: ' + String(body.message || '').slice(0, 80) })
+    });
+  });
+  const tokenFor = uid => 'eyJhbGciOiJSUzI1NiJ9.' +
+    Buffer.from(JSON.stringify({ sub: uid })).toString('base64url') + '.synthetic-signature';
+  await page.evaluate(token => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    localStorage.setItem('anasErpAiGatewayUrlV1', 'https://ai.test/chat');
+    window.__aiConversationToken = token;
+    window.anasGetAuthenticatedAiIdToken = async () => window.__aiConversationToken;
+  }, tokenFor('ai-conversation-user-a'));
+
+  await page.locator('#anasAiQuestion').fill('ما الفرق بين معدل الدوران والسيولة النقدية؟');
+  await page.locator('#anasAiAskBtn').click();
+  await page.waitForFunction(() => /AI synthetic response/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
+  assert.equal(aiRequests.length, 1);
+  assert.deepEqual(aiRequests[0].history, [], 'a new conversation must not inherit another thread');
+
+  const firstConversationId = await page.locator('#anasAiConversationSelect').inputValue();
+  await page.locator('#anasAiNewConversationBtn').click();
+  await page.locator('#anasAiQuestion').fill('اشرح هامش الربح الإجمالي.');
+  await page.locator('#anasAiAskBtn').click();
+  await page.waitForFunction(() => /AI synthetic response/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
+  assert.equal(aiRequests.length, 2);
+  assert.deepEqual(aiRequests[1].history, [], 'a newly created thread must start with empty context');
+
+  await page.locator('#anasAiConversationSelect').selectOption(firstConversationId);
+  await page.locator('#anasAiQuestion').fill('تابع المقارنة السابقة.');
+  await page.locator('#anasAiAskBtn').click();
+  await page.waitForFunction(() => /AI synthetic response/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
+  assert.equal(aiRequests.length, 3);
+  assert.deepEqual(aiRequests[2].history.map(message => message.role), ['user', 'assistant'],
+    'a selected thread must restore its prior turn pair into the model request');
+
+  await page.evaluate(token => { window.__aiConversationToken = token; }, tokenFor('ai-conversation-user-b'));
+  await page.locator('#anasAiRestoreConversationsBtn').click();
+  await page.waitForFunction(() => document.querySelector('#anasAiChatLog')?.textContent.includes('ابدأ بسؤال'), { timeout: 10000 });
+  assert.doesNotMatch(await page.locator('#anasAiChatLog').innerText(), /معدل الدوران|AI synthetic response/,
+    'a different Firebase UID must not see the first account conversation');
+
+  await page.evaluate(token => { window.__aiConversationToken = token; }, tokenFor('ai-conversation-user-a'));
+  await page.locator('#anasAiRestoreConversationsBtn').click();
+  await page.waitForFunction(() => /معدل الدوران/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
 });
 
 
