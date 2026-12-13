@@ -117,13 +117,23 @@ function history(){
  }
  return out;
 }
-async function record(question,answer){
+async function begin(question){
  const conversation=current();if(!conversation||!uid)return false;
- conversation.messages.push({role:'user',content:String(question||'').slice(0,4000)},{role:'assistant',content:String(answer||'').slice(0,4000)});
+ conversation.messages.push({role:'user',content:String(question||'').slice(0,4000)});
  conversation.messages=conversation.messages.slice(-MAX_MESSAGES);
  if(conversation.title==='محادثة جديدة')conversation.title=String(question||'محادثة جديدة').replace(/\s+/g,' ').trim().slice(0,64)||'محادثة جديدة';
+ conversation.updatedAt=new Date().toISOString();
+ try{await put(conversation);renderControls();return true;}catch(error){status('تعذر حفظ السؤال على هذا الجهاز: '+String(error?.message||error));return false;}
+}
+async function complete(answer){
+ const conversation=current();if(!conversation||!uid)return false;
+ conversation.messages.push({role:'assistant',content:String(answer||'').slice(0,4000)});
+ conversation.messages=conversation.messages.slice(-MAX_MESSAGES);
  conversation.updatedAt=new Date().toISOString();items.sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
- try{await put(conversation);renderControls();return true;}catch(error){status('تمت الإجابة، لكن تعذر حفظ المحادثة على هذا الجهاز: '+String(error?.message||error));return false;}
+ try{await put(conversation);renderControls();return true;}catch(error){status('وصلت الإجابة، لكن تعذر حفظها على هذا الجهاز: '+String(error?.message||error));return false;}
+}
+async function record(question,answer){
+ await begin(question);return complete(answer);
 }
 async function restore(){
  try{
@@ -163,7 +173,7 @@ async function removeCurrent(){
   if(!current())await createInternal();renderControls();renderMessages();
  }catch(error){status('تعذر حذف المحادثة: '+String(error?.message||error));}
 }
-const api=Object.freeze({uidFromToken,ensure,history,record,restore,create,select,removeCurrent,rename,renameCurrent,clear,renderMessages,get uid(){return uid;},get currentId(){return currentId;}});
+const api=Object.freeze({uidFromToken,ensure,history,record,begin,complete,restore,create,select,removeCurrent,rename,renameCurrent,clear,renderMessages,get uid(){return uid;},get currentId(){return currentId;}});
 root.ANASAIConversations=api;
 function bind(){
  const doc=root.document;
