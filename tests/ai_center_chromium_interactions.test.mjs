@@ -443,6 +443,14 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   });
   const tokenFor = uid => 'eyJhbGciOiJSUzI1NiJ9.' +
     Buffer.from(JSON.stringify({ sub: uid })).toString('base64url') + '.synthetic-signature';
+  // Reinstall the synthetic Firebase identity after a hard reload; the initial
+  // offline fixture clears localStorage on first navigation.
+  await context.addInitScript(token => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    localStorage.setItem('anasErpAiGatewayUrlV1', 'https://anas-erp-openai-ai.amin545677.workers.dev');
+    window.__aiConversationToken = token;
+    window.anasGetAuthenticatedAiIdToken = async () => window.__aiConversationToken;
+  }, tokenFor('ai-conversation-user-a'));
   await page.evaluate(token => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
     localStorage.setItem('anasErpAiGatewayUrlV1', 'https://anas-erp-openai-ai.amin545677.workers.dev');
@@ -459,6 +467,17 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   assert.deepEqual(aiRequests[0].history, [], 'a new conversation must not inherit another thread');
 
   const firstConversationId = await page.locator('#anasAiConversationSelect').inputValue();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => { if (typeof openView === 'function') openView('ai-excel-hub'); });
+  await page.locator('#aiHubTabContent [data-ai-workspace-tab="assistant"]').click();
+  await page.locator('#aiHubTabContent [data-ai-workspace-panel="assistant"]').waitFor({ state: 'visible' });
+  await page.locator('#anasAiRestoreConversationsBtn').click();
+  await page.waitForFunction(firstId => {
+    const select = document.querySelector('#anasAiConversationSelect');
+    const log = document.querySelector('#anasAiChatLog')?.textContent || '';
+    return select?.value === firstId && /AI synthetic response: ما الفرق بين معدل الدوران/.test(log);
+  }, firstConversationId, { timeout: 10000 });
+  assert.equal(aiRequests.length, 1, 'restoring after reload must not send another AI request');
   await page.locator('#anasAiNewConversationBtn').click();
   await page.waitForFunction(firstId => {
     const select = document.querySelector('#anasAiConversationSelect');
