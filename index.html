@@ -3421,7 +3421,6 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
 <script src="./reverse-ledger/reverse-ledger.js"></script>
 <script src="./storage/android-resilient-storage.js"></script>
 <script src="./core/ai-operations-engine.js"></script>
-<script src="./core/ai-conversations.js"></script>
 <script>
         // Escape untrusted values before inserting them into HTML templates.
         function anasEscapeHTML(value) {
@@ -12104,12 +12103,6 @@ function anasGetAiHubKpiMetrics(tabKey) {
                             </div>
                         </section>
                         <div class="anas-ai-chat-card">
-                            <div id="anasAiConversationToolbar" class="anas-ai-conversation-toolbar" style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-                                <select id="anasAiConversationSelect" aria-label="المحادثات المحفوظة" style="flex:1;min-width:150px;padding:9px;border:1px solid var(--mp-border,#cbd5e1);border-radius:9px;background:var(--mp-card,#fff);color:var(--mp-text,#1e293b)"><option value="">تحميل المحادثات بعد تسجيل الدخول</option></select>
-                                <button type="button" class="anas-ai-secondary-button" onclick="window.ANASAIConversations?.create()">＋ محادثة جديدة</button>
-                                <button type="button" class="anas-ai-secondary-button" onclick="window.ANASAIConversations?.renameCurrent()">إعادة تسمية</button>
-                                <button id="anasAiDeleteConversationBtn" type="button" class="anas-ai-secondary-button" onclick="window.ANASAIConversations?.removeCurrent()" disabled>حذف</button>
-                            </div>
                             <div id="anasAiChatLog" role="log" aria-live="polite"><div class="anas-ai-empty-state">ابدأ بسؤال عن المبيعات أو المخزون أو المشتريات أو الحسابات.</div></div>
                             <textarea id="anasAiQuestion" rows="3" placeholder="اكتب سؤالك التجاري هنا…" aria-label="سؤالك إلى Anas AI"></textarea>
                             <div class="anas-ai-chat-options">
@@ -12465,13 +12458,12 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const log=document.getElementById('anasAiChatLog'); if(!log)return;
             const item=document.createElement('div'); item.style.cssText='padding:9px 10px;margin:7px 0;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;'+(role==='user'?'background:rgba(37,99,235,.10);':'background:rgba(124,58,237,.10);');
             const label=document.createElement('strong'); label.textContent=role==='user'?'أنت: ':'Anas AI: '; item.appendChild(label);
-            const messageContent=document.createElement('span');
             const content=String(text??'');
-            if(role==='user'){messageContent.appendChild(document.createTextNode(content));}
+            if(role==='user'){item.appendChild(document.createTextNode(content));}
             else{
                 const parts=content.split(/(https:\/\/[^\s<>"']+)/g);
                 for(const part of parts){
-                    if(!/^https:\/\//i.test(part)){messageContent.appendChild(document.createTextNode(part));continue;}
+                    if(!/^https:\/\//i.test(part)){item.appendChild(document.createTextNode(part));continue;}
                     let href=part,tail='';
                     while(/[.,;:!?،؛)\]]$/.test(href)){tail=href.slice(-1)+tail;href=href.slice(0,-1);}
                     try{
@@ -12479,12 +12471,11 @@ function anasGetAiHubKpiMetrics(tabKey) {
                         if(parsed.protocol!=='https:')throw new Error('unsafe URL');
                         const link=document.createElement('a');link.href=parsed.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=href;
                         link.style.cssText='color:var(--mp-blue,#2563eb);text-decoration:underline;overflow-wrap:anywhere;';
-                        messageContent.appendChild(link);
-                        if(tail)messageContent.appendChild(document.createTextNode(tail));
-                    }catch(_){messageContent.appendChild(document.createTextNode(part));}
+                        item.appendChild(link);
+                        if(tail)item.appendChild(document.createTextNode(tail));
+                    }catch(_){item.appendChild(document.createTextNode(part));}
                 }
             }
-            item.appendChild(messageContent);
             log.appendChild(item); log.scrollTop=log.scrollHeight;
         }
         function anasAiUpdateAuthPanel(){
@@ -12831,7 +12822,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const log=document.getElementById('anasAiChatLog'); if(!log)return null;
             const item=document.createElement('div'); item.style.cssText='padding:9px 10px;margin:7px 0;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;background:rgba(124,58,237,.10);';
             const label=document.createElement('strong'); label.textContent='Anas AI: '; item.appendChild(label);
-            const content=document.createElement('span'); item.appendChild(content); log.appendChild(item); log.scrollTop=log.scrollHeight;
+            const content=document.createTextNode(''); item.appendChild(content); log.appendChild(item); log.scrollTop=log.scrollHeight;
             return {content,log};
         }
         async function anasAiReadEventStream(response,onDelta){
@@ -12896,33 +12887,6 @@ function anasGetAiHubKpiMetrics(tabKey) {
             ].join('\n'):'تعذر قراءة مؤشرات AppData المحلية.';
             return '🟠 المساعد السحابي غير متاح حالياً. لم تُرسل بيانات إلى الخادم.\n'+summary+(tips.length?'\n\nخطوات محلية مقترحة:\n• '+tips.join('\n• '):'');
         }
-        async function anasAiPersistConversation(question,answer){
-            try{
-                const api=window.ANASAIConversations;
-                if(api&&api.uid&&typeof api.record==='function')await api.record(question,answer);
-            }catch(error){console.warn('ANAS AI conversation persistence failed:',String(error&&error.message||error));}
-        }
-        async function anasAiPrepareConversationForRequest(token,payload,question){
-            const api=window.ANASAIConversations;
-            if(!api)return;
-            payload.history=[];
-            try{
-                const uid=api.uidFromToken(token);
-                if(!uid)return;
-                await api.ensure(uid);
-                payload.history=api.history();
-                await api.begin(question);
-            }catch(error){
-                payload.history=[];
-                console.warn('ANAS AI conversation history unavailable:',String(error&&error.message||error));
-                const fallback=document.getElementById('anasAiOfflineFallback');
-                if(fallback){fallback.hidden=false;fallback.textContent='تعذر تحميل سجل المحادثة المحفوظ؛ سيُرسل السؤال الحالي دون سياق سابق.';}
-            }
-        }
-        async function anasAiCompleteConversationMessage(answer){
-            try{const api=window.ANASAIConversations;if(api&&api.uid&&typeof api.complete==='function')await api.complete(answer);}
-            catch(error){console.warn('ANAS AI answer persistence failed:',String(error&&error.message||error));}
-        }
         async function askAnasBusinessAI(){
             const input=document.getElementById('anasAiQuestion'),btn=document.getElementById('anasAiAskBtn');
             const shareContext=!!document.getElementById('anasAiShareContext')?.checked;
@@ -12948,7 +12912,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
             }
             if(localResult&&localResult.handled){
                 anasAiAppendMessage('user',question);input.value='';
-                anasAiAppendMessage('ai',localResult.text);void anasAiPersistConversation(question,localResult.text);
+                anasAiAppendMessage('ai',localResult.text);
                 if(fallback){fallback.style.display='block';fallback.textContent=localResult.requiresConfirmation
                     ?'🛡️ حارس التعديلات: لم يتم تنفيذ أي تغيير. يلزم تأكيد ومراجعة بشرية داخل شاشة العملية.'
                     :'🟢 إجابة محلية مباشرة من بيانات هذا الجهاز؛ لا حاجة للإنترنت أو جلسة Firebase.';}
@@ -12957,8 +12921,8 @@ function anasGetAiHubKpiMetrics(tabKey) {
             let url='';
             try{url=anasNormalizeAiGatewayUrl(localStorage.getItem('anasErpAiGatewayUrlV1')||'');}
             catch(err){anasAiAppendMessage('ai','إعداد رابط الذكاء الاصطناعي غير صالح: '+(err.message||err));return;}
-            if(!url){const local=anasAiLocalFallback(question);if(fallback){fallback.style.display='block';fallback.textContent='وضع محلي — لم يتم الاتصال بأي خدمة سحابية. '+local;}anasAiAppendMessage('ai','🟢 تحليل محلي دون Cloud Functions أو بوابة خارجية:\n'+local);void anasAiPersistConversation(question,'🟢 تحليل محلي دون Cloud Functions أو بوابة خارجية:\n'+local);return;}
-            if(!navigator.onLine){const local=anasAiLocalFallback(question);if(fallback){fallback.style.display='block';fallback.textContent=local;}anasAiAppendMessage('ai',local);void anasAiPersistConversation(question,local);return;}
+            if(!url){const local=anasAiLocalFallback(question);if(fallback){fallback.style.display='block';fallback.textContent='وضع محلي — لم يتم الاتصال بأي خدمة سحابية. '+local;}anasAiAppendMessage('ai','🟢 تحليل محلي دون Cloud Functions أو بوابة خارجية:\n'+local);return;}
+            if(!navigator.onLine){if(fallback){fallback.style.display='block';fallback.textContent=anasAiLocalFallback(question);}anasAiAppendMessage('ai',anasAiLocalFallback(question));return;}
             let businessData=null;
             if(shareContext){
                 try{businessData=anasBuildBusinessSnapshot();}
@@ -12970,12 +12934,12 @@ function anasGetAiHubKpiMetrics(tabKey) {
               bullets:'اعرض الإجابة في نقاط واضحة قابلة للتنفيذ.',
               table:'استخدم جدولًا نصيًا عند ملاءمته، وإلا استخدم نقاطًا منظمة.'
             };
-            const payload={type:'chat',message:question+'\n\nنمط الإجابة المطلوب: '+styleInstructions[style],language:'ar',webSearch,outputFormat,history:(window.ANASAIConversations&&typeof window.ANASAIConversations.history==='function'?window.ANASAIConversations.history():[])};
+            const payload={type:'chat',message:question+'\n\nنمط الإجابة المطلوب: '+styleInstructions[style],language:'ar',webSearch,outputFormat};
             if(shareContext)payload.businessData=businessData;
             const cacheKey=JSON.stringify([question,style,shareContext?businessData:null,webSearch,outputFormat]);
             if(!webSearch&&outputFormat==='text'&&anasAiAnswerCache.has(cacheKey)){
                 anasAiAppendMessage('user',question);
-                anasAiAppendMessage('ai','📌 إجابة من الذاكرة المؤقتة لهذه الجلسة:\n'+anasAiAnswerCache.get(cacheKey));void anasAiPersistConversation(question,'📌 إجابة من الذاكرة المؤقتة لهذه الجلسة:\n'+anasAiAnswerCache.get(cacheKey));
+                anasAiAppendMessage('ai','📌 إجابة من الذاكرة المؤقتة لهذه الجلسة:\n'+anasAiAnswerCache.get(cacheKey));
                 input.value='';
                 return;
             }
@@ -12988,11 +12952,10 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     throw new Error('مكوّن مصادقة Firebase غير جاهز؛ سجّل الدخول بالبريد أو Google لتفعيل التحليل السحابي.');
                 firebaseIdToken=await window.anasGetAuthenticatedAiIdToken(12000);
                 if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');
-                await anasAiPrepareConversationForRequest(firebaseIdToken,payload,question);
             }catch(err){
                 const local=anasAiLocalFallback(question);
                 if(fallback){fallback.style.display='block';fallback.textContent='تعذر بدء الاتصال السحابي؛ تم التحويل إلى الوضع المحلي. '+local;}
-                anasAiAppendMessage('ai','🟢 وضع محلي: '+local);await anasAiCompleteConversationMessage('🟢 وضع محلي: '+local);
+                anasAiAppendMessage('ai','🟢 وضع محلي: '+local);
                 if(btn){btn.disabled=false;btn.textContent='✨ اسأل Anas AI';}
                 return;
             }
@@ -13025,7 +12988,6 @@ function anasGetAiHubKpiMetrics(tabKey) {
                         anasAiAppendMessage('ai',answer);
                     }
                 }
-                await anasAiCompleteConversationMessage(answer);
                 if(!webSearch&&outputFormat==='text'){
                     anasAiAnswerCache.set(cacheKey,answer);
                     while(anasAiAnswerCache.size>20)anasAiAnswerCache.delete(anasAiAnswerCache.keys().next().value);
@@ -13035,7 +12997,6 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 const local=anasAiLocalFallback(question);
                 if(fallback){fallback.style.display='block';fallback.textContent=message+' '+local;}
                 anasAiAppendMessage('ai','تعذر الحصول على إجابة سحابية: '+message+'\n'+local+'\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.');
-                await anasAiCompleteConversationMessage('تعذر الحصول على إجابة سحابية: '+message+'\n'+local+'\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.');
             }finally{if(timer!==null)clearTimeout(timer);if(btn){btn.disabled=false;btn.textContent='✨ اسأل Anas AI';}}
         }
 
@@ -15627,13 +15588,6 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
           user=u||null;
           status(u?('تم تسجيل الدخول: '+(u.email||u.uid)+' — الجلسة نشطة على هذا الجهاز.'):'لا توجد جلسة دخول نشطة إلى Firebase.');
           try{if(typeof window.anasAiUpdateAuthPanel==='function')window.anasAiUpdateAuthPanel();}catch(panelError){console.warn('ANAS AI auth panel refresh:',panelError);}
-          try{
-            const conversations=window.ANASAIConversations;
-            if(u&&conversations)void conversations.ensure(u.uid).then(()=>conversations.renderMessages()).catch(error=>{
-              const node=document.getElementById('anasAiOfflineFallback');if(node){node.hidden=false;node.textContent='تعذر تحميل محادثات هذا الحساب: '+String(error&&error.message||error);}
-            });
-            else if(conversations)conversations.clear();
-          }catch(conversationError){console.warn('ANAS AI conversation session:',conversationError);}
           // A saved Worker URL is checked automatically; this checks reachability only, never uploads/restores data.
           if(saved&&!window.__anasWorkerAutoHealthChecked){
             window.__anasWorkerAutoHealthChecked=true;
