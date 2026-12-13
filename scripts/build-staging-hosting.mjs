@@ -232,12 +232,13 @@ export async function buildStagingHosting(options = {}) {
   const aiTokenReadyAnchor = "                if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');\n";
   const aiTokenReadyReplacement = aiTokenReadyAnchor +
     "                const aiConversationStore=window.ANASAIConversations;\n" +
-    "                if(!aiConversationStore)throw new Error('مخزن محادثات AI غير جاهز.');\n" +
-    "                const aiConversationUid=aiConversationStore.uidFromToken(firebaseIdToken);\n" +
-    "                if(!aiConversationUid)throw new Error('تعذر التحقق من هوية حساب Firebase للمحادثات.');\n" +
-    "                await aiConversationStore.ensure(aiConversationUid);\n" +
-    "                aiConversationStore.renderMessages();\n" +
-    "                payload.history=aiConversationStore.history();\n" +
+    "                if(aiConversationStore){\n" +
+    "                    const aiConversationUid=aiConversationStore.uidFromToken(firebaseIdToken);\n" +
+    "                    if(aiConversationUid){\n" +
+    "                        try{await aiConversationStore.ensure(aiConversationUid);aiConversationStore.renderMessages();payload.history=aiConversationStore.history();}\n" +
+    "                        catch(storageError){console.warn('ANAS AI conversation storage unavailable:',storageError);payload.history=[];if(fallback){fallback.style.display='block';fallback.textContent='تعذر استعادة سجل المحادثات من هذا الجهاز؛ سيُرسل السؤال الحالي فقط.';}}\n" +
+    "                    }\n" +
+    "                }\n" +
     "                anasAiAppendMessage('user',question);\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiTokenReadyAnchor, aiTokenReadyReplacement, 'AI conversation history request');
 

@@ -353,6 +353,8 @@ test('staging-only AI conversation UI and per-account history are built without 
       'canonical source HTML must not be edited for staging-only conversation UI');
     assert.match(built, /id="anasAiConversationToolbar"/);
     assert.match(built, /payload\.history=aiConversationStore\.history\(\)/);
+    assert.match(built, /تعذر استعادة سجل المحادثات من هذا الجهاز/,
+      'local conversation storage failures must not prevent a cloud AI request');
     assert.match(built, /aiConversationStore\.uidFromToken\(firebaseIdToken\)/);
     assert.match(built, /core\/ai-conversations\.js/);
     assert.match(helper, /index\('uid'\)\.getAll\(uidValue\)/);
