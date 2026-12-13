@@ -12903,6 +12903,14 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 if(api&&api.uid&&typeof api.record==='function')await api.record(question,answer);
             }catch(error){console.warn('ANAS AI conversation persistence failed:',String(error&&error.message||error));}
         }
+        async function anasAiBeginConversationMessage(question){
+            try{const api=window.ANASAIConversations;if(api&&api.uid&&typeof api.begin==='function')await api.begin(question);}
+            catch(error){console.warn('ANAS AI question persistence failed:',String(error&&error.message||error));}
+        }
+        async function anasAiCompleteConversationMessage(answer){
+            try{const api=window.ANASAIConversations;if(api&&api.uid&&typeof api.complete==='function')await api.complete(answer);}
+            catch(error){console.warn('ANAS AI answer persistence failed:',String(error&&error.message||error));}
+        }
         async function askAnasBusinessAI(){
             const input=document.getElementById('anasAiQuestion'),btn=document.getElementById('anasAiAskBtn');
             const shareContext=!!document.getElementById('anasAiShareContext')?.checked;
@@ -12960,6 +12968,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 return;
             }
             anasAiAppendMessage('user',question); input.value='';
+            await anasAiBeginConversationMessage(question);
             if(fallback){fallback.style.display='block';fallback.textContent=shareContext?'سيُرسل السؤال وملخص النشاط الذي وافقت عليه إلى خادم الذكاء الاصطناعي عبر HTTPS.':'سيُرسل السؤال فقط؛ لم تتم الموافقة على إرسال بيانات النشاط.';}
             if(btn){btn.disabled=true;btn.textContent='⏳ جارٍ التحليل…';}
             let firebaseIdToken="";
@@ -12971,7 +12980,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
             }catch(err){
                 const local=anasAiLocalFallback(question);
                 if(fallback){fallback.style.display='block';fallback.textContent='تعذر بدء الاتصال السحابي؛ تم التحويل إلى الوضع المحلي. '+local;}
-                anasAiAppendMessage('ai','🟢 وضع محلي: '+local);void anasAiPersistConversation(question,'🟢 وضع محلي: '+local);
+                anasAiAppendMessage('ai','🟢 وضع محلي: '+local);await anasAiCompleteConversationMessage('🟢 وضع محلي: '+local);
                 if(btn){btn.disabled=false;btn.textContent='✨ اسأل Anas AI';}
                 return;
             }
@@ -13004,7 +13013,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                         anasAiAppendMessage('ai',answer);
                     }
                 }
-                void anasAiPersistConversation(question,answer);
+                await anasAiCompleteConversationMessage(answer);
                 if(!webSearch&&outputFormat==='text'){
                     anasAiAnswerCache.set(cacheKey,answer);
                     while(anasAiAnswerCache.size>20)anasAiAnswerCache.delete(anasAiAnswerCache.keys().next().value);
@@ -13014,7 +13023,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 const local=anasAiLocalFallback(question);
                 if(fallback){fallback.style.display='block';fallback.textContent=message+' '+local;}
                 anasAiAppendMessage('ai','تعذر الحصول على إجابة سحابية: '+message+'\n'+local+'\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.');
-                void anasAiPersistConversation(question,'تعذر الحصول على إجابة سحابية: '+message+'\n'+local+'\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.');
+                await anasAiCompleteConversationMessage('تعذر الحصول على إجابة سحابية: '+message+'\n'+local+'\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.');
             }finally{if(timer!==null)clearTimeout(timer);if(btn){btn.disabled=false;btn.textContent='✨ اسأل Anas AI';}}
         }
 
