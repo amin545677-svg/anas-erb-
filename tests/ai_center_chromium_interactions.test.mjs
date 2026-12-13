@@ -417,6 +417,9 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   assert.match(builtConfig, /"projectId":"anas-erp-staging-a25e1"/);
   await fs.access(path.join(siteRoot, 'erp/sync/mutation_queue_orchestrator.mjs'));
 
+  await page.locator('#aiHubTabContent [data-ai-workspace-tab="assistant"]').click();
+  await page.locator('#aiHubTabContent [data-ai-workspace-panel="assistant"]').waitFor({ state: 'visible' });
+
   // Real browser persistence: threads are partitioned by Firebase UID, and only
   // the selected thread's previous user/assistant turns are sent to the AI gateway.
   const aiRequests = [];
