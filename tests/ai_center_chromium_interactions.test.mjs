@@ -468,7 +468,12 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
 
   const firstConversationId = await page.locator('#anasAiConversationSelect').inputValue();
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.evaluate(() => { if (typeof openView === 'function') openView('ai-excel-hub'); });
+  await page.evaluate(token => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    window.__aiConversationToken = token;
+    window.anasGetAuthenticatedAiIdToken = async () => window.__aiConversationToken;
+    if (typeof openView === 'function') openView('ai-excel-hub');
+  }, tokenFor('ai-conversation-user-a'));
   await page.locator('#aiHubTabContent [data-ai-workspace-tab="assistant"]').click();
   await page.locator('#aiHubTabContent [data-ai-workspace-panel="assistant"]').waitFor({ state: 'visible' });
   await page.locator('#anasAiRestoreConversationsBtn').click();
