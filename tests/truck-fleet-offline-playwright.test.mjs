@@ -612,7 +612,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
      separateSaleOps:saleOps.length
     }:null,
     pendingOperationDiagnostics,
-    revision:storage.status().revision,db:storage.status().database,sequence:s.anasLocalMutationSequence
+    revision:storage.status().revision,db:storage.status().database,sequence:s.anasLocalMutationSequence,liveSequence:window.AppData?.anasLocalMutationSequence,pendingSequences:(Array.isArray(q)?q:[]).map(item=>item?.localSeq),maxPendingSequence:(Array.isArray(q)?q:[]).reduce((max,item)=>Math.max(max,Number(item?.localSeq)||0),0)
    };
   },{pendingKey:MUTATION_KEYS.pending});
   assert.equal(localProof.invoiceCount,1,"truck POS invoice must survive a complete offline reload");
@@ -642,6 +642,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   assert.equal(localProof.debtBundle.clientMovements,2,"the atomic debt operation must contain both client ledger movements");
   assert.equal(localProof.debtBundle.settlementAllocations,1,"the atomic debt operation must contain one fleet settlement allocation");
   assert.equal(localProof.debtBundle.tripDebtPayments,1,"the atomic debt operation must link exactly one debt payment to the active trip");
+  console.log('[truck-offline] local mutation sequence proof:', JSON.stringify({sequence:localProof.sequence,liveSequence:localProof.liveSequence,pendingSequences:localProof.pendingSequences,maxPendingSequence:localProof.maxPendingSequence}));
   assert.ok(Number(localProof.sequence)>=5,"local mutation sequence must persist across all truck, invoice and debt operations");
   assert.match(localProof.db,/anas_erp_v42_resilient_db/i);
   assert.deepEqual(errors,[],"offline hard reload must not produce uncaught browser exceptions");
