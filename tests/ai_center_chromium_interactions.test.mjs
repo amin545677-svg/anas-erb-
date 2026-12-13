@@ -551,6 +551,69 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
 });
 
 
+test('AI conversations persist across reloads and remain isolated by Firebase UID in IndexedDB', async t => {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'anas-ai-conversation-persistence-'));
+  const siteRoot = path.join(tempRoot, 'site');
+  await buildStagingHosting({
+    rootDir: repoRoot,
+    outDir: siteRoot,
+    env: {
+      FIREBASE_STAGING_WEB_API_KEY: 'STAGING_PUBLIC_API_KEY',
+      FIREBASE_STAGING_WEB_APP_ID: '1:123456:web:staging'
+    }
+  });
+  const server = await startStaticServer(siteRoot);
+  const browser = await chromium.launch({ headless: true });
+  t.after(async () => {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+    await fs.rm(tempRoot, { recursive: true, force: true });
+  });
+  const address = server.address();
+  const context = await browser.newContext();
+  await context.route('https://**/*', route => route.abort());
+  const page = await context.newPage();
+  await page.goto('http://127.0.0.1:' + address.port + '/erp/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.ANASAIConversations);
+  await page.waitForTimeout(300);
+  const first = await page.evaluate(async () => {
+    const api = window.ANASAIConversations;
+    await api.ensure('uid-alpha');
+    await api.record('حلل مبيعات هذا الشهر', 'المبيعات بلغت 100000 دج.');
+    const firstId = api.currentId;
+    await api.rename(firstId, 'تحليل المبيعات');
+    const alphaHistory = api.history();
+    await api.ensure('uid-beta');
+    const betaHistory = api.history();
+    await api.ensure('uid-alpha');
+    return {
+      firstId,
+      alphaHistory,
+      betaHistory,
+      restoredHistory: api.history(),
+      title: document.querySelector('#anasAiConversationSelect')?.selectedOptions?.[0]?.textContent
+    };
+  });
+  assert.equal(first.alphaHistory.length, 2);
+  assert.equal(first.alphaHistory[0].role, 'user');
+  assert.equal(first.alphaHistory[1].role, 'assistant');
+  assert.equal(first.betaHistory.length, 0, 'a different Firebase UID must never see another account conversation');
+  assert.equal(first.restoredHistory.length, 2);
+  assert.equal(first.title, 'تحليل المبيعات');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.ANASAIConversations);
+  await page.waitForTimeout(300);
+  const afterReload = await page.evaluate(async () => {
+    const api = window.ANASAIConversations;
+    await api.ensure('uid-alpha');
+    return { history: api.history(), uid: api.uid, count: document.querySelector('#anasAiConversationSelect')?.options?.length || 0 };
+  });
+  assert.equal(afterReload.uid, 'uid-alpha');
+  assert.equal(afterReload.history.length, 2, 'conversation messages must survive a hard page reload');
+  assert.equal(afterReload.history[1].content, 'المبيعات بلغت 100000 دج.');
+  assert.ok(afterReload.count >= 1);
+});
+
 test('built /erp/ scanned PDF path runs the real local Tesseract OCR engine on rendered page pixels', async t => {
   const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'anas-real-pdf-ocr-'));
   const siteRoot = path.join(tempRoot, 'site');
