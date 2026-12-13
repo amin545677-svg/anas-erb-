@@ -417,6 +417,13 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   assert.match(builtConfig, /"projectId":"anas-erp-staging-a25e1"/);
   await fs.access(path.join(siteRoot, 'erp/sync/mutation_queue_orchestrator.mjs'));
 
+  // Close the image-OCR modal opened by the preceding invoice workflow before
+  // switching workspaces; the modal correctly owns pointer events while open.
+  const invoiceOcrModal = page.locator('#invoiceOcrModal');
+  if (await invoiceOcrModal.isVisible().catch(() => false)) {
+    await invoiceOcrModal.locator('button').filter({ hasText: 'إغلاق' }).click();
+    await invoiceOcrModal.waitFor({ state: 'hidden' });
+  }
   await page.locator('#aiHubTabContent [data-ai-workspace-tab="assistant"]').click();
   await page.locator('#aiHubTabContent [data-ai-workspace-panel="assistant"]').waitFor({ state: 'visible' });
 
