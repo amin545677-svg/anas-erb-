@@ -130,6 +130,27 @@ function cleanText(value, max = 6000) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+const MAX_HISTORY_MESSAGES = 12;
+const MAX_HISTORY_MESSAGE_CHARS = 4000;
+const MAX_HISTORY_TOTAL_CHARS = 16000;
+
+function normalizeConversationHistory(value) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > MAX_HISTORY_MESSAGES) return null;
+  const history = [];
+  let total = 0;
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
+        !["user", "assistant"].includes(item.role) || typeof item.content !== "string") return null;
+    const content = item.content.trim();
+    if (!content || content.length > MAX_HISTORY_MESSAGE_CHARS) return null;
+    total += content.length;
+    if (total > MAX_HISTORY_TOTAL_CHARS) return null;
+    history.push({ role: item.role, content });
+  }
+  return history;
+}
+
 async function readLimitedRequestBody(request, maxBytes) {
   const reader = request.body?.getReader();
   if (!reader) return "";
@@ -238,6 +259,13 @@ export default {
     const question = cleanText(body.message || body.prompt || body.text, 6000);
     if (!question) return json({ error: "Enter a question first." }, 400, origin);
 
+    const conversationHistory = normalizeConversationHistory(body.history);
+    if (conversationHistory === null) {
+      return json({
+        error: "Conversation history is invalid or exceeds the allowed limits (12 messages, 4,000 characters per message, 16,000 characters total)."
+      }, 400, origin);
+    }
+
     let businessData = body.businessData;
     let businessText = "";
     if (businessData !== undefined && businessData !== null) {
@@ -282,6 +310,9 @@ export default {
     const userInput = businessText
       ? "سؤال المستخدم:\n" + question + "\n\nملخص بيانات ANAS ERP (قد يحتوي على بيانات حساسة؛ استخدمه للإجابة عن هذا السؤال فقط):\n" + businessText
       : question;
+    const responseInput = conversationHistory.length
+      ? [...conversationHistory, { role: "user", content: userInput }]
+      : userInput;
 
     let upstream;
     let upstreamTimedOut = false;
@@ -298,7 +329,7 @@ export default {
       const openAiPayload = {
         model: webSearch ? (env.OPENAI_WEB_SEARCH_MODEL || DEFAULT_WEB_SEARCH_MODEL) : (env.OPENAI_MODEL || DEFAULT_MODEL),
         instructions,
-        input: userInput,
+        input: responseInput,
         max_output_tokens: outputFormat === "xlsx" ? 5000 : (webSearch ? 1800 : 1000),
         store: false,
         stream: body.stream === true
