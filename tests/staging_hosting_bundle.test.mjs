@@ -353,7 +353,8 @@ test('staging-only AI conversation UI and per-account history are built without 
       'canonical V42 source HTML must remain identical to the protected mainline blob');
     assert.match(built, /id="anasAiConversationToolbar"/);
     assert.match(built, /payload\.history=aiConversationStore\.history\(\)/);
-    assert.match(built, /window\.ANASAIConversations\.complete\(answer,aiConversationTurn\)/);\n    assert.match(built, /window\.renderCustomersDebts = renderCustomersDebts/);
+    assert.match(built, /window\.ANASAIConversations\.complete\(answer,aiConversationTurn\)/);
+    assert.match(built, /window\.renderCustomersDebts = renderCustomersDebts/);
     assert.match(built, /window\.renderCustomerDirectory = renderCustomerDirectory/);
     assert.match(built, /aiConversationStore\.uidFromToken\(firebaseIdToken\)/);
     assert.match(built, /تعذر استعادة سجل المحادثات من هذا الجهاز/,
