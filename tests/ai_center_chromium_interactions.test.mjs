@@ -453,14 +453,23 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   await page.locator('#anasAiQuestion').fill('ما الفرق بين معدل الدوران والسيولة النقدية؟');
   await page.locator('#anasAiAskBtn').click();
   await page.waitForFunction(() => /AI synthetic response: ما الفرق بين معدل الدوران/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
+  await page.waitForFunction(() => [...(document.querySelector('#anasAiConversationSelect')?.options || [])]
+    .some(option => option.textContent.includes('ما الفرق بين معدل الدوران')), { timeout: 10000 });
   assert.equal(aiRequests.length, 1);
   assert.deepEqual(aiRequests[0].history, [], 'a new conversation must not inherit another thread');
 
   const firstConversationId = await page.locator('#anasAiConversationSelect').inputValue();
   await page.locator('#anasAiNewConversationBtn').click();
+  await page.waitForFunction(firstId => {
+    const select = document.querySelector('#anasAiConversationSelect');
+    return select?.value && select.value !== firstId &&
+      document.querySelector('#anasAiChatLog')?.textContent.includes('ابدأ بسؤال');
+  }, firstConversationId, { timeout: 10000 });
   await page.locator('#anasAiQuestion').fill('اشرح هامش الربح الإجمالي.');
   await page.locator('#anasAiAskBtn').click();
   await page.waitForFunction(() => /AI synthetic response: اشرح هامش الربح الإجمالي/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
+  await page.waitForFunction(() => [...(document.querySelector('#anasAiConversationSelect')?.options || [])]
+    .some(option => option.textContent.includes('اشرح هامش الربح الإجمالي')), { timeout: 10000 });
   assert.equal(aiRequests.length, 2);
   assert.deepEqual(aiRequests[1].history, [], 'a newly created thread must start with empty context');
 
