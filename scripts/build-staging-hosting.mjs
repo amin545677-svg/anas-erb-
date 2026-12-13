@@ -214,7 +214,51 @@ export async function buildStagingHosting(options = {}) {
     return source.split(before).join(after);
   };
 
-  // AI conversation UI and persistence now ship from the canonical source modules.
+  // Staging-only AI conversation UX. Keep the canonical V42 source index blob immutable.
+  const aiConversationToolbarAnchor = "                        <div class=\"anas-ai-chat-card\">\n                            <div id=\"anasAiChatLog\"";
+  const aiConversationToolbarMarkup = "                        <div class=\"anas-ai-chat-card\">\n" +
+    "                            <div id=\"anasAiConversationToolbar\" style=\"display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:9px\">\n" +
+    "                                <select id=\"anasAiConversationSelect\" aria-label=\"المحادثات المحفوظة\" disabled style=\"flex:1;min-width:130px;max-width:100%;padding:8px;border:1px solid var(--mp-border,#cbd5e1);border-radius:8px;background:var(--mp-card,#fff);color:var(--mp-text-dark,inherit)\"><option value=\"\">سجّل الدخول لاستعادة المحادثات</option></select>\n" +
+    "                                <button id=\"anasAiRestoreConversationsBtn\" type=\"button\" class=\"anas-ai-secondary-button\" onclick=\"window.ANASAIConversations?.restore()\">استعادة</button>\n" +
+    "                                <button id=\"anasAiNewConversationBtn\" type=\"button\" class=\"anas-ai-secondary-button\" onclick=\"window.ANASAIConversations?.create()\">محادثة جديدة</button>\n" +
+    "                                <button id=\"anasAiRenameConversationBtn\" type=\"button\" class=\"anas-ai-secondary-button\" onclick=\"window.ANASAIConversations?.renameCurrent()\">إعادة تسمية</button>\n" +
+    "                                <button id=\"anasAiDeleteConversationBtn\" type=\"button\" class=\"anas-ai-secondary-button\" onclick=\"window.ANASAIConversations?.removeCurrent()\" disabled>حذف</button>\n" +
+    "                            </div>\n" +
+    "                            <div style=\"font-size:11px;color:var(--mp-text-muted,#64748b);margin:-3px 0 7px\">تُحفظ المحادثات محلياً على هذا الجهاز وتُفصل حسب حساب Firebase.</div>\n" +
+    "                            <div id=\"anasAiChatLog\"";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiConversationToolbarAnchor, aiConversationToolbarMarkup, 'AI conversation toolbar');
+
+  const aiAskUserAppend = "            anasAiAppendMessage('user',question); input.value='';\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiAskUserAppend, "            input.value='';\n", 'AI cloud user-message placement');
+
+  const aiTokenReadyAnchor = "                if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');\n";
+  const aiTokenReadyReplacement = aiTokenReadyAnchor +
+    "                const aiConversationStore=window.ANASAIConversations;\n" +
+    "                if(!aiConversationStore)throw new Error('مخزن محادثات AI غير جاهز.');\n" +
+    "                const aiConversationUid=aiConversationStore.uidFromToken(firebaseIdToken);\n" +
+    "                if(!aiConversationUid)throw new Error('تعذر التحقق من هوية حساب Firebase للمحادثات.');\n" +
+    "                await aiConversationStore.ensure(aiConversationUid);\n" +
+    "                aiConversationStore.renderMessages();\n" +
+    "                payload.history=aiConversationStore.history();\n" +
+    "                anasAiAppendMessage('user',question);\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiTokenReadyAnchor, aiTokenReadyReplacement, 'AI conversation history request');
+
+  const aiTokenFailureAnchor = "            }catch(err){\n                const local=anasAiLocalFallback(question);\n                if(fallback){fallback.style.display='block';fallback.textContent='تعذر بدء الاتصال السحابي؛ تم التحويل إلى الوضع المحلي. '+local;}\n";
+  const aiTokenFailureReplacement = "            }catch(err){\n                anasAiAppendMessage('user',question);\n                const local=anasAiLocalFallback(question);\n                if(fallback){fallback.style.display='block';fallback.textContent='تعذر استعادة سجل المحادثات من هذا الجهاز أو بدء الاتصال السحابي؛ تم التحويل إلى الوضع المحلي. '+local;}\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiTokenFailureAnchor, aiTokenFailureReplacement, 'AI conversation token fallback');
+
+  const aiCachedAnswerAnchor = "                anasAiAppendMessage('ai','📌 إجابة من الذاكرة المؤقتة لهذه الجلسة:\\n'+anasAiAnswerCache.get(cacheKey));\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiCachedAnswerAnchor,
+    aiCachedAnswerAnchor + "                if(window.ANASAIConversations?.uid)void window.ANASAIConversations.record(question,anasAiAnswerCache.get(cacheKey));\n",
+    'AI cached conversation turn');
+
+  const aiResponseCompleteAnchor = "                if(!webSearch&&outputFormat==='text'){\n                    anasAiAnswerCache.set(cacheKey,answer);";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiResponseCompleteAnchor,
+    "                if(answer&&window.ANASAIConversations?.uid)await window.ANASAIConversations.record(question,answer);\n" + aiResponseCompleteAnchor,
+    'AI persisted conversation turn');
+
+  stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>',
+    '<script src=\"./core/ai-conversations.js\"></script>\n');
 
   // Staging-only AI conversation controls and persistence. The canonical V42 source
   // index remains byte-identical to main; all AI conversation UX is injected here.
