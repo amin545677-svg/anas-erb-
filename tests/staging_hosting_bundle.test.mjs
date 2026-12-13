@@ -360,6 +360,7 @@ test('staging-only AI conversation UI and per-account history are built without 
     assert.match(helper, /index\('uid'\)\.getAll\(uidValue\)/);
     assert.match(helper, /conversation\.messages=conversation\.messages\.slice\(-MAX_MESSAGES\)/);
     assert.match(helper, /const DB_NAME='anas_erp_ai_conversations_v1'/);
+    assert.match(helper, /const stored=await list\(uidValue\)/, 'a failed IndexedDB read must not poison the active Firebase UID state');
     assert.doesNotThrow(() => new Function(helper), 'conversation helper must parse as JavaScript');
   } finally {
     await fs.rm(outDir, { recursive: true, force: true });

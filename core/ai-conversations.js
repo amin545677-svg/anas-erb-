@@ -97,11 +97,11 @@ async function createInternal(){
 async function ensure(uidValue){
  if(typeof uidValue!=='string'||!uidValue||uidValue.length>128)throw new Error('هوية حساب Firebase غير صالحة.');
  if(uid!==uidValue){
-  uid=uidValue;
-  items=(await list(uid)).filter(item=>item&&item.uid===uid&&typeof item.id==='string'&&Array.isArray(item.messages))
+  const stored=await list(uidValue);
+  const nextItems=stored.filter(item=>item&&item.uid===uidValue&&typeof item.id==='string'&&Array.isArray(item.messages))
    .map(item=>({...item,messages:item.messages.filter(message=>message&&['user','assistant'].includes(message.role)&&typeof message.content==='string').slice(-MAX_MESSAGES)}))
    .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,MAX_CONVERSATIONS);
-  currentId=items[0]?.id||'';
+  uid=uidValue;items=nextItems;currentId=items[0]?.id||'';
  }
  if(!current())await createInternal();
  renderControls();return current();
