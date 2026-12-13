@@ -581,18 +581,34 @@ test('AI conversations persist across reloads and remain isolated by Firebase UI
     await api.ensure('uid-alpha');
     await api.record('حلل مبيعات هذا الشهر', 'المبيعات بلغت 100000 دج.');
     const firstId = api.currentId;
-    await api.rename(firstId, 'تحليل المبيعات');
+    const renameResult = await api.rename(firstId, 'تحليل المبيعات');
+    const titleBeforeSwitch = Array.from(document.querySelector('#anasAiConversationSelect')?.options || []).map(option => option.textContent);
     const alphaHistory = api.history();
     await api.ensure('uid-beta');
     const betaHistory = api.history();
     await api.ensure('uid-alpha');
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('anas_erp_ai_conversations_v1', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const storedRows = await new Promise((resolve, reject) => {
+      const request = db.transaction('conversations', 'readonly').objectStore('conversations').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
     return {
       firstId,
+      renameResult,
+      uid: api.uid,
+      currentId: api.currentId,
       alphaHistory,
       betaHistory,
       restoredHistory: api.history(),
       selectExists: !!document.querySelector('#anasAiConversationSelect'),
-      options: Array.from(document.querySelector('#anasAiConversationSelect')?.options || []).map(option => option.textContent)
+      options: Array.from(document.querySelector('#anasAiConversationSelect')?.options || []).map(option => option.textContent),
+      titleBeforeSwitch,
+      storedRows: storedRows.filter(row => row.uid === 'uid-alpha').map(row => ({id:row.id,title:row.title,messages:row.messages.length}))
     };
   });
   assert.equal(first.alphaHistory.length, 2);
@@ -600,6 +616,8 @@ test('AI conversations persist across reloads and remain isolated by Firebase UI
   assert.equal(first.alphaHistory[1].role, 'assistant');
   assert.equal(first.betaHistory.length, 0, 'a different Firebase UID must never see another account conversation');
   assert.equal(first.restoredHistory.length, 2);
+  console.log('[ai-conversation-title-diagnostic]', JSON.stringify(first));
+  assert.equal(first.renameResult, true, 'rename must persist for the active UID');
   assert.equal(first.selectExists, true, 'the staging toolbar must expose the saved conversation selector');
   assert.ok(first.options.includes('تحليل المبيعات'), 'renaming must update the saved conversation label');
   await page.reload({ waitUntil: 'domcontentloaded' });
