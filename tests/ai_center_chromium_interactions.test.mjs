@@ -631,6 +631,9 @@ test('AI conversations persist across reloads and remain isolated by Firebase UI
   assert.ok(first.options.includes('تحليل المبيعات'), 'renaming must update the saved conversation label');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!window.ANASAIConversations);
+  await page.evaluate(() => openView('ai-excel-hub'));
+  await page.locator('#aiHubTabContent [data-ai-workspace-tab="assistant"]').click();
+  await page.waitForSelector('#anasAiConversationSelect');
   await page.waitForTimeout(300);
   const afterReload = await page.evaluate(async () => {
     const api = window.ANASAIConversations;
