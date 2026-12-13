@@ -6,11 +6,15 @@ on:
     paths:
       - 'cloudflare/worker_openai_ai.js'
       - 'tests/worker_openai_ai.test.mjs'
+      - 'core/ai-conversations.js'
+      - 'tests/ai_conversations_persistence.test.mjs'
       - '.github/workflows/ai-worker-tests.yml'
   pull_request:
     paths:
       - 'cloudflare/worker_openai_ai.js'
       - 'tests/worker_openai_ai.test.mjs'
+      - 'core/ai-conversations.js'
+      - 'tests/ai_conversations_persistence.test.mjs'
       - '.github/workflows/ai-worker-tests.yml'
   workflow_dispatch:
 
@@ -28,4 +32,4 @@ jobs:
         with:
           node-version: '22'
       - name: Run AI Worker tests
-        run: node --test tests/worker_openai_ai.test.mjs
+        run: node --test tests/worker_openai_ai.test.mjs tests/ai_conversations_persistence.test.mjs

@@ -89,10 +89,18 @@ function renderMessages(){
 async function createInternal(){
  const id=randomId(),now=new Date().toISOString();
  const conversation={key:uid+':'+id,uid,id,title:'محادثة جديدة',createdAt:now,updatedAt:now,messages:[]};
- items.unshift(conversation);currentId=id;
- const evicted=items.slice(MAX_CONVERSATIONS);items=items.slice(0,MAX_CONVERSATIONS);
- for(const old of evicted)await remove(uid,old.id);
- await put(conversation);renderControls();renderMessages();return conversation;
+ // Persist the replacement before pruning old records. A failed write must
+ // never delete a previously saved conversation.
+ await put(conversation);
+ const nextItems=[conversation,...items.filter(item=>item.id!==id)];
+ const evicted=nextItems.slice(MAX_CONVERSATIONS);
+ items=nextItems.slice(0,MAX_CONVERSATIONS);currentId=id;
+ renderControls();renderMessages();
+ for(const old of evicted){
+  try{await remove(uid,old.id);}
+  catch(error){status('تم إنشاء المحادثة، لكن تعذر تنظيف محادثة قديمة من التخزين: '+String(error?.message||error));}
+ }
+ return conversation;
 }
 async function ensure(uidValue){
  if(typeof uidValue!=='string'||!uidValue||uidValue.length>128)throw new Error('هوية حساب Firebase غير صالحة.');
