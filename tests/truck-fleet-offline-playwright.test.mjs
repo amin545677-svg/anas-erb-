@@ -400,7 +400,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   const debtRollbackReferenceDiagnostics=await page.evaluate(()=>{
     const refs=window.__ANAS_DEBT_ROLLBACK_REFS__;
     const customer=AppData.customers.find(x=>String(x.id)==="C1");
-    return {refsPresent:Boolean(refs),appDataRoot:refs?.root===AppData,customer:refs?.customer===customer,invoicesArray:refs?.invoices===AppData.invoices,
+    return {refsPresent:Boolean(refs),rollbackTrace:window.__ANAS_DEBT_ROLLBACK_TRACE__||null,appDataRoot:refs?.root===AppData,customer:refs?.customer===customer,invoicesArray:refs?.invoices===AppData.invoices,
       invoiceRecords:refs?.invoiceObjects?.map(invoice=>AppData.invoices.includes(invoice))||[],
       productsArray:refs?.products===AppData.products,product:refs?.product===AppData.products[0],
       warehouseStock:refs?.warehouseStock===AppData.products[0]?.warehouseStock,auditTrail:refs?.auditTrail===AppData.auditTrail};
