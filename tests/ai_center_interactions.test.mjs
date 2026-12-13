@@ -342,7 +342,7 @@ test('streaming AI message factory declares and returns one mutable content node
   const end = html.indexOf('async function anasAiReadEventStream', start);
   assert.ok(start >= 0 && end > start, 'streaming message factory must remain independently inspectable');
   const source = html.slice(start, end);
-  assert.equal((source.match(/\\bconst\\s+content\\b/g) || []).length, 1,
+  assert.equal((source.match(/\bconst\s+content\b/g) || []).length, 1,
     'streaming message factory must not redeclare its content binding');
   assert.match(source, /item\\.appendChild\\(content\\)/);
   assert.match(source, /return \\{content,log\\}/);
