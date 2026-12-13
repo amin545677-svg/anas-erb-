@@ -675,7 +675,7 @@ test("AI Center exposes live web search and XLSX download controls, and download
   assert.match(appHtml, /id="anasAiWebSearch" type="checkbox" checked/);
   assert.match(appHtml, /id="anasAiOutputFormat"/);
   assert.match(appHtml, /value="xlsx">إنشاء ملف Excel قابل للتحميل/);
-  assert.match(appHtml, /payload=\{type:'chat',[^}]*webSearch,outputFormat\}/);
+  assert.match(appHtml, /payload=\{type:'chat',[^}]*webSearch,outputFormat,history:anasAiBuildConversationHistory\(\)\}/);
   assert.match(appHtml, /async function anasDownloadAiWorkbook\(data\)/);
   assert.match(appHtml, /await anasDownloadAiWorkbook\(data\.workbook\)/);
   const start = appHtml.indexOf("async function triggerAiGeneration(section)");
