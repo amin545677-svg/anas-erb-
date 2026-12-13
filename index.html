@@ -12454,10 +12454,25 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 note:'ملخص لحظي اختياري ومجرد من أسماء العملاء والمنتجات وأرصدة الأفراد. القيم الجزئية والمفقودة موضحة في dataQuality؛ لا تعتبر أي مجموع جزئي رصيداً نهائياً.'
             };
         }
+        function anasAiBuildConversationHistory(){
+            const log=document.getElementById('anasAiChatLog');
+            if(!log)return [];
+            return Array.from(log.children)
+                .map(item=>{
+                    const role=item&&item.dataset?item.dataset.aiRole:'';
+                    const body=item&&item.querySelector?item.querySelector('[data-ai-message-content]'):null;
+                    const value=body?body.textContent:'';
+                    return {role,content:String(value||'').trim().slice(0,4000)};
+                })
+                .filter(turn=>(turn.role==='user'||turn.role==='assistant')&&turn.content)
+                .slice(-12);
+        }
         function anasAiAppendMessage(role,text){
             const log=document.getElementById('anasAiChatLog'); if(!log)return;
             const item=document.createElement('div'); item.style.cssText='padding:9px 10px;margin:7px 0;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;'+(role==='user'?'background:rgba(37,99,235,.10);':'background:rgba(124,58,237,.10);');
+            item.dataset.aiRole=role==='user'?'user':'assistant';
             const label=document.createElement('strong'); label.textContent=role==='user'?'أنت: ':'Anas AI: '; item.appendChild(label);
+            const messageContent=document.createElement('span'); messageContent.dataset.aiMessageContent='';
             const content=String(text??'');
             if(role==='user'){item.appendChild(document.createTextNode(content));}
             else{
@@ -12476,6 +12491,9 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     }catch(_){item.appendChild(document.createTextNode(part));}
                 }
             }
+            messageContent.appendChild(document.createDocumentFragment());
+            if(role==='user')messageContent.textContent=content;else messageContent.textContent=content;
+            item.appendChild(messageContent);
             log.appendChild(item); log.scrollTop=log.scrollHeight;
         }
         function anasAiUpdateAuthPanel(){
@@ -12821,7 +12839,9 @@ function anasGetAiHubKpiMetrics(tabKey) {
         function anasAiCreateStreamingMessage(){
             const log=document.getElementById('anasAiChatLog'); if(!log)return null;
             const item=document.createElement('div'); item.style.cssText='padding:9px 10px;margin:7px 0;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;background:rgba(124,58,237,.10);';
+            item.dataset.aiRole='assistant';
             const label=document.createElement('strong'); label.textContent='Anas AI: '; item.appendChild(label);
+            const content=document.createElement('span'); content.dataset.aiMessageContent=''; item.appendChild(content);
             const content=document.createTextNode(''); item.appendChild(content); log.appendChild(item); log.scrollTop=log.scrollHeight;
             return {content,log};
         }
@@ -12934,7 +12954,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
               bullets:'اعرض الإجابة في نقاط واضحة قابلة للتنفيذ.',
               table:'استخدم جدولًا نصيًا عند ملاءمته، وإلا استخدم نقاطًا منظمة.'
             };
-            const payload={type:'chat',message:question+'\n\nنمط الإجابة المطلوب: '+styleInstructions[style],language:'ar',webSearch,outputFormat};
+            const payload={type:'chat',message:question+'\n\nنمط الإجابة المطلوب: '+styleInstructions[style],language:'ar',webSearch,outputFormat,history:anasAiBuildConversationHistory()};
             if(shareContext)payload.businessData=businessData;
             const cacheKey=JSON.stringify([question,style,shareContext?businessData:null,webSearch,outputFormat]);
             if(!webSearch&&outputFormat==='text'&&anasAiAnswerCache.has(cacheKey)){
