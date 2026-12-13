@@ -481,9 +481,16 @@ export async function buildStagingHosting(options = {}) {
     "                        if (typeof debtPendingStorage.flush === 'function') await debtPendingStorage.flush();\n" +
     "                    }\n" +
     "                }\n" +
-    "                if (typeof saveDB !== 'function' || saveDB() !== true) throw new Error('تعذر حفظ الحالة المستعادة بعد رفض القبض.');\n" +
-    "                if (typeof saveDBDurably !== 'function' || await saveDBDurably() !== true) throw new Error('لم يؤكد التخزين الدائم للحالة المستعادة بعد رفض القبض.');\n" +
+    "                window.__ANAS_DEBT_ROLLBACK_IN_PROGRESS__ = true;\n" +
+    "                try {\n" +
+    "                    if (typeof saveDB !== 'function' || saveDB() !== true) throw new Error('تعذر حفظ الحالة المستعادة بعد رفض القبض.');\n" +
+    "                    if (typeof saveDBDurably !== 'function' || await saveDBDurably() !== true) throw new Error('لم يؤكد التخزين الدائم للحالة المستعادة بعد رفض القبض.');\n" +
+    "                } finally { window.__ANAS_DEBT_ROLLBACK_IN_PROGRESS__ = false; }\n" +
     "                collectionLocks.delete(collectionLockKey);");
+
+  const fleetDebtRollbackAlert = "alert('لم يتم اعتماد القبض: ' + (error?.message || 'فشل الحفظ') + '. أُعيدت الحالة والدفاتر إلى ما قبل العملية.');";
+  if (stagedHtml.split(fleetDebtRollbackAlert).length - 1 !== 1) throw new Error('Expected one debt rollback alert to report durable outcome');
+  stagedHtml = stagedHtml.replace(fleetDebtRollbackAlert, "alert('لم يتم اعتماد القبض: ' + (error?.message || 'فشل الحفظ') + '؛ أُعيدت الحالة السابقة وحُفظت دائماً.');");
 
   const fleetPosFinalizeAnchor = "            finalizeSale();\n            return true;";
   if (stagedHtml.split(fleetPosFinalizeAnchor).length - 1 !== 1) {

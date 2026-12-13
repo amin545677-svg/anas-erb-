@@ -770,7 +770,7 @@
         if (typeof originalDurable === 'function') {
           target.saveDBDurably = async function (...saveArgs) {
             const result = await originalDurable.apply(this, saveArgs);
-            if (result === true) durableAcknowledged = true;
+            if (result === true && !target.__ANAS_DEBT_ROLLBACK_IN_PROGRESS__) durableAcknowledged = true;
             return result;
           };
         }
