@@ -12474,11 +12474,11 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const label=document.createElement('strong'); label.textContent=role==='user'?'أنت: ':'Anas AI: '; item.appendChild(label);
             const messageContent=document.createElement('span'); messageContent.dataset.aiMessageContent='';
             const content=String(text??'');
-            if(role==='user'){item.appendChild(document.createTextNode(content));}
+            if(role==='user'){messageContent.appendChild(document.createTextNode(content));}
             else{
                 const parts=content.split(/(https:\/\/[^\s<>"']+)/g);
                 for(const part of parts){
-                    if(!/^https:\/\//i.test(part)){item.appendChild(document.createTextNode(part));continue;}
+                    if(!/^https:\/\//i.test(part)){messageContent.appendChild(document.createTextNode(part));continue;}
                     let href=part,tail='';
                     while(/[.,;:!?،؛)\]]$/.test(href)){tail=href.slice(-1)+tail;href=href.slice(0,-1);}
                     try{
@@ -12486,13 +12486,11 @@ function anasGetAiHubKpiMetrics(tabKey) {
                         if(parsed.protocol!=='https:')throw new Error('unsafe URL');
                         const link=document.createElement('a');link.href=parsed.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=href;
                         link.style.cssText='color:var(--mp-blue,#2563eb);text-decoration:underline;overflow-wrap:anywhere;';
-                        item.appendChild(link);
-                        if(tail)item.appendChild(document.createTextNode(tail));
-                    }catch(_){item.appendChild(document.createTextNode(part));}
+                        messageContent.appendChild(link);
+                        if(tail)messageContent.appendChild(document.createTextNode(tail));
+                    }catch(_){messageContent.appendChild(document.createTextNode(part));}
                 }
             }
-            messageContent.appendChild(document.createDocumentFragment());
-            if(role==='user')messageContent.textContent=content;else messageContent.textContent=content;
             item.appendChild(messageContent);
             log.appendChild(item); log.scrollTop=log.scrollHeight;
         }
