@@ -364,7 +364,8 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   await page.waitForFunction(()=>AppData.anasFleetState?.trips?.some(t=>t.sales?.some(s=>s.invoiceId)),null,{timeout:15000});
   const customerDebtAfterPosSale=await page.evaluate(()=>Number(AppData.customers.find(x=>String(x.id)==="C1")?.debt));
   assert.equal(customerDebtAfterPosSale,20,"a fully paid cash invoice without a selected customer must not change C1 debt");
-  const v42PendingAfterPos=await page.evaluate  await logSyncSafetyState("after-pos");
+  await logSyncSafetyState("after-pos");
+  const v42PendingAfterPos=await page.evaluate
   const v42PendingAfterPos=await page.evaluate(()=>window.__ANAS_V42_GET_PENDING_STATE__?.()||null);
   console.log("[truck-offline] V42 pending state after POS:",JSON.stringify(v42PendingAfterPos));
   const debtRollbackBefore=await page.evaluate(({pendingKey})=>{
@@ -416,7 +417,8 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   });
   console.log("[truck-offline] debt rollback reference diagnostics:",JSON.stringify(debtRollbackReferenceDiagnostics));
   assert.equal(Object.values(debtRollbackReferenceDiagnostics).every(value=>Array.isArray(value)?value.every(Boolean):value),true,"deep rollback reference identity diagnostics: "+JSON.stringify(debtRollbackReferenceDiagnostics));
-  const debtSaveCountsBefore=await page.evaluate  await logSyncSafetyState("before-debt-commit");
+  await logSyncSafetyState("before-debt-commit");
+  const debtSaveCountsBefore=await page.evaluate
   const debtSaveCountsBefore=await page.evaluate(()=>({saveDB:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.saveDBCalls,durable:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.calls}));
   await page.evaluate(async()=>{await collectCustDebt("C1");});
   const debtSaveCountsAfter=await page.evaluate(()=>({saveDB:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.saveDBCalls,durable:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.calls}));
@@ -424,7 +426,8 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   assert.equal(debtSaveCountsAfter.durable-debtSaveCountsBefore.durable,1,"truck debt collection must perform exactly one durable save for the public and fleet ledgers");
   await page.waitForFunction(()=>AppData.cashMovements.some(x=>x.referenceType==="customer_debt"),null,{timeout:15000});
   await page.waitForFunction(()=>AppData.anasFleetState.trips.some(t=>t.debtPayments?.length),null,{timeout:15000});
-  const firebaseAuthBeforeReload=await page.evaluate  await logSyncSafetyState("after-debt-commit");
+  await logSyncSafetyState("after-debt-commit");
+  const firebaseAuthBeforeReload=await page.evaluate
   const firebaseAuthBeforeReload=await page.evaluate(async()=>{
    const token=await window.anasGetFirebaseIdToken(8000);
    const auth=window.firebase?.auth?.();
@@ -443,7 +446,8 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   });
   assert.deepEqual(firebaseAuthAfterReload,{uid:"playwright-anonymous-user",tokenPresent:true},
    "Firebase LOCAL persistence must restore currentUser and its ID token after the offline hard reload without a network sign-in");
-  const localProof=await page.evaluate  await logSyncSafetyState("after-hard-reload");
+  await logSyncSafetyState("after-hard-reload");
+  const localProof=await page.evaluate
   const localProof=await page.evaluate(({pendingKey})=>{
    const storage=window.ANASResilientStorage,s=storage.getCommittedSnapshot(),q=storage.getItem(pendingKey)||[];
    const invoice=s.invoices.find(x=>String(x.warehouse||"").startsWith("شاحنة "));
