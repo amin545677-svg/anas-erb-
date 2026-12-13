@@ -138,6 +138,23 @@ async function create(){
  try{await createInternal();}catch(error){status('تعذر إنشاء محادثة محفوظة: '+String(error?.message||error));}
 }
 function select(id){if(!items.some(item=>item.id===id))return;currentId=id;renderControls();renderMessages();}
+async function rename(id,title){
+ const conversation=items.find(item=>item.id===id);if(!conversation||!uid)return false;
+ const next=String(title||'').replace(/\s+/g,' ').trim().slice(0,72);
+ if(!next)throw new Error('اكتب اسماً صالحاً للمحادثة.');
+ conversation.title=next;conversation.updatedAt=new Date().toISOString();
+ try{await put(conversation);items.sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));renderControls();return true;}
+ catch(error){status('تعذر إعادة تسمية المحادثة: '+String(error?.message||error));return false;}
+}
+function clear(){
+ uid='';items=[];currentId='';renderControls();renderMessages();
+}
+async function renameCurrent(){
+ const conversation=current();if(!conversation||!uid)return;
+ const next=root.prompt('اسم المحادثة:',conversation.title||'');
+ if(next===null)return;
+ try{await rename(conversation.id,next);}catch(error){status(String(error?.message||error));}
+}
 async function removeCurrent(){
  const conversation=current();if(!conversation||!uid)return;
  if(!root.confirm('هل تريد حذف هذه المحادثة المحفوظة من هذا الجهاز؟'))return;
@@ -146,7 +163,7 @@ async function removeCurrent(){
   if(!current())await createInternal();renderControls();renderMessages();
  }catch(error){status('تعذر حذف المحادثة: '+String(error?.message||error));}
 }
-const api=Object.freeze({uidFromToken,ensure,history,record,restore,create,select,removeCurrent,renderMessages,get uid(){return uid;},get currentId(){return currentId;}});
+const api=Object.freeze({uidFromToken,ensure,history,record,restore,create,select,removeCurrent,rename,renameCurrent,clear,renderMessages,get uid(){return uid;},get currentId(){return currentId;}});
 root.ANASAIConversations=api;
 function bind(){
  const doc=root.document;
