@@ -1068,7 +1068,7 @@ export function installV42RuntimeWiring({
     lastSnapshot = structuredClone(snapshot);
     // Refresh the real page's visible balances without saving again (which could
     // re-enter mutation capture). Each renderer is best-effort and independent.
-    for (const name of ["updateUIState", "updateCashUI", "renderCustomersDebts", "updateDashboardStats", "checkSystemAlerts"]) {
+    for (const name of ["updateUIState", "updateCashUI", "renderCustomersDebts", "renderCustomerDirectory", "updateDashboardStats", "checkSystemAlerts"]) {
       try {
         if (typeof windowObject[name] === "function") windowObject[name]();
       } catch (error) {
