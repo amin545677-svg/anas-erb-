@@ -517,8 +517,8 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
     window.anasGetAuthenticatedAiIdToken = async () => window.__aiConversationToken;
   }, tokenFor('ai-conversation-user-b'));
   await page.locator('#anasAiRestoreConversationsBtn').click();
-  await page.waitForFunction(() => window.ANASAIConversations?.uid === 'ai-conversation-user-b', { timeout: 10000 });
-  await page.waitForFunction(() => document.querySelector('#anasAiChatLog')?.textContent.includes('ابدأ بسؤال'), { timeout: 10000 });
+  await page.waitForFunction(() => window.ANASAIConversations?.uid === 'ai-conversation-user-b', null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector('#anasAiChatLog')?.textContent.includes('ابدأ بسؤال'), null, { timeout: 10000 });
   assert.doesNotMatch(await page.locator('#anasAiChatLog').innerText(), /معدل الدوران|AI synthetic response/,
     'a different Firebase UID must not see the first account conversation');
 
@@ -527,8 +527,15 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
     window.anasGetAuthenticatedAiIdToken = async () => window.__aiConversationToken;
   }, tokenFor('ai-conversation-user-a'));
   await page.locator('#anasAiRestoreConversationsBtn').click();
-  await page.waitForFunction(() => window.ANASAIConversations?.uid === 'ai-conversation-user-a', { timeout: 10000 });
-  await page.waitForFunction(() => /معدل الدوران/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), { timeout: 10000 });
+  await page.waitForFunction(() => window.ANASAIConversations?.uid === 'ai-conversation-user-a', null, { timeout: 10000 });
+  await page.waitForFunction(firstId => {
+    const select = document.querySelector('#anasAiConversationSelect');
+    return Array.from(select?.options || []).some(option => option.value === firstId);
+  }, firstConversationId, { timeout: 10000 });
+  const restoredConversationIds = await page.locator('#anasAiConversationSelect').locator('option').evaluateAll(options => options.map(option => option.value));
+  assert.ok(restoredConversationIds.length >= 2, 'both user A conversations must be restored after switching accounts');
+  await page.locator('#anasAiConversationSelect').selectOption(firstConversationId);
+  await page.waitForFunction(() => /معدل الدوران/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), null, { timeout: 10000 });
 });
 
 
