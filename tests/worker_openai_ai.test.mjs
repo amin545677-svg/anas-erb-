@@ -695,3 +695,17 @@ test("AI workbook download is an explicit user-tapped link for mobile browser re
   assert.match(appHtml, /link\.textContent='⬇️ تنزيل ملف Excel:/);
   assert.doesNotMatch(appHtml, /await anasDownloadAiWorkbook\(data\.workbook\);\s*answer=.*تنزيله بنجاح/);
 });
+
+
+test("AI Center forwards the visible bounded conversation history to the authenticated gateway", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const appHtml = await readFile(resolve("index.html"), "utf8");
+  assert.match(appHtml, /function anasAiBuildConversationHistory\(\)/);
+  assert.match(appHtml, /history:anasAiBuildConversationHistory\(\)/);
+  assert.match(appHtml, /item\.dataset\.aiRole=role==='user'\?'user':'assistant'/);
+  assert.match(appHtml, /messageContent\.dataset\.aiMessageContent=''/);
+  assert.match(appHtml, /\.slice\(-12\)/);
+  assert.match(appHtml, /\.slice\(0,4000\)/);
+  assert.match(appHtml, /item\.dataset\.aiRole='assistant'/,
+    "streamed assistant responses must be eligible as future conversation context");
+});
