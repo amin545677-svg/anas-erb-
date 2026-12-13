@@ -698,7 +698,7 @@ test("AI Center exposes live web search and XLSX download controls, and download
   assert.match(appHtml, /id="anasAiWebSearch" type="checkbox" checked/);
   assert.match(appHtml, /id="anasAiOutputFormat"/);
   assert.match(appHtml, /value="xlsx">إنشاء ملف Excel قابل للتحميل/);
-  assert.match(appHtml, /payload=\{type:'chat',[^}]*webSearch,outputFormat,history:\(window\.ANASAIConversations/);
+  assert.match(appHtml, /payload=\{type:'chat',[^}]*webSearch,outputFormat\}/);
   assert.match(appHtml, /async function anasDownloadAiWorkbook\(data\)/);
   assert.match(appHtml, /await anasDownloadAiWorkbook\(data\.workbook\)/);
   const start = appHtml.indexOf("async function triggerAiGeneration(section)");
@@ -717,31 +717,4 @@ test("AI workbook download is an explicit user-tapped link for mobile browser re
   assert.match(appHtml, /link\.download=file\.filename/);
   assert.match(appHtml, /link\.textContent='⬇️ تنزيل ملف Excel:/);
   assert.doesNotMatch(appHtml, /await anasDownloadAiWorkbook\(data\.workbook\);\s*answer=.*تنزيله بنجاح/);
-});
-
-
-test("AI Center integrates authenticated per-user persistent conversations and bounded gateway history", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const appHtml = await readFile(resolve("index.html"), "utf8");
-  const moduleSource = await readFile(resolve("core/ai-conversations.js"), "utf8");
-  assert.match(appHtml, /src="\.\/core\/ai-conversations\.js"/);
-  assert.match(appHtml, /history:\(window\.ANASAIConversations&&typeof window\.ANASAIConversations\.history==='function'\?window\.ANASAIConversations\.history\(\):\[\]\)/);
-  assert.match(appHtml, /conversations\.ensure\(u\.uid\)/);
-  assert.match(appHtml, /conversations\.clear\(\)/);
-  assert.match(appHtml, /anasAiPersistConversation\(question,answer\)/);
-  assert.match(appHtml, /anasAiPrepareConversationForRequest\(firebaseIdToken,payload,question\)/);
-  assert.match(appHtml, /payload\.history=api\.history\(\)/);
-  assert.match(appHtml, /await api\.begin\(question\)/);
-  assert.match(appHtml, /id="anasAiConversationSelect"/);
-  assert.match(appHtml, /id="anasAiDeleteConversationBtn"/);
-  assert.match(appHtml, /renameCurrent\(\)/);
-  assert.match(moduleSource, /indexedDB\.open\(DB_NAME,1\)/);
-  assert.match(moduleSource, /key:uid\+':'\+id/);
-  assert.match(moduleSource, /MAX_MESSAGES=40/);
-  assert.match(moduleSource, /slice\(-12\)/);
-  assert.match(moduleSource, /async function record\(question,answer\)/);
-  assert.match(moduleSource, /async function begin\(question\)/);
-  assert.match(moduleSource, /async function complete\(answer\)/);
-  assert.match(moduleSource, /async function rename\(id,title\)/);
-  assert.match(moduleSource, /function clear\(\)/);
 });
