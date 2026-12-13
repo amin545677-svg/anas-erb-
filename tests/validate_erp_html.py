@@ -1544,8 +1544,10 @@ console.log('PASS: AI behavioral tests validate date fallback/deduplication, Ara
     ai_snapshot_fn = function_source("anasBuildBusinessSnapshot")
     ai_append_fn = function_source("anasAiAppendMessage")
     ai_fallback_fn = function_source("anasAiLocalFallback")
-    if not ai_ask_fn or not ai_inventory_aggregate_fn or not ai_snapshot_fn or not ai_append_fn or not ai_fallback_fn:
-        errors.append("AI payload runtime test could not locate functions: ask=" + str(bool(ai_ask_fn)) + ", inventory=" + str(bool(ai_inventory_aggregate_fn)) + ", snapshot=" + str(bool(ai_snapshot_fn)) + ", append=" + str(bool(ai_append_fn)) + ", fallback=" + str(bool(ai_fallback_fn)))
+    ai_begin_conversation_fn = function_source("anasAiBeginConversationMessage")
+    ai_persist_conversation_fn = function_source("anasAiPersistConversation")
+    if not ai_ask_fn or not ai_inventory_aggregate_fn or not ai_snapshot_fn or not ai_append_fn or not ai_fallback_fn or not ai_begin_conversation_fn or not ai_persist_conversation_fn:
+        errors.append("AI payload runtime test could not locate functions: ask=" + str(bool(ai_ask_fn)) + ", inventory=" + str(bool(ai_inventory_aggregate_fn)) + ", snapshot=" + str(bool(ai_snapshot_fn)) + ", append=" + str(bool(ai_append_fn)) + ", fallback=" + str(bool(ai_fallback_fn)) + ", begin_conversation=" + str(bool(ai_begin_conversation_fn)) + ", persist_conversation=" + str(bool(ai_persist_conversation_fn)))
     else:
         ai_payload_harness = r"""
 const vm = require('node:vm');
@@ -1602,7 +1604,7 @@ const context = {
   Number, String, Math, Array, Object, JSON, RegExp, Map, BigInt
 };
 vm.createContext(context);
-vm.runInContext(__INVENTORY_AGGREGATE_FN__ + '\n' + __SNAPSHOT_FN__ + '\n' + __APPEND_FN__ + '\n' + __FALLBACK_FN__ + '\nconst anasAiAnswerCache=new Map();\n' + __ASK_FN__, context);
+vm.runInContext(__INVENTORY_AGGREGATE_FN__ + '\n' + __SNAPSHOT_FN__ + '\n' + __APPEND_FN__ + '\n' + __FALLBACK_FN__ + '\n' + __BEGIN_CONVERSATION_FN__ + '\n' + __PERSIST_CONVERSATION_FN__ + '\nconst anasAiAnswerCache=new Map();\n' + __ASK_FN__, context);
 (async () => {
   elements.anasAiQuestion.value = 'سؤال اصطناعي دون مشاركة';
   elements.anasAiShareContext.checked = false;
@@ -1642,6 +1644,8 @@ vm.runInContext(__INVENTORY_AGGREGATE_FN__ + '\n' + __SNAPSHOT_FN__ + '\n' + __A
         ai_payload_harness = ai_payload_harness.replace("__SNAPSHOT_FN__", json.dumps(ai_snapshot_fn))
         ai_payload_harness = ai_payload_harness.replace("__APPEND_FN__", json.dumps(ai_append_fn))
         ai_payload_harness = ai_payload_harness.replace("__FALLBACK_FN__", json.dumps(ai_fallback_fn))
+        ai_payload_harness = ai_payload_harness.replace("__BEGIN_CONVERSATION_FN__", json.dumps(ai_begin_conversation_fn))
+        ai_payload_harness = ai_payload_harness.replace("__PERSIST_CONVERSATION_FN__", json.dumps(ai_persist_conversation_fn))
         ai_payload_harness = ai_payload_harness.replace("__ASK_FN__", json.dumps(ai_ask_fn))
         with tempfile.TemporaryDirectory(prefix="anas-ai-payload-") as temp:
             test_path = Path(temp) / "ai-payload.js"
