@@ -206,6 +206,7 @@ function prepareDebtCommit(m){
    try{render();}catch(_){}
   };
  }catch(error){
+  W.__ANAS_FLEET_DEBT_PREPARE_ERROR__={message:String(error?.message||error),stack:String(error?.stack||"")};
   rollbackFleetMirror();
   try{render();}catch(_){}
   throw error;
