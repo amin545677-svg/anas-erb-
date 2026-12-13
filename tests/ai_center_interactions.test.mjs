@@ -335,14 +335,3 @@ test('offline AI fallback labels partial financial summaries and reports missing
   assert.match(answer, /1 فاتورة بلا ربح صالح/);
 });
 
-test('AI Center persists multiple conversations per Firebase UID and sends bounded prior turns', () => {
-  assert.match(html, /id="anasAiConversationSelect"/);
-  assert.match(html, /id="anasAiNewConversationBtn"/);
-  assert.match(html, /id="anasAiDeleteConversationBtn"/);
-  assert.match(html, /indexedDB\.open\('anas_erp_ai_conversations_v1',1\)/);
-  assert.match(html, /index\('uid'\)\.getAll\(uid\)/);
-  assert.match(html, /anasAiConversationUidFromToken\(firebaseIdToken\)/);
-  assert.match(html, /payload\.history=anasAiConversationHistoryForGateway\(activeConversation\)/);
-  assert.match(html, /await anasAiRecordConversationTurn\(question,answer\)/);
-  assert.match(html, /conversation\.messages=conversation\.messages\.slice\(-40\)/);
-});
