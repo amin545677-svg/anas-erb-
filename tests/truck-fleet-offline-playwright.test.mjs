@@ -692,6 +692,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
      lastError:item?.lastError??item?.error??null
     })),
     unsupportedMutationMarker:safe(()=>storage?.getItem?.(unsupportedKey),null),
+    v42RuntimeState:safe(()=>window.__ANAS_V42_GET_PENDING_STATE__?.(),null),
      quarantinedOps:(()=>{let value=safe(()=>storage?.getItem?.(quarantinedKey)||[],[]);if(typeof value==="string"){try{value=JSON.parse(value);}catch{value=[];}}return Array.isArray(value)?value.map(item=>({opId:item?.opId??null,reason:item?.reason??null,collection:item?.collection??null,status:item?.status??null,operationType:item?.operation?.type??null,baseState:fleetLengths(item?.operation?.payload?.baseState),nextState:fleetLengths(item?.operation?.payload?.nextState),cloudState:fleetLengths(item?.cloudState),baseCloudDiff:diffPaths(item?.operation?.payload?.baseState,item?.cloudState)})):[];})()
    };
   },{pendingKey:MUTATION_KEYS.pending,quarantinedKey:MUTATION_KEYS.quarantined,unsupportedKey:MUTATION_KEYS.unsupported});

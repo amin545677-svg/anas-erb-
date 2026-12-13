@@ -54,6 +54,7 @@ export function installV42RuntimeWiring({
   let pendingPrepared = null;
   let durableSaveTail = Promise.resolve();
   let unsupportedLocalMutations = Boolean(storage.getItem(MUTATION_KEYS.unsupported));
+  let unsupportedMutationDiagnostic = null;
 
   function readStoredAppData() {
     const raw = storage.getItem(MUTATION_KEYS.appData);
@@ -847,6 +848,11 @@ export function installV42RuntimeWiring({
             "warehouseTransfers", "truckTrips", "returns", "trucks", "warehouses",
             "stocktakeRecords", "users", "alerts", "productCategories", "productUnits", "auditTrail", "anasFleetState"
           ].filter(key => JSON.stringify(current[key] ?? null) !== JSON.stringify(previous[key] ?? null));
+          unsupportedMutationDiagnostic = {
+            changedCollections: unsupportedBusinessCollections.slice(),
+            caisseBalanceChanged: JSON.stringify(current.caisseBalance ?? null) !== JSON.stringify(previous.caisseBalance ?? null),
+            fleetStateChanged: JSON.stringify(current.anasFleetState ?? null) !== JSON.stringify(previous.anasFleetState ?? null)
+          };
           storage.setItem(MUTATION_KEYS.unsupported, JSON.stringify({
             version: 1,
             status: "BLOCKED",
@@ -1156,6 +1162,9 @@ export function installV42RuntimeWiring({
       return {
         pendingOpId: pendingPrepared?.operation?.opId || null,
         pendingType: pendingPrepared?.operation?.type || null,
+        unsupportedLocalMutations,
+        unsupportedMutationDiagnostic,
+        unsupportedMarker: storage.getItem(MUTATION_KEYS.unsupported) || null,
         queue: Array.isArray(queue) ? queue.map(item => ({ opId: item?.opId, type: item?.type, status: item?.status, localSeq: item?.localSeq })) : []
       };
     };
