@@ -423,7 +423,7 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   // Real browser persistence: threads are partitioned by Firebase UID, and only
   // the selected thread's previous user/assistant turns are sent to the AI gateway.
   const aiRequests = [];
-  await page.route('https://ai.test/**', async route => {
+  await page.route('https://anas-erp-openai-ai.amin545677.workers.dev/**', async route => {
     if (route.request().method() === 'OPTIONS') {
       await route.fulfill({ status: 204, headers: {
         'access-control-allow-origin': '*',
@@ -445,7 +445,7 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
     Buffer.from(JSON.stringify({ sub: uid })).toString('base64url') + '.synthetic-signature';
   await page.evaluate(token => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
-    localStorage.setItem('anasErpAiGatewayUrlV1', 'https://ai.test/chat');
+    localStorage.setItem('anasErpAiGatewayUrlV1', 'https://anas-erp-openai-ai.amin545677.workers.dev');
     window.__aiConversationToken = token;
     window.anasGetAuthenticatedAiIdToken = async () => window.__aiConversationToken;
   }, tokenFor('ai-conversation-user-a'));
