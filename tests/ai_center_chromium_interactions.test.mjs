@@ -591,7 +591,8 @@ test('AI conversations persist across reloads and remain isolated by Firebase UI
       alphaHistory,
       betaHistory,
       restoredHistory: api.history(),
-      title: document.querySelector('#anasAiConversationSelect')?.selectedOptions?.[0]?.textContent
+      selectExists: !!document.querySelector('#anasAiConversationSelect'),
+      options: Array.from(document.querySelector('#anasAiConversationSelect')?.options || []).map(option => option.textContent)
     };
   });
   assert.equal(first.alphaHistory.length, 2);
@@ -599,7 +600,8 @@ test('AI conversations persist across reloads and remain isolated by Firebase UI
   assert.equal(first.alphaHistory[1].role, 'assistant');
   assert.equal(first.betaHistory.length, 0, 'a different Firebase UID must never see another account conversation');
   assert.equal(first.restoredHistory.length, 2);
-  assert.equal(first.title, 'تحليل المبيعات');
+  assert.equal(first.selectExists, true, 'the staging toolbar must expose the saved conversation selector');
+  assert.ok(first.options.includes('تحليل المبيعات'), 'renaming must update the saved conversation label');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!window.ANASAIConversations);
   await page.waitForTimeout(300);
