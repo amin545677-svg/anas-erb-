@@ -112,6 +112,7 @@ export async function buildStagingHosting(options = {}) {
   const outDir = path.resolve(options.outDir || path.join(rootDir, 'staging-site'));
   const env = options.env || process.env;
   const buildSha = String(env.ANAS_BUILD_SHA || env.GITHUB_SHA || 'local').trim().slice(0, 7);
+  if (!/^(?:[0-9a-f]{7}|local)$/i.test(buildSha)) throw new Error('Staging build SHA must be seven hexadecimal characters or local');
   const apiKey = requirePublicValue(env, 'FIREBASE_STAGING_WEB_API_KEY');
   const appId = requirePublicValue(env, 'FIREBASE_STAGING_WEB_APP_ID');
   const siteKey = typeof env.FIREBASE_STAGING_APP_CHECK_SITE_KEY === 'string'

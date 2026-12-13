@@ -96,7 +96,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
  let server,browser,context,page;
  const errors=[],consoleErrors=[],dialogMessages=[],local404s=[],externalScripts=[],mockRequests=[],snapshotTrace=[],firebaseAuthRequests=[],requestFailures=[],blockedRequests=[];
  try{
-  await buildStagingHosting({rootDir:process.cwd(),outDir:out,env:{FIREBASE_STAGING_WEB_API_KEY:"STAGING_PUBLIC_API_KEY",FIREBASE_STAGING_WEB_APP_ID:"1:123456:web:staging",GITHUB_SHA:"truck-offline-test",ANAS_BUILD_SHA:"truck-offline-test"}});
+  await buildStagingHosting({rootDir:process.cwd(),outDir:out,env:{FIREBASE_STAGING_WEB_API_KEY:"STAGING_PUBLIC_API_KEY",FIREBASE_STAGING_WEB_APP_ID:"1:123456:web:staging",GITHUB_SHA:"d3adb33fd3adb33fd3adb33fd3adb33fd3adb33f",ANAS_BUILD_SHA:"d3adb33fd3adb33fd3adb33fd3adb33fd3adb33f"}});
   server=http.createServer(staticServer(out));
   await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});
   const port=server.address().port;
@@ -238,6 +238,8 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
    mockRequests.push({method,url,status});
   });
   await page.goto("http://127.0.0.1:"+port+"/erp/",{waitUntil:"domcontentloaded",timeout:30000});
+  await page.waitForFunction(()=>document.getElementById('anas-live-status-bar')?.dataset.buildIdentityState==='verified',null,{timeout:10000});
+  assert.match(await page.locator('#anas-status-version-badge').innerText(),/^SW: r43 \\| Build SHA: d3adb33$/);
   const runtimeReady=()=>window.ANASResilientStorage?.ready()===true&&window.ANASMutationSync?.status==="installed"&&document.getElementById("anasFleetEnginePanel");
   try{
    await page.waitForFunction(runtimeReady,null,{timeout:30000});

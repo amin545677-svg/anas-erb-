@@ -343,7 +343,7 @@ test('staging-only AI conversation UI and per-account history are built without 
       env: {
         FIREBASE_STAGING_WEB_API_KEY: 'STAGING_PUBLIC_API_KEY',
         FIREBASE_STAGING_WEB_APP_ID: '1:123456:web:staging',
-        GITHUB_SHA: 'ai-conversation-test'
+        GITHUB_SHA: 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8091a'
       }
     });
     const source = await fs.readFile(path.join(rootDir, 'index.html'), 'utf8');
