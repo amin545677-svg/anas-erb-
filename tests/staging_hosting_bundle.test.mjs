@@ -334,7 +334,7 @@ test('live staging verification binds hosted ERP to the exact deployment SHA and
   ), 'live ERP must prove the Arabic POS search engine is served');
 });
 
-test('source-integrated AI conversation UI and per-account history are built into Staging', async () => {
+test('staging-only AI conversation UI and per-account history are built without changing source index.html', async () => {
   const rootDir = path.resolve('.');
   const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'anas-staging-ai-conversations-'));
   try {
@@ -349,11 +349,12 @@ test('source-integrated AI conversation UI and per-account history are built int
     const source = await fs.readFile(path.join(rootDir, 'index.html'), 'utf8');
     const built = await fs.readFile(path.join(outDir, 'erp/index.html'), 'utf8');
     const helper = await fs.readFile(path.join(outDir, 'erp/core/ai-conversations.js'), 'utf8');
-    assert.match(source, /id="anasAiConversationToolbar"/);
+    assert.doesNotMatch(source, /anasAiConversationToolbar/,
+      'canonical V42 source HTML must remain identical to the protected mainline blob');
     assert.match(built, /id="anasAiConversationToolbar"/);
-    assert.match(built, /history:\(window\.ANASAIConversations&&typeof window\.ANASAIConversations\.history==='function'/);
-    assert.match(built, /api\.uidFromToken\(token\)/);
-    assert.match(built, /تعذر تحميل سجل المحادثة المحفوظ/,
+    assert.match(built, /payload\.history=aiConversationStore\.history\(\)/);
+    assert.match(built, /aiConversationStore\.uidFromToken\(firebaseIdToken\)/);
+    assert.match(built, /تعذر استعادة سجل المحادثات من هذا الجهاز/,
       'local conversation storage failures must not prevent a cloud AI request');
     assert.match(built, /core\/ai-conversations\.js/);
     assert.match(helper, /index\('uid'\)\.getAll\(uidValue\)/);
