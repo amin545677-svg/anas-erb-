@@ -13060,8 +13060,9 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const id=crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
             const conversation={key:uid+':'+id,uid,id,title:'محادثة جديدة',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[]};
             anasAiConversations.unshift(conversation);anasAiCurrentConversationId=id;
+            const evictedConversations=anasAiConversations.slice(20);
             anasAiConversations=anasAiConversations.slice(0,20);
-            try{await anasAiWriteConversation(conversation);anasAiRenderConversationControls();anasAiRenderConversationMessages();}
+            try{for(const evicted of evictedConversations)await anasAiRemoveStoredConversation(uid,evicted.id);await anasAiWriteConversation(conversation);anasAiRenderConversationControls();anasAiRenderConversationMessages();}
             catch(error){const status=document.getElementById('anasAiOfflineFallback');if(status){status.hidden=false;status.textContent='تعذر إنشاء محادثة محفوظة: '+String(error?.message||error);}}
         }
         function anasAiSelectConversation(id){
@@ -13153,7 +13154,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');
                 const conversationUid=anasAiConversationUidFromToken(firebaseIdToken);
                 if(!conversationUid)throw new Error('تعذر قراءة هوية حساب Firebase من رمز الجلسة.');
-                try{await anasAiEnsureConversation(conversationUid);}
+                try{await anasAiEnsureConversation(conversationUid);anasAiRenderConversationMessages();}
                 catch(storageError){console.warn('ANAS AI conversation storage unavailable:',storageError);}
                 const activeConversation=anasAiCurrentConversation();
                 payload.history=anasAiConversationHistoryForGateway(activeConversation);
