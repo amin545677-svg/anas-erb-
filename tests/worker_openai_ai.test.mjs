@@ -714,6 +714,8 @@ test("AI Center integrates authenticated per-user persistent conversations and b
   assert.match(moduleSource, /MAX_MESSAGES=40/);
   assert.match(moduleSource, /slice\(-12\)/);
   assert.match(moduleSource, /async function record\(question,answer\)/);
+  assert.match(moduleSource, /async function begin\(question\)/);
+  assert.match(moduleSource, /async function complete\(answer\)/);
   assert.match(moduleSource, /async function rename\(id,title\)/);
   assert.match(moduleSource, /function clear\(\)/);
 });
