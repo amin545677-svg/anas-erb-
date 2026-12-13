@@ -710,7 +710,7 @@ test("AI Center integrates authenticated per-user persistent conversations and b
   assert.match(appHtml, /id="anasAiDeleteConversationBtn"/);
   assert.match(appHtml, /renameCurrent\(\)/);
   assert.match(moduleSource, /indexedDB\.open\(DB_NAME,1\)/);
-  assert.match(moduleSource, /key:uid\+': '\+id|key:uid\+': '\+id/);
+  assert.match(moduleSource, /key:uid\\+':'\\+id/);
   assert.match(moduleSource, /MAX_MESSAGES=40/);
   assert.match(moduleSource, /slice\(-12\)/);
   assert.match(moduleSource, /async function record\(question,answer\)/);
