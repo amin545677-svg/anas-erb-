@@ -365,3 +365,9 @@ test('staging-only AI conversation UI and per-account history are built without 
     await fs.rm(outDir, { recursive: true, force: true });
   }
 });
+
+test('staging debt rollback preserves the monotonic local mutation sequence high-water mark', async () => {
+  const builder = await fs.readFile(new URL('../scripts/build-staging-hosting.mjs', import.meta.url), 'utf8');
+  assert.match(builder, /debtRollbackSequenceHighWater/);
+  assert.match(builder, /anasLocalMutationSequence = Math\.max\(Number\(AppData\.anasLocalMutationSequence\) \|\| 0, debtRollbackSequenceHighWater\)/);
+});

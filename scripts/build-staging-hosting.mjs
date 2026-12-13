@@ -511,7 +511,10 @@ export async function buildStagingHosting(options = {}) {
     "                if (typeof window.__ANAS_FLEET_DEBT_ROLLBACK__ === 'function') {\n" +
     "                    try { window.__ANAS_FLEET_DEBT_ROLLBACK__(); } finally { window.__ANAS_FLEET_DEBT_ROLLBACK__ = null; }\n" +
     "                }\n" +
-    "                AppData = restoreDebtObjectGraph(debtRollbackOriginalRoot, debtRollbackSnapshot);\n                window.AppData = AppData;\n" +
+    "                const debtRollbackSequenceHighWater = Math.max(Number(AppData?.anasLocalMutationSequence) || 0, Number(window.AppData?.anasLocalMutationSequence) || 0);\n" +
+    "                AppData = restoreDebtObjectGraph(debtRollbackOriginalRoot, debtRollbackSnapshot);\n" +
+    "                if (AppData && typeof AppData === 'object') AppData.anasLocalMutationSequence = Math.max(Number(AppData.anasLocalMutationSequence) || 0, debtRollbackSequenceHighWater);\n" +
+    "                window.AppData = AppData;\n" +
     "                const debtPendingStorage = window.ANASResilientStorage;\n" +
     "                if (debtPendingStorage && typeof debtPendingStorage.getItem === 'function' && typeof debtPendingStorage.setItem === 'function') {\n" +
     "                    const debtPendingRows = debtPendingStorage.getItem('ANAS_PENDING_MUTATIONS_V1') || [];\n" +
