@@ -706,6 +706,9 @@ test("AI Center integrates authenticated per-user persistent conversations and b
   assert.match(appHtml, /conversations\.ensure\(u\.uid\)/);
   assert.match(appHtml, /conversations\.clear\(\)/);
   assert.match(appHtml, /anasAiPersistConversation\(question,answer\)/);
+  assert.match(appHtml, /anasAiPrepareConversationForRequest\(firebaseIdToken,payload,question\)/);
+  assert.match(appHtml, /payload\.history=api\.history\(\)/);
+  assert.match(appHtml, /await api\.begin\(question\)/);
   assert.match(appHtml, /id="anasAiConversationSelect"/);
   assert.match(appHtml, /id="anasAiDeleteConversationBtn"/);
   assert.match(appHtml, /renameCurrent\(\)/);
