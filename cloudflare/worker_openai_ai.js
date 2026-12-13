@@ -7,6 +7,8 @@
  * a JSON response with a "text" field. This Worker preserves that contract.
  */
 const MAX_BODY_BYTES = 120 * 1024;
+const DEFAULT_UPSTREAM_TIMEOUT_MS = 40000;
+const MAX_UPSTREAM_TIMEOUT_MS = 60000;
 const MAX_BUSINESS_DATA_CHARS = 30000;
 const DEFAULT_ORIGINS = "https://amin545677-svg.github.io,https://anas-erp-staging-a25e1.web.app,https://anas-erp-staging-a25e1.firebaseapp.com";
 const DEFAULT_MODEL = "gpt-4.1-mini";
@@ -282,6 +284,16 @@ export default {
       : question;
 
     let upstream;
+    let upstreamTimedOut = false;
+    const upstreamController = new AbortController();
+    const configuredTimeout = Number(env.AI_UPSTREAM_TIMEOUT_MS);
+    const upstreamTimeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout > 0
+      ? Math.max(1000, Math.min(configuredTimeout, MAX_UPSTREAM_TIMEOUT_MS))
+      : DEFAULT_UPSTREAM_TIMEOUT_MS;
+    const upstreamTimer = setTimeout(() => {
+      upstreamTimedOut = true;
+      upstreamController.abort();
+    }, upstreamTimeoutMs);
     try {
       const openAiPayload = {
         model: webSearch ? (env.OPENAI_WEB_SEARCH_MODEL || DEFAULT_WEB_SEARCH_MODEL) : (env.OPENAI_MODEL || DEFAULT_MODEL),
@@ -309,9 +321,14 @@ export default {
           "Authorization": "Bearer " + env.OPENAI_API_KEY,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify(openAiPayload)
+        body: JSON.stringify(openAiPayload),
+        signal: upstreamController.signal
       });
     } catch (_) {
+      clearTimeout(upstreamTimer);
+      if (upstreamTimedOut) {
+        return json({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
+      }
       return json({ error: "Could not reach the OpenAI API. Check Worker network access and configuration." }, 502, origin);
     }
 
@@ -319,13 +336,21 @@ export default {
       if (!upstream.ok) {
         let errorText = "";
         try { errorText = await upstream.text(); }
-        catch (_) { return json({ error: "The AI provider returned an unreadable error response. Retry shortly." }, 502, origin); }
+        catch (_) {
+          clearTimeout(upstreamTimer);
+          if (upstreamTimedOut) return json({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
+          return json({ error: "The AI provider returned an unreadable error response. Retry shortly." }, 502, origin);
+        }
+        clearTimeout(upstreamTimer);
         let errorData = {};
         try { errorData = JSON.parse(errorText); } catch (_) {}
         const apiMessage = errorData.error && errorData.error.message;
         return json({ error: "OpenAI API request failed (HTTP " + upstream.status + "). " + cleanText(apiMessage || "Check API key, billing, permissions, and model availability.", 500) }, upstream.status === 429 ? 429 : 502, origin);
       }
-      if (!upstream.body) return json({ error: "The AI service did not provide a streaming response." }, 502, origin);
+      if (!upstream.body) {
+        clearTimeout(upstreamTimer);
+        return json({ error: "The AI service did not provide a streaming response." }, 502, origin);
+      }
       const encoder = new TextEncoder();
       const decoder = new TextDecoder();
       let carry = "";
@@ -364,6 +389,7 @@ export default {
           for (const eventText of events) consumeEvent(eventText, controller);
         },
         flush(controller) {
+          clearTimeout(upstreamTimer);
           carry += decoder.decode();
           if (carry.trim()) consumeEvent(carry, controller);
           if (!terminalSent) {
@@ -386,8 +412,11 @@ export default {
     let upstreamText = "";
     try { upstreamText = await upstream.text(); }
     catch (_) {
+      clearTimeout(upstreamTimer);
+      if (upstreamTimedOut) return json({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
       return json({ error: "The AI provider connection ended before a complete response arrived. Check Worker network access and retry." }, 502, origin);
     }
+    clearTimeout(upstreamTimer);
     let result;
     try { result = JSON.parse(upstreamText); }
     catch (_) { result = {}; }

@@ -89,6 +89,24 @@ test("preflight rejects untrusted origins without reflecting them", async () => 
 });
 
 
+test("OpenAI upstream request has a bounded timeout and returns HTTP 504", async () => {
+  const oldFetch = globalThis.fetch;
+  installFetch(async (_url, init) => new Promise((_resolve, reject) => {
+    assert.ok(init.signal instanceof AbortSignal, "the upstream request must receive an AbortSignal");
+    init.signal.addEventListener("abort", () => reject(new DOMException("upstream timeout", "AbortError")), { once: true });
+  }));
+  try {
+    const response = await worker.fetch(request("/", {
+      method: "POST", origin: allowedOrigin, body: { message: "اختبار مهلة المزود" }
+    }), { ...testEnv(), AI_UPSTREAM_TIMEOUT_MS: 1000 });
+    assert.equal(response.status, 504);
+    assert.match((await response.json()).error, /timed out/i);
+    assert.equal(response.headers.get("Access-Control-Allow-Origin"), allowedOrigin);
+  } finally {
+    globalThis.fetch = oldFetch;
+  }
+});
+
 test("interrupted OpenAI response returns a readable CORS-enabled 502 instead of an unhandled Worker failure", async () => {
   const oldFetch = globalThis.fetch;
   installFetch(async () => new Response(new ReadableStream({
