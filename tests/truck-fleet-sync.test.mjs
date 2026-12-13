@@ -294,3 +294,45 @@ test("fleet stock and mirrored audit rows share one rollback-protected durable s
  const source=readFileSync(new URL("../fleet/truck-runtime.mjs",import.meta.url),"utf8");
  assert.match(source,/const before=structuredClone\(d\);[\s\S]*?mirror\(d,s\);[\s\S]*?W\.saveDB\(\)!==true[\s\S]*?W\.saveDBDurably\(\)!==true[\s\S]*?restoreFleetAppData\(d,before\)/);
 });
+
+test("fleet debt collection rebases when cloud and local debt use equivalent numeric representations", () => {
+  let base = initial();
+  base = openTrip(base, { tripId: "TRIP-DEBT-CURRENCY", truckId: "T1", driverId: "driver-1" }, "open-debt-currency").state;
+  base = loadTrip(base, "TRIP-DEBT-CURRENCY", [{ productId: "P1", quantity: "100" }], "load-debt-currency").state;
+  const next = structuredClone(base);
+  next.trips[0].debtPayments = ["DEBT-RECEIPT-1"];
+  const customerBefore = { id: "C1", name: "Customer", credit_limit: 100, debt: "20.00" };
+  const customerAfter = { ...customerBefore, debt: 10, ledgerVersion: 2 };
+  const saleCash = { id: "SALE-CASH-1", type: "add", amount: 10, referenceType: "sales_invoice", referenceId: "INV-1" };
+  const debtCash = { id: "DEBT-RECEIPT-1", type: "add", amount: 10, referenceType: "customer_debt", referenceId: "C1" };
+  const collectionDeltas = {
+    customers: { before: [customerBefore], after: [customerAfter] },
+    cashMovements: { before: [saleCash], after: [saleCash, debtCash] }
+  };
+  const operation = op(base, next, "fleet-debt-currency", "driver-1", {
+    collectionDeltas,
+    caisseBalanceDelta: { before: 110, after: 120 }
+  });
+  const snapshot = {
+    ...cloud(),
+    products: [{ id: "P1", stock: "150.000", warehouseStock: { "شاحنة 123": "100.000" } }],
+    warehouses: [{ id: "wh-mobile-123", name: "شاحنة 123", type: "mobile", status: "active", assigned_user_id: "driver-1" }],
+    customers: [{ ...customerBefore, debt: 20 }],
+    cashMovements: [saleCash],
+    caisseBalance: 110,
+    anasFleetState: encode(base),
+    appliedOpIds: []
+  };
+  const result = reconcilePendingMutations(snapshot, [{ ...operation, status: "PENDING", localSeq: 1 }]);
+  assert.deepEqual(result.review, []);
+  assert.equal(result.snapshot.customers[0].debt, 10);
+  assert.equal(result.snapshot.customers[0].ledgerVersion, 2);
+  assert.equal(result.snapshot.cashMovements.filter(row => row.referenceType === "customer_debt").length, 1);
+  assert.equal(result.snapshot.caisseBalance, 120);
+  assert.deepEqual(result.snapshot.anasFleetState.trips[0].debtPayments, ["DEBT-RECEIPT-1"]);
+
+  const unsafeSnapshot = { ...snapshot, customers: [{ ...snapshot.customers[0], credit_limit: 101 }] };
+  const unsafe = reconcilePendingMutations(unsafeSnapshot, [{ ...operation, status: "PENDING", localSeq: 1 }]);
+  assert.equal(unsafe.review[0]?.reason, "TRUCK_FLEET_COLLECTION_CONFLICT",
+    "only debt currency representation may be normalized; unrelated customer edits must remain conflicts");
+});

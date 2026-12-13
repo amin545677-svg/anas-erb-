@@ -535,8 +535,39 @@ export function reconcilePendingMutations(cloudSnapshot, pendingMutations) {
         }
         const cloudRows = targetSnapshot[key] ?? null;
         const beforeValue = delta.before ?? null, afterValue = delta.after ?? null;
-        if (hash(cloudRows) === hash(afterValue)) continue;
-        if (hash(cloudRows) !== hash(beforeValue)) {
+        const customerRowsEquivalent = (left, right) => {
+          if (left === null || right === null) return left === right;
+          if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+          const indexRows = rows => {
+            const map = new Map();
+            for (const row of rows) {
+              const id = row?.id;
+              if (id == null || String(id).trim() === "" || map.has(String(id))) return null;
+              map.set(String(id), row);
+            }
+            return map;
+          };
+          const leftRows = indexRows(left), rightRows = indexRows(right);
+          if (!leftRows || !rightRows || leftRows.size !== rightRows.size) return false;
+          for (const [id, leftRow] of leftRows) {
+            const rightRow = rightRows.get(id);
+            if (!rightRow) return false;
+            const leftDebt = moneyCents(leftRow.debt ?? 0);
+            const rightDebt = moneyCents(rightRow.debt ?? 0);
+            if (leftDebt === null || rightDebt === null || leftDebt !== rightDebt) return false;
+            const normalizedLeft = structuredClone(leftRow);
+            const normalizedRight = structuredClone(rightRow);
+            delete normalizedLeft.debt;
+            delete normalizedRight.debt;
+            if (hash(normalizedLeft) !== hash(normalizedRight)) return false;
+          }
+          return true;
+        };
+        const matchesCollectionValue = value =>
+          hash(cloudRows) === hash(value) ||
+          (key === "customers" && customerRowsEquivalent(cloudRows, value));
+        if (matchesCollectionValue(afterValue)) continue;
+        if (!matchesCollectionValue(beforeValue)) {
           review.push({opId:op.opId,reason:"TRUCK_FLEET_COLLECTION_CONFLICT",collection:key,
             cloudValue:structuredClone(cloudRows),baseValue:structuredClone(beforeValue),
             localValue:structuredClone(afterValue),operation:op});
