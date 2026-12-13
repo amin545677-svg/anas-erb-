@@ -1559,3 +1559,51 @@ test("runtime wiring coalesces duplicate fleet captures when only generated audi
   assert.ok(statuses.some(item => item.code === "V42_DUPLICATE_FLEET_OPERATION_COALESCED"));
   assert.equal(installer.uninstall(), true);
 });
+
+test("runtime wiring persists explicit debt rollback snapshots without creating unsupported customer mutations", () => {
+  const initial = fixture();
+  const storage = new MemoryStorage({
+    [MUTATION_KEYS.appData]: JSON.stringify(initial),
+    [MUTATION_KEYS.pending]: "[]",
+    [MUTATION_KEYS.rescue]: "null",
+    [MUTATION_KEYS.quarantined]: "[]",
+    [MUTATION_KEYS.revision]: "0"
+  });
+  const context = {
+    AppData: structuredClone(initial),
+    saveDB: () => {
+      storage.setItem(MUTATION_KEYS.appData, JSON.stringify(context.AppData));
+      return true;
+    },
+    saveDBDurably: async () => true
+  };
+  const windowObject = { __ANAS_DEBT_ROLLBACK_IN_PROGRESS__: true };
+  const orchestrator = createMutationQueueOrchestrator({
+    storage,
+    pullCloud: async () => ({ data: structuredClone(initial), revision: 1 }),
+    pushCloud: async () => ({ status: 200, revision: 2 })
+  });
+  const installer = installV42RuntimeWiring({
+    windowObject, storage, orchestrator,
+    getAppData: () => context.AppData,
+    setAppData: value => { context.AppData = value; },
+    getSaveDB: () => context.saveDB,
+    setSaveDB: fn => { context.saveDB = fn; },
+    getSaveDBDurably: () => context.saveDBDurably,
+    setSaveDBDurably: fn => { context.saveDBDurably = fn; },
+    mapMutation: () => null,
+    uuid: () => "debt-rollback-snapshot",
+    now: () => new Date("2026-12-13T00:00:00.000Z"),
+    onStatus: () => {}
+  });
+  installer.install();
+  context.AppData.customers[0].debt = 25000;
+  assert.equal(context.saveDB(), true, "rollback snapshot must still be durably writable");
+  assert.equal(storage.json(MUTATION_KEYS.appData).customers[0].debt, 25000);
+  assert.deepEqual(storage.json(MUTATION_KEYS.pending), [],
+    "rollback persistence must not create a replay operation");
+  assert.equal(storage.getItem(MUTATION_KEYS.unsupported), null,
+    "rollback persistence must not set the unsupported-mutation block");
+  assert.equal(windowObject.__ANAS_V42_GET_PENDING_STATE__().unsupportedLocalMutations, false);
+  installer.uninstall();
+});

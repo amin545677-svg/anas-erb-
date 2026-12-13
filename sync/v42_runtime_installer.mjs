@@ -782,8 +782,8 @@ export function installV42RuntimeWiring({
   }
 
   function wrappedSaveDB(...args) {
-    // A snapshot persisted by reconciliation is not a new local business mutation.
-    if (isReconcilingWrite) {
+    // Reconciliation and explicit debt rollback persist restored snapshots; neither is a new business mutation.
+    if (isReconcilingWrite || windowObject.__ANAS_DEBT_ROLLBACK_IN_PROGRESS__ === true) {
       const saved = originalSaveDB.apply(this, args);
       if (saved === true) lastSnapshot = structuredClone(getAppData());
       return saved;
