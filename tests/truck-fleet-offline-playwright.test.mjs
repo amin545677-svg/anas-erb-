@@ -276,6 +276,8 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   if(!(await page.evaluate(()=>!!navigator.serviceWorker?.controller)))await page.reload({waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>!!navigator.serviceWorker?.controller&&window.ANASResilientStorage?.ready()===true&&window.ANASMutationSync?.status==="installed"&&document.getElementById("anasFleetEnginePanel"),null,{timeout:30000});
   await page.evaluate(()=>{window.__ANAS_SET_APP_DATA__(window.__ANAS_GET_APP_DATA__());});
+  const logSyncSafetyState=async label=>console.log("[truck-offline] sync safety "+label,JSON.stringify(await page.evaluate(()=>({marker:window.ANASResilientStorage?.getItem("ANAS_UNSUPPORTED_LOCAL_MUTATIONS_V1")??null,runtime:window.__ANAS_V42_GET_PENDING_STATE__?.()??null,queue:(window.ANASResilientStorage?.getItem("ANAS_PENDING_MUTATIONS_V1")||[]).map(x=>({type:x.type,status:x.status,seq:x.localSeq}))}))));
+  await logSyncSafetyState("after-boot");
   if(postCount===0)serverSnapshot=await page.evaluate(()=>JSON.stringify(AppData));
   await page.evaluate(()=>openView("trucks"));
   await page.locator("#fleetPlate").fill("12345-31");
@@ -287,6 +289,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   await page.locator("#fleetQty").fill("100");
   await page.locator("[data-fleet='add']").click();
   await page.locator("[data-fleet='load']").click();
+  await logSyncSafetyState("after-load-click");
   // Stock is mirrored synchronously before durable storage acknowledges the load.
   // Wait for the completion message before starting another fleet action.
   await page.waitForFunction(()=>
@@ -361,6 +364,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   await page.waitForFunction(()=>AppData.anasFleetState?.trips?.some(t=>t.sales?.some(s=>s.invoiceId)),null,{timeout:15000});
   const customerDebtAfterPosSale=await page.evaluate(()=>Number(AppData.customers.find(x=>String(x.id)==="C1")?.debt));
   assert.equal(customerDebtAfterPosSale,20,"a fully paid cash invoice without a selected customer must not change C1 debt");
+  const v42PendingAfterPos=await page.evaluate  await logSyncSafetyState("after-pos");
   const v42PendingAfterPos=await page.evaluate(()=>window.__ANAS_V42_GET_PENDING_STATE__?.()||null);
   console.log("[truck-offline] V42 pending state after POS:",JSON.stringify(v42PendingAfterPos));
   const debtRollbackBefore=await page.evaluate(({pendingKey})=>{
@@ -412,6 +416,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   });
   console.log("[truck-offline] debt rollback reference diagnostics:",JSON.stringify(debtRollbackReferenceDiagnostics));
   assert.equal(Object.values(debtRollbackReferenceDiagnostics).every(value=>Array.isArray(value)?value.every(Boolean):value),true,"deep rollback reference identity diagnostics: "+JSON.stringify(debtRollbackReferenceDiagnostics));
+  const debtSaveCountsBefore=await page.evaluate  await logSyncSafetyState("before-debt-commit");
   const debtSaveCountsBefore=await page.evaluate(()=>({saveDB:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.saveDBCalls,durable:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.calls}));
   await page.evaluate(async()=>{await collectCustDebt("C1");});
   const debtSaveCountsAfter=await page.evaluate(()=>({saveDB:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.saveDBCalls,durable:window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__.calls}));
@@ -419,6 +424,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   assert.equal(debtSaveCountsAfter.durable-debtSaveCountsBefore.durable,1,"truck debt collection must perform exactly one durable save for the public and fleet ledgers");
   await page.waitForFunction(()=>AppData.cashMovements.some(x=>x.referenceType==="customer_debt"),null,{timeout:15000});
   await page.waitForFunction(()=>AppData.anasFleetState.trips.some(t=>t.debtPayments?.length),null,{timeout:15000});
+  const firebaseAuthBeforeReload=await page.evaluate  await logSyncSafetyState("after-debt-commit");
   const firebaseAuthBeforeReload=await page.evaluate(async()=>{
    const token=await window.anasGetFirebaseIdToken(8000);
    const auth=window.firebase?.auth?.();
@@ -437,6 +443,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   });
   assert.deepEqual(firebaseAuthAfterReload,{uid:"playwright-anonymous-user",tokenPresent:true},
    "Firebase LOCAL persistence must restore currentUser and its ID token after the offline hard reload without a network sign-in");
+  const localProof=await page.evaluate  await logSyncSafetyState("after-hard-reload");
   const localProof=await page.evaluate(({pendingKey})=>{
    const storage=window.ANASResilientStorage,s=storage.getCommittedSnapshot(),q=storage.getItem(pendingKey)||[];
    const invoice=s.invoices.find(x=>String(x.warehouse||"").startsWith("شاحنة "));
