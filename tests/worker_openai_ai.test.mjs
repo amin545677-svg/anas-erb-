@@ -202,6 +202,29 @@ test("successful request returns only the expected answer contract", async () =>
   }
 });
 
+test("AI gateway explicitly treats browser-supplied ERP summaries as unverified client input", async () => {
+  const oldFetch = globalThis.fetch;
+  let sentPayload = null;
+  installFetch(async (_url, init) => {
+    sentPayload = JSON.parse(init.body);
+    return new Response(JSON.stringify({
+      output: [{ type: "message", content: [{ type: "output_text", text: "تم تحليل الملخص المقدم." }] }]
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  });
+  try {
+    const response = await worker.fetch(request("/", {
+      method: "POST", origin: allowedOrigin,
+      body: { message: "حلل الملخص", businessData: { salesDZD: 1200 } }
+    }), testEnv());
+    assert.equal(response.status, 200);
+    assert.match(sentPayload.instructions, /مصدره متصفح المستخدم وليس قراءة موثقة من قاعدة بيانات الخادم/);
+    assert.match(sentPayload.instructions, /لا تستنتج صلاحيات المستخدم/);
+    assert.match(sentPayload.instructions, /لم تجلبه من قاعدة البيانات/);
+  } finally {
+    globalThis.fetch = oldFetch;
+  }
+});
+
 test("streaming requests forward text deltas as server-sent events", async () => {
   const oldFetch = globalThis.fetch;
   installFetch(async (url, init) => {
