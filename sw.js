@@ -14,6 +14,7 @@ const CORE = [
   './storage/android-resilient-storage.js',
   './core/ai-operations-engine.js',
   './core/ai-hybrid-engine.js',
+  './core/ai-conversations.js',
   './core/pos-quick-sale-transaction-bridge.js',
   './micro-pos-core.js',
   './pos/micro-pos-engine.mjs',

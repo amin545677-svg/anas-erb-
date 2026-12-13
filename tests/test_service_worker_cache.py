@@ -31,6 +31,10 @@ class ServiceWorkerCacheRegressionTests(unittest.TestCase):
         self.assertIn("caches.open(CACHE).then(cache => cache.match(request))", core)
         self.assertLess(core.index("fetch(request)"), core.index(".catch("))
 
+    def test_staging_ai_conversation_helper_is_in_offline_core_shell(self):
+        self.assertIn("'./core/ai-conversations.js'", SOURCE)
+        self.assertIn("const DB_NAME='anas_erp_ai_conversations_v1'", (ROOT / "core" / "ai-conversations.js").read_text(encoding="utf-8"))
+
     def test_reverse_ledger_runtime_is_in_offline_core_shell(self):
         self.assertIn("'./reverse-ledger/reverse-ledger.js'", SOURCE)
         self.assertIn("new URL(path, self.location.href)", SOURCE)
