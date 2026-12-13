@@ -87,20 +87,15 @@ function renderMessages(){
  }
 }
 async function createInternal(){
+ if(items.length>=MAX_CONVERSATIONS){
+  status('بلغت الحد الأقصى لعدد المحادثات ('+MAX_CONVERSATIONS+'). لم تُحذف أي محادثة تلقائياً؛ احذف محادثة يدوياً إذا أردت إنشاء واحدة جديدة.');
+  return null;
+ }
  const id=randomId(),now=new Date().toISOString();
  const conversation={key:uid+':'+id,uid,id,title:'محادثة جديدة',createdAt:now,updatedAt:now,messages:[]};
- // Persist the replacement before pruning old records. A failed write must
- // never delete a previously saved conversation.
  await put(conversation);
- const nextItems=[conversation,...items.filter(item=>item.id!==id)];
- const evicted=nextItems.slice(MAX_CONVERSATIONS);
- items=nextItems.slice(0,MAX_CONVERSATIONS);currentId=id;
- renderControls();renderMessages();
- for(const old of evicted){
-  try{await remove(uid,old.id);}
-  catch(error){status('تم إنشاء المحادثة، لكن تعذر تنظيف محادثة قديمة من التخزين: '+String(error?.message||error));}
- }
- return conversation;
+ items.unshift(conversation);currentId=id;
+ renderControls();renderMessages();return conversation;
 }
 async function ensure(uidValue){
  if(typeof uidValue!=='string'||!uidValue||uidValue.length>128)throw new Error('هوية حساب Firebase غير صالحة.');
@@ -111,7 +106,7 @@ async function ensure(uidValue){
   const stored=await list(uidValue);
   const nextItems=stored.filter(item=>item&&item.uid===uidValue&&typeof item.id==='string'&&Array.isArray(item.messages))
    .map(item=>({...item,messages:item.messages.filter(message=>message&&['user','assistant'].includes(message.role)&&typeof message.content==='string').slice(-MAX_MESSAGES)}))
-   .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,MAX_CONVERSATIONS);
+   .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
   uid=uidValue;items=nextItems;currentId=items[0]?.id||'';
  }
  if(!current())await createInternal();

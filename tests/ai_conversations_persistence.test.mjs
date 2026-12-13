@@ -8,20 +8,19 @@ const end = source.indexOf("\nasync function ensure", start);
 assert.notEqual(start, -1, "createInternal must exist");
 assert.ok(end > start, "createInternal must have a stable function boundary");
 const createInternal = source.slice(start, end);
+const ensureStart = source.indexOf("async function ensure");
+const ensureEnd = source.indexOf("\nfunction history", ensureStart);
+const ensure = source.slice(ensureStart, ensureEnd);
 
-test("persists a new conversation before pruning previously saved conversations", () => {
-  const persist = createInternal.indexOf("await put(conversation)");
-  const prepareEviction = createInternal.indexOf("const nextItems=");
-  const evict = createInternal.indexOf("await remove(uid,old.id)");
-  assert.ok(persist >= 0, "new conversation must be persisted");
-  assert.ok(prepareEviction > persist, "eviction planning must happen after successful persistence");
-  assert.ok(evict > prepareEviction, "old records must only be removed after the new record is persisted");
+test("conversation cap refuses new creation without deleting previously saved conversations", () => {
+  assert.match(createInternal, /if\(items\.length>=MAX_CONVERSATIONS\)/);
+  assert.match(createInternal, /لم تُحذف أي محادثة تلقائياً/);
+  assert.match(createInternal, /return null/);
+  assert.doesNotMatch(createInternal, /await remove\(/);
+  assert.doesNotMatch(createInternal, /const evicted=/);
 });
 
-test("a failed old-record cleanup cannot invalidate the newly persisted conversation", () => {
-  const persist = createInternal.indexOf("await put(conversation)");
-  const cleanup = createInternal.indexOf("try{await remove(uid,old.id);}");
-  const cleanupCatch = createInternal.indexOf("catch(error){status(", cleanup);
-  assert.ok(cleanup > persist, "cleanup must follow the new conversation write");
-  assert.ok(cleanupCatch > cleanup, "cleanup errors must be caught and reported without rejecting creation");
+test("restoring an account does not hide older persisted conversations beyond the creation cap", () => {
+  assert.match(ensure, /\.sort\(\(a,b\)=>String\(b\.updatedAt\|\|''\)\.localeCompare\(String\(a\.updatedAt\|\|''\)\)\);/);
+  assert.doesNotMatch(ensure, /slice\(0,MAX_CONVERSATIONS\)/);
 });
