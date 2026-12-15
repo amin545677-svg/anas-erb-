@@ -11,6 +11,14 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function() {
   const RETURN_TYPES = Object.freeze(['SALE_RETURN', 'PURCHASE_RETURN', 'INVOICE_CANCEL']);
   const PARTY_TYPES = Object.freeze(['customer', 'supplier']);
+  function isEligibleInvoiceForReturn(invoice) {
+    if (!invoice || typeof invoice !== 'object' || Array.isArray(invoice) ||
+        invoice.approved === false || invoice.isApproved === false || invoice.posted === false ||
+        invoice.financiallyPosted === false || invoice.cancelled || invoice.isCancelled || invoice.reversed ||
+        invoice.importedHistorical === true) return false;
+    const status = String(invoice.status || '').trim().toLowerCase();
+    return !['cancelled','canceled','void','voided','draft','pending','awaiting_approval','unconfirmed','rejected'].includes(status);
+  }
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const identifier = (v, label) => {
     if ((typeof v !== 'string' && typeof v !== 'number') || !String(v).trim() || String(v).length > 160)
@@ -706,6 +714,7 @@
     if (invoiceRows.length !== 1) throw new Error('original invoice is missing or ambiguous');
     const invoice = invoiceRows[0].row;
     if (invoice.status === 'CANCELLED') throw new Error('invoice is already cancelled');
+    if (!isEligibleInvoiceForReturn(invoice)) throw new Error('invoice is not approved, posted, or eligible for return');
     validateReverseLedgerParity(state);
 
     const total = currencyToCentimes(invoice.total, 'original invoice total');
@@ -1163,7 +1172,7 @@
   return Object.freeze({
     ensureCollections, makeClientMovement, makeSettlementAllocation, makeReturnDocument, readLegacyInvoiceForLedgerV2,
     sealClientMovement, sealSettlementAllocation, sealReturnDocument,
-    computeReturnableMicroUnits, validateSettlementAllocations, validateClientMovements,
+    computeReturnableMicroUnits, isEligibleInvoiceForReturn, validateSettlementAllocations, validateClientMovements,
     validateReturns, validateReverseLedgerParity, executeReturnTransaction, executeSaleReturn, executePurchaseReturn, executeInvoiceCancellation, previewReturnTransaction, originalInvoiceItems, appendUnique, RETURN_TYPES, PARTY_TYPES
   });
 });

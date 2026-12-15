@@ -61,11 +61,16 @@ async function waitForLocalAppData(maxWaitMs = 12000) {
 }
 function invoiceRows(mode) {
   const data = appData();
-  if (mode === 'SALE_RETURN') return (Array.isArray(data.invoices) ? data.invoices : []).map(row => ({ row, type: 'sales_invoice' }));
-  if (mode === 'PURCHASE_RETURN') return (Array.isArray(data.purchases) ? data.purchases : []).map(row => ({ row, type: 'purchase_invoice' }));
+  const engine = window.ANASReverseLedger;
+  const eligible = row => !!row && !!engine && typeof engine.isEligibleInvoiceForReturn === 'function' &&
+    engine.isEligibleInvoiceForReturn(row);
+  if (mode === 'SALE_RETURN') return (Array.isArray(data.invoices) ? data.invoices : [])
+    .filter(eligible).map(row => ({ row, type: 'sales_invoice' }));
+  if (mode === 'PURCHASE_RETURN') return (Array.isArray(data.purchases) ? data.purchases : [])
+    .filter(eligible).map(row => ({ row, type: 'purchase_invoice' }));
   return [
-    ...(Array.isArray(data.invoices) ? data.invoices.map(row => ({ row, type: 'sales_invoice' })) : []),
-    ...(Array.isArray(data.purchases) ? data.purchases.map(row => ({ row, type: 'purchase_invoice' })) : [])
+    ...(Array.isArray(data.invoices) ? data.invoices.filter(eligible).map(row => ({ row, type: 'sales_invoice' })) : []),
+    ...(Array.isArray(data.purchases) ? data.purchases.filter(eligible).map(row => ({ row, type: 'purchase_invoice' })) : [])
   ];
 }
 function invoiceItems(invoice, type) {

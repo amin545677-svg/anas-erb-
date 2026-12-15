@@ -1,6 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const R = require('../reverse-ledger/reverse-ledger.js');
 
 test('initializes new collections without rewriting legacy records', () => {
@@ -248,6 +249,35 @@ function purchaseReturnState(stock=3) {
   clientMovements:[],supplierMovements:[{id:'SUP-PUR-RET',supplierId:'SUP-RET',type:'purchase',amount:0.30,referenceType:'purchase_invoice',referenceId:'PUR-RET'}],
   settlementAllocations:[],returns:[],customerCreditMovements:[],caisseBalance:1,currentUser:{id:'U-RET'}};
 }
+
+
+test('return engine rejects unposted invoices and the modal filters them before selection', () => {
+ const valid = saleReturnState();
+ assert.equal(R.isEligibleInvoiceForReturn(valid.invoices[0]), true);
+ const invalidStatuses = ['DRAFT','PENDING','AWAITING_APPROVAL','UNCONFIRMED','CANCELLED','CANCELED','VOID','VOIDED','REJECTED'];
+ for (const status of invalidStatuses) {
+  const state = saleReturnState();
+  state.invoices[0].status = status;
+  const before = JSON.stringify(state);
+  assert.equal(R.isEligibleInvoiceForReturn(state.invoices[0]), false, status + ' must not be returnable');
+  assert.throws(() => R.executeReturnTransaction(state, {
+   originalInvoiceType:'sales_invoice', returnType:'SALE_RETURN', invoiceId:'INV-RET',
+   items:[{productId:'P-RET',quantity:'1'}], settlementMode:'cash', reason:'invalid invoice status'
+  }, {createId:()=> 'RET-INVALID-' + status, persist:()=>true}), /not approved|already cancelled/);
+  assert.equal(JSON.stringify(state), before, status + ' rejection must preserve every source record');
+ }
+ for (const flag of ['approved','isApproved','posted','financiallyPosted','cancelled','isCancelled','reversed','importedHistorical']) {
+  const state = saleReturnState();
+  state.invoices[0][flag] = ['approved','isApproved','posted','financiallyPosted'].includes(flag) ? false : true;
+  assert.equal(R.isEligibleInvoiceForReturn(state.invoices[0]), false, flag + ' must fail closed');
+ }
+ const modal = fs.readFileSync(require.resolve('../reverse-ledger/reverse-ledger-modal.js'), 'utf8');
+ const start = modal.indexOf('function invoiceRows(mode)');
+ const end = modal.indexOf('\nfunction invoiceItems', start);
+ assert.ok(start >= 0 && end > start, 'return modal invoice selector must be isolatable');
+ assert.match(modal.slice(start, end), /filter\(eligible\)/,
+   'return modal must hide invoices rejected by the canonical engine eligibility gate');
+});
 
 test('atomic sale return reduces invoice debt first and returns stock with exact micro-units', () => {
  const state=saleReturnState();
