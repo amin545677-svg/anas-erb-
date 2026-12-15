@@ -157,3 +157,27 @@ test("explains incomplete business metrics and unavailable cash balance instead 
     assert.equal(openAiPayload.store, false);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test("rejects valid JSON values that are not request objects with a controlled 400", async () => {
+  const originalFetch = globalThis.fetch;
+  let upstreamCalls = 0;
+  globalThis.fetch = async () => { upstreamCalls++; throw new Error("upstream must not be called"); };
+  try {
+    for (const raw of ["null", "[]", '"text"', "42", "true"]) {
+      const response = await worker.fetch(new Request("https://worker.test/", {
+        method: "POST",
+        headers: {
+          Origin: "https://amin545677-svg.github.io",
+          "Content-Type": "application/json"
+        },
+        body: raw
+      }), { OPENAI_API_KEY: "test-key" });
+      assert.equal(response.status, 400, "raw JSON: " + raw);
+      assert.deepEqual(await response.json(), { error: "Request body must be a JSON object." });
+    }
+    assert.equal(upstreamCalls, 0, "invalid top-level JSON values must never reach an upstream service");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

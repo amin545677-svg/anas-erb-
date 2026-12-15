@@ -255,6 +255,12 @@ export default {
     let body;
     try { body = JSON.parse(raw); }
     catch (_) { return json({ error: "Request body must be valid JSON." }, 400, origin); }
+    // JSON may be syntactically valid while still having an unusable top-level
+    // shape (null, arrays, strings, numbers or booleans). Reject it before
+    // reading properties so malformed clients receive a controlled 400.
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ error: "Request body must be a JSON object." }, 400, origin);
+    }
 
     const question = cleanText(body.message || body.prompt || body.text, 6000);
     if (!question) return json({ error: "Enter a question first." }, 400, origin);
