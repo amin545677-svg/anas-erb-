@@ -504,7 +504,7 @@ test('ANAS ERP purchase, truck transfer, supplier settlement and exact Snapshot 
 
     await page.evaluate(() => openView('cash'));
     const cashDomAfterReload = await page.locator('#cashCurrentBalanceDisplay').innerText();
-    const expectedCashDomAfterReload = await page.evaluate(() => AppData.caisseBalance.toLocaleString() + ' د.ج');
+    const expectedCashDomAfterReload = await page.evaluate(() => anasRoundCurrency(AppData.caisseBalance || 0).toLocaleString('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' د.ج');
     assert.equal(cashDomAfterReload, expectedCashDomAfterReload,
       'cash DOM must render the exact BigInt-verified persisted balance using the active locale');
     await page.evaluate(() => openView('supp-debts'));
