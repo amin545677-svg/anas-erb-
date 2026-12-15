@@ -10211,7 +10211,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             const renderGenericReport = title => {
                 const allInvoices=genericInRange(genericArray('invoices'));
                 const salesInvoices=allInvoices.filter(anasIsApprovedReportInvoice);
-                const purchaseRows=genericInRange(genericArray('purchases'));
+                const purchaseRows=genericInRange(genericArray('purchases')).filter(anasIsApprovedReportInvoice);
                 const clientMovements=genericInRange(genericArray('clientMovements'));
                 const supplierMovements=genericInRange(genericArray('supplierMovements'));
                 const cashMovements=genericInRange(genericArray('cashMovements'));

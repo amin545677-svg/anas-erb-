@@ -120,3 +120,26 @@ test('supplier statement rejects negative source amounts instead of reversing th
  assert.equal(result.rows[0][4],'قيمة غير صالحة');
  assert.equal(result.rows[0][5],'0,00 د.ج');
 });
+
+test('generic supplier purchase reports exclude cancelled, reversed, draft and unposted purchases through the canonical approval gate',()=>{
+ const genericStart=html.indexOf('const renderGenericReport = title => {');
+ const genericEnd=html.indexOf('const rangeMeta=getReportRange()',genericStart);
+ assert.ok(genericStart>=0&&genericEnd>genericStart,'generic report renderer must exist');
+ const generic=html.slice(genericStart,genericEnd);
+ assert.match(generic,/const purchaseRows=genericInRange\\(genericArray\\('purchases'\\)\\)\\.filter\\(anasIsApprovedReportInvoice\\)/);
+ assert.match(generic,/const purchaseItems=purchaseRows\\.flatMap/);
+ const gateStart=html.indexOf('function anasIsApprovedReportInvoice(invoice) {');
+ const gateEnd=html.indexOf('\\n        function getReportApprovedInvoices()',gateStart);
+ assert.ok(gateStart>=0&&gateEnd>gateStart,'canonical invoice approval gate must exist');
+ const gateSource=html.slice(gateStart,gateEnd);
+ const isApproved=vm.runInNewContext('(()=>{'+gateSource+';return anasIsApprovedReportInvoice;})()');
+ assert.equal(isApproved({id:'PUR-POSTED',status:'POSTED'}),true);
+ for(const row of [
+  {id:'PUR-CANCELLED',status:'CANCELLED'},
+  {id:'PUR-DRAFT',status:'DRAFT'},
+  {id:'PUR-PENDING',status:'PENDING'},
+  {id:'PUR-REVERSED',reversed:true},
+  {id:'PUR-UNPOSTED',posted:false},
+  {id:'PUR-UNAPPROVED',approved:false}
+ ]) assert.equal(isApproved(row),false,row.id+' must not enter generic purchase reports');
+});
