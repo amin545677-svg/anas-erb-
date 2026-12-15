@@ -117,6 +117,41 @@ async function main() {
   assert.ok(r.alerts.some(x=>x.includes('لم يتم اعتماد تعديل الفاتورة')));
 }
 
+
+{
+  const invoice = {id:'INV-SAFE-1', customerId:'C1', items:[{id:'P1', name:'Test', qty:1, price:10, total:10}], total:10, paid:0, remaining:10, customer:'Customer', warehouse:'المخزن الرئيسي'};
+  const product = {id:'P1', name:'Test', stock:10, warehouseStock:{}};
+  const customer = {id:'C1', name:'Customer', debt:10};
+  const data = {invoices:[invoice], products:[product], customers:[customer], stockMovements:[], settlementAllocations:[], clientMovements:[], returns:[]};
+  const answers = ['2','10'];
+  const alerts = [];
+  let prompts = 0, saves = 0, durableSaves = 0, releaseDurable;
+  const durablePromise = new Promise(resolve => { releaseDurable = resolve; });
+  const context = {
+    AppData:data, prompt:()=>{prompts++;return answers.shift();}, confirm:()=>true,
+    alert:m=>alerts.push(String(m)), saveDB:()=>{saves++;return true;},
+    saveDBDurably:()=>{durableSaves++;return durablePromise;},
+    renderInvoicesList(){}, renderInventoryList(){},
+    wtAvailableStock:(p, warehouse)=>warehouse==='المخزن الرئيسي'?p.stock:(p.warehouseStock?.[warehouse]??0),
+    console, Number, String, Object, Array, Map, Set, Math, Date
+  };
+  vm.createContext(context);
+  const edit = vm.runInContext(source + '\nglobalThis.__editSalesInvoice = editSalesInvoice; __editSalesInvoice;', context);
+  const firstEdit = edit('INV-SAFE-1');
+  const promptsAfterFirst = prompts;
+  const duplicateEdit = await edit('INV-SAFE-1');
+  assert.equal(duplicateEdit, false, 'a concurrent second edit must be rejected while the first awaits durable storage');
+  assert.equal(prompts, promptsAfterFirst, 'the rejected duplicate must not prompt or mutate invoice fields');
+  assert.equal(saves, 1, 'only the first edit may stage a storage write');
+  assert.equal(durableSaves, 1, 'only the first edit may await durable acknowledgement');
+  releaseDurable(true);
+  assert.equal(await firstEdit, true, 'the first edit must finish after durable acknowledgement');
+  assert.equal(invoice.total,20);
+  assert.equal(product.stock,9);
+  assert.equal(customer.debt,20);
+  assert.ok(alerts.some(x=>x.includes('قيد الحفظ بالفعل')));
+}
+
 {
   const ctx = {};
   vm.createContext(ctx);
