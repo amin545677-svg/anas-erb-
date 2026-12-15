@@ -3398,7 +3398,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 <div id="userPermissionsBox" style="display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:10px;border:1px solid var(--mp-border);border-radius:10px;background:#f8fafc;">
                     <label><input type="checkbox" class="user-permission" value="dashboard"> الرئيسية</label>
                     <label><input type="checkbox" class="user-permission" value="sales"> المبيعات والبيع السريع</label>
-                    <label><input type="checkbox" class="user-permission" value="sales.edit_invoice"> تعديل الفواتير والأسعار</label>
+                    <label><input type="checkbox" class="user-permission" value="sales.update"> تعديل الفواتير والأسعار</label>
                     <label><input type="checkbox" class="user-permission" value="purchases"> المشتريات</label>
                     <label><input type="checkbox" class="user-permission" value="customers"> العملاء والديون</label>
                     <label><input type="checkbox" class="user-permission" value="suppliers"> الموردون</label>
@@ -8689,7 +8689,7 @@ function renderPurchasesTable() {
                 preview.addEventListener('click', () => previewSalesInvoice(inv.id));
                 const a4 = document.createElement('button'); a4.className='btn-pos-hasib'; a4.style.cssText='background:#1e3a8a;padding:4px 10px;font-size:.78rem'; a4.textContent='🧾 فاتورة قانونية';
                 a4.addEventListener('click', () => previewSalesInvoice(inv.id));
-                if (anasHasUserPermission('sales.edit_invoice')) actions.append(edit); actions.append(thermal, preview, a4); card.append(info, actions); cont.appendChild(card);
+                if (anasHasUserPermission('sales.update')) actions.append(edit); actions.append(thermal, preview, a4); card.append(info, actions); cont.appendChild(card);
             });
         }
 
@@ -8704,7 +8704,7 @@ function renderPurchasesTable() {
             }
             editLocks.add(lockKey);
             try {
-                if (typeof anasHasUserPermission !== 'function' || !anasHasUserPermission('sales.edit_invoice')) {
+                if (typeof anasHasUserPermission !== 'function' || !anasHasUserPermission('sales.update')) {
                     alert('ليس لديك صلاحية تعديل الفواتير أو أسعارها. اطلب منح صلاحية «تعديل الفواتير والأسعار» من المسؤول.');
                     return false;
                 }
@@ -8750,7 +8750,7 @@ function renderPurchasesTable() {
                 'discount','discountAmount','discount_amount','discountCents','discountCentimes','discountPercent','discount_percent',
                 'tax','taxAmount','tax_amount','taxCents','taxCentimes','taxAmountCentimes','taxRate','tax_rate',
                 'vatAmount','vat_amount','vatRate','fee','feeAmount','fee_amount','feeCents','feeCentimes',
-                'shipping','shippingAmount','serviceCharge','surcharge','stampDuty','timbre'
+                'fees','taxes','charges','adjustments','shipping','shippingAmount','serviceCharge','surcharge','stampDuty','timbre'
             ];
             const hasFinancialAdjustment = record => {
                 if (!record || typeof record !== 'object' || Array.isArray(record)) return true;
@@ -8901,6 +8901,13 @@ function renderPurchasesTable() {
                 oldTotalCents < 0 || oldPaidCents < 0 || oldRemainingCents < 0 ||
                 oldPaidCents > oldTotalCents || oldRemainingCents !== oldTotalCents - oldPaidCents) {
                 alert('تعذر تعديل الفاتورة: إجماليها والمدفوع والمتبقي غير متطابقة. راجع الحسابات أو صحّح الفاتورة قبل التسوية.');
+                return;
+            }
+            const oldSubtotalCents = Object.prototype.hasOwnProperty.call(inv, 'subtotal')
+                ? anasToCents(inv.subtotal) : historicalLineTotalCents;
+            if (!Number.isSafeInteger(oldSubtotalCents) || oldSubtotalCents !== historicalLineTotalCents ||
+                oldTotalCents !== oldSubtotalCents) {
+                alert('تعذر تعديل الفاتورة: الإجمالي أو المجموع الفرعي لا يطابق مجموع السطور التاريخية. لا يجوز إعادة تسعير سجل غير متطابق.');
                 return;
             }
             // Do not silently rewrite historic cash when an edited invoice total falls below money already collected.
@@ -10840,16 +10847,17 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
 
         // ================= إدارة المستخدمين =================
         const USER_TASKS = [
-            ['dashboard','الرئيسية'],['sales','المبيعات والبيع السريع'],['sales.edit_invoice','تعديل الفواتير والأسعار'],['purchases','المشتريات'],
+            ['dashboard','الرئيسية'],['sales','المبيعات والبيع السريع'],['sales.update','تعديل الفواتير والأسعار'],['purchases','المشتريات'],
             ['customers','العملاء والديون'],['suppliers','الموردون'],['products','المنتجات والمخزون'],
             ['returns','المرتجعات'],['cashbox','الصندوق والمصاريف'],['reports','الاستعلامات والإحصائيات'],
             ['users','إدارة المستخدمين'],['settings','الإعدادات'],['backup','النسخ الاحتياطي']
         ];
         function defaultUserPermissions(role) {
             if(role === 'مدير عام') return USER_TASKS.map(x=>x[0]);
-            if(role === 'مدير') return ['dashboard','sales','sales.edit_invoice','purchases','customers','suppliers','products','returns','cashbox','reports'];
+            if(role === 'مدير') return ['dashboard','sales','sales.update','purchases','customers','suppliers','products','returns','cashbox','reports'];
             return ['dashboard','sales','customers'];
         }
+        // Mirrors trusted server permission IDs; this local check is UX/defense-in-depth, not server authorization.
         function anasHasUserPermission(action) {
             const current = AppData && AppData.currentUser;
             if (!current || current.id === undefined || current.id === null || !String(current.id).trim()) return false;
@@ -10860,7 +10868,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             const permissions = Array.isArray(user.permissions) ? user.permissions :
                 Array.isArray(current.permissions) ? current.permissions : defaultUserPermissions(user.role || current.role);
             if (!Array.isArray(permissions) || !permissions.includes(action)) return false;
-            if (action === 'sales.edit_invoice' && !permissions.includes('sales')) return false;
+            if (action === 'sales.update' && !permissions.includes('sales')) return false;
             return true;
         }
         function renderUsers() {

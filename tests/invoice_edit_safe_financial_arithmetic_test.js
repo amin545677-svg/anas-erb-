@@ -194,12 +194,41 @@ async function main() {
 }
 
 
+
 {
-  assert.match(html, /if \(anasHasUserPermission\('sales\.edit_invoice'\)\) actions\.append\(edit\)/,
+  const r = await run({currentUser:{id:'CUSTOM-UPDATE-ONLY',name:'Custom',role:'مخصص',permissions:['sales.update']}});
+  assert.equal(r.prompts,0,'sales.update without sales access must be denied');
+  assert.equal(r.saves,0);
+}
+{
+  const r = await run({currentUser:{id:'CUSTOM-ALLOWED',name:'Custom',role:'مخصص',permissions:['dashboard','sales','sales.update']}});
+  assert.equal(r.saves,1,'explicit sales and sales.update permissions must authorize the operation');
+  assert.equal(r.durableSaves,1);
+}
+{
+  const r = await run({currentUser:{id:'MANAGER-DEFAULT',name:'Manager',role:'مدير'}});
+  assert.equal(r.saves,1,'manager defaults must include the invoice update permission');
+  assert.equal(r.durableSaves,1);
+}
+{
+  const r = await run({price:'0'});
+  assert.equal(r.saves,0,'the legacy editor must not convert a normal sale line into a zero-price item');
+  assert.equal(r.product.stock,10);
+  assert.ok(r.alerts.some(x=>x.includes('سعر الوحدة يجب أن يكون موجباً')));
+}
+{
+  const r = await run({invoiceFlags:{subtotal:9}});
+  assert.equal(r.prompts,0,'mismatched historical subtotal must fail closed before editing');
+  assert.equal(r.saves,0);
+  assert.equal(r.invoice.total,10);
+}
+
+{
+  assert.match(html, /if \(anasHasUserPermission\('sales\.update'\)\) actions\.append\(edit\)/,
     'invoice edit control must be hidden when the dedicated permission is absent');
-  assert.match(html, /!anasHasUserPermission\('sales\.edit_invoice'\)/,
+  assert.match(html, /!anasHasUserPermission\('sales\.update'\)/,
     'the invoice edit operation itself must enforce permission independent of button visibility');
-  assert.match(html, /\['sales\.edit_invoice','تعديل الفواتير والأسعار'\]/,
+  assert.match(html, /\['sales\.update','تعديل الفواتير والأسعار'\]/,
     'invoice edit permission must be configurable per user');
 }
 
