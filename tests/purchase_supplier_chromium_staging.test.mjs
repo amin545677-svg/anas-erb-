@@ -415,7 +415,7 @@ test('ANAS ERP purchase, truck transfer, supplier settlement and exact Snapshot 
 
     await page.evaluate(() => openView('cash'));
     const cashDom = await page.locator('#cashCurrentBalanceDisplay').innerText();
-    const expectedCashDom = await page.evaluate(() => AppData.caisseBalance.toLocaleString() + ' د.ج');
+    const expectedCashDom = await page.evaluate(() => anasRoundCurrency(AppData.caisseBalance || 0).toLocaleString('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' د.ج');
     assert.equal(cashDom, expectedCashDom);
     await page.evaluate(() => openView('supp-debts'));
     assert.match(await page.locator('#suppDebtsContainer').innerText(), /15[\s,.]?000/);
