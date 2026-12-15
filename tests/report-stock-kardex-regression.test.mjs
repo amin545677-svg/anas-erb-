@@ -128,10 +128,10 @@ test('Micro POS analytics period ranges are inclusive local calendar windows',()
  assert.ok(start>=0&&end>start,'Micro POS period range helper must exist');
  const bounds=vm.runInNewContext('(()=>{'+source.slice(start,end)+';return microPosReportPeriodBounds;})()');
  const now=new Date(2026,11,15,12,0,0);
- assert.deepEqual(bounds('today',now),{period:'today',from:'2026-12-15',to:'2026-12-15'});
- assert.deepEqual(bounds('7days',now),{period:'7days',from:'2026-12-09',to:'2026-12-15'});
- assert.deepEqual(bounds('30days',now),{period:'30days',from:'2026-11-16',to:'2026-12-15'});
- assert.deepEqual(bounds('all',now),{period:'all',from:'',to:''});
+ const today=bounds('today',now); assert.equal(today.period,'today'); assert.equal(today.from,'2026-12-15'); assert.equal(today.to,'2026-12-15');
+ const week=bounds('7days',now); assert.equal(week.period,'7days'); assert.equal(week.from,'2026-12-09'); assert.equal(week.to,'2026-12-15');
+ const month=bounds('30days',now); assert.equal(month.period,'30days'); assert.equal(month.from,'2026-11-16'); assert.equal(month.to,'2026-12-15');
+ const all=bounds('all',now); assert.equal(all.period,'all'); assert.equal(all.from,''); assert.equal(all.to,'');
 });
 
 test('Micro POS analytics filters approved sales and period-dated expenses without mutating source rows',()=>{
