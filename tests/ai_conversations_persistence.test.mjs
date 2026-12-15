@@ -32,9 +32,9 @@ test("an AI answer is committed to the conversation that started its request, no
   const completeStart = source.indexOf("async function complete(answer,turn){");
   const completeEnd = source.indexOf("\nasync function record", completeStart);
   const complete = source.slice(completeStart, completeEnd);
-  assert.match(begin, /const turn=\\{uid,conversationId:conversation\\.id,turnId:randomId\\(\\),generation:loadGeneration\\}/);
+  assert.match(begin, /const turn=\{uid,conversationId:conversation\.id,turnId:randomId\(\),generation:loadGeneration\}/);
   assert.match(begin, /return turn/);
-  assert.match(complete, /turn&&turn\\.uid===uid&&turn\\.generation===loadGeneration/);
+  assert.match(complete, /turn&&turn\.uid===uid&&turn\.generation===loadGeneration/);
   assert.match(complete, /items\.find\(item=>item\.id===turn\.conversationId&&item\.uid===turn\.uid\)/);
   assert.match(complete, /لم تُحفظ في محادثة أخرى/);
   assert.doesNotMatch(complete, /const conversation=current\(\)/);
