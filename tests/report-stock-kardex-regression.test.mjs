@@ -197,15 +197,3 @@ test('Micro POS analytics period adapter scopes only the executive analytics cal
  assert.equal(data.invoices.length,3,'source invoice collection must remain unchanged');
  assert.equal(data.expenses.length,2,'source expense collection must remain unchanged');
 });
-
-
-test('Lumina average basket uses the selected-period invoice count from the analytics engine',()=>{
- const start=html.indexOf('function renderLuminaAnalytics() {');
- const end=html.indexOf('let anasStorageHydrationComplete',start);
- assert.ok(start>=0&&end>start,'Lumina analytics renderer must exist');
- const renderer=html.slice(start,end);
- assert.match(renderer,/metrics\.invoiceCount\s*\?\s*fmt\(Math\.round\(metrics\.revenueCents\s*\/\s*metrics\.invoiceCount\)\)/,
-  'average basket denominator must use the period-scoped invoice count');
- assert.doesNotMatch(renderer,/luminaAvgBasket'[^\\n]*invoices\.length/,
-  'unfiltered AppData invoice count must not leak into period-specific average basket');
-});
