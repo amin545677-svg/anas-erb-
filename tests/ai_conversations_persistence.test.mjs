@@ -56,3 +56,14 @@ test("overlapping account restores cannot publish stale conversations after an a
   assert.match(createInternal, /const ownerUid=uid,generation=loadGeneration/);
   assert.match(createInternal, /if\(uid!==ownerUid\|\|generation!==loadGeneration\)return null/);
 });
+
+test("a delayed delete cannot mutate the next Firebase account's in-memory conversations", () => {
+  const start = source.indexOf("async function removeCurrent(){");
+  const end = source.indexOf("\\nconst api=", start);
+  const removeCurrent = source.slice(start, end);
+  assert.match(removeCurrent, /const conversation=current\(\),ownerUid=uid,generation=loadGeneration/);
+  assert.match(removeCurrent, /await remove\(ownerUid,conversation\.id\)/);
+  assert.match(removeCurrent, /if\(uid!==ownerUid\|\|generation!==loadGeneration\)return/);
+  assert.match(removeCurrent, /item\.uid!==ownerUid\|\|item\.id!==conversation\.id/);
+  assert.doesNotMatch(removeCurrent, /await remove\(uid,/);
+});

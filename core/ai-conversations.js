@@ -184,10 +184,14 @@ async function renameCurrent(){
  try{await rename(conversation.id,next);}catch(error){status(String(error?.message||error));}
 }
 async function removeCurrent(){
- const conversation=current();if(!conversation||!uid)return;
+ const conversation=current(),ownerUid=uid,generation=loadGeneration;
+ if(!conversation||!ownerUid)return;
  if(!root.confirm('هل تريد حذف هذه المحادثة المحفوظة من هذا الجهاز؟'))return;
  try{
-  await remove(uid,conversation.id);items=items.filter(item=>item.id!==conversation.id);currentId=items[0]?.id||'';
+  await remove(ownerUid,conversation.id);
+  // A delayed delete must not mutate another account's in-memory list.
+  if(uid!==ownerUid||generation!==loadGeneration)return;
+  items=items.filter(item=>item.uid!==ownerUid||item.id!==conversation.id);currentId=items[0]?.id||'';
   if(!current())await createInternal();renderControls();renderMessages();
  }catch(error){status('تعذر حذف المحادثة: '+String(error?.message||error));}
 }
