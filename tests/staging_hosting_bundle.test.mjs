@@ -353,7 +353,7 @@ test('staging-only AI conversation UI and per-account history are built without 
     assert.doesNotMatch(source, /anasAiConversationToolbar/,
       'canonical V42 source HTML must remain identical to the protected mainline blob');
     assert.match(built, /id="anas-ai-request-lock"/, 'staging AI send handler must install a single-flight request guard');
-    const lockScript = built.match(/<script id="anas-ai-request-lock">([\\s\\S]*?)<\\/script>/)?.[1];
+    const lockScript = built.match(/<script id="anas-ai-request-lock">([\s\S]*?)<\/script>/)?.[1];
     assert.ok(lockScript, 'AI request lock script must be present in the built shell');
     const lockWindow = { askAnasBusinessAI: async () => { lockWindow.calls++; await Promise.resolve(); return true; }, calls: 0 };
     vm.runInNewContext(lockScript, { window: lockWindow });
