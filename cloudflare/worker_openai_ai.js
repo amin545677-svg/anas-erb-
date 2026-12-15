@@ -326,6 +326,15 @@ export default {
       upstreamTimedOut = true;
       upstreamController.abort();
     }, upstreamTimeoutMs);
+    const abortOnClientDisconnect = () => {
+      if (!upstreamController.signal.aborted) upstreamController.abort();
+    };
+    if (request.signal.aborted) abortOnClientDisconnect();
+    else request.signal.addEventListener("abort", abortOnClientDisconnect, { once: true });
+    const cleanupUpstream = () => {
+      clearTimeout(upstreamTimer);
+      request.signal.removeEventListener("abort", abortOnClientDisconnect);
+    };
     try {
       const openAiPayload = {
         model: webSearch ? (env.OPENAI_WEB_SEARCH_MODEL || DEFAULT_WEB_SEARCH_MODEL) : (env.OPENAI_MODEL || DEFAULT_MODEL),
@@ -357,7 +366,7 @@ export default {
         signal: upstreamController.signal
       });
     } catch (_) {
-      clearTimeout(upstreamTimer);
+      cleanupUpstream();
       if (upstreamTimedOut) {
         return json({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
       }
@@ -369,18 +378,18 @@ export default {
         let errorText = "";
         try { errorText = await upstream.text(); }
         catch (_) {
-          clearTimeout(upstreamTimer);
+          cleanupUpstream();
           if (upstreamTimedOut) return json({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
           return json({ error: "The AI provider returned an unreadable error response. Retry shortly." }, 502, origin);
         }
-        clearTimeout(upstreamTimer);
+        cleanupUpstream();
         let errorData = {};
         try { errorData = JSON.parse(errorText); } catch (_) {}
         const apiMessage = errorData.error && errorData.error.message;
         return json({ error: "OpenAI API request failed (HTTP " + upstream.status + "). " + cleanText(apiMessage || "Check API key, billing, permissions, and model availability.", 500) }, upstream.status === 429 ? 429 : 502, origin);
       }
       if (!upstream.body) {
-        clearTimeout(upstreamTimer);
+        cleanupUpstream();
         return json({ error: "The AI service did not provide a streaming response." }, 502, origin);
       }
       const encoder = new TextEncoder();
@@ -413,7 +422,7 @@ export default {
           finish(controller);
         }
       };
-      const stream = upstream.body.pipeThrough(new TransformStream({
+      const transformedStream = upstream.body.pipeThrough(new TransformStream({
         transform(chunk, controller) {
           carry += decoder.decode(chunk, { stream: true });
           const events = carry.split(/\r?\n\r?\n/);
@@ -421,7 +430,7 @@ export default {
           for (const eventText of events) consumeEvent(eventText, controller);
         },
         flush(controller) {
-          clearTimeout(upstreamTimer);
+          cleanupUpstream();
           carry += decoder.decode();
           if (carry.trim()) consumeEvent(carry, controller);
           if (!terminalSent) {
@@ -430,6 +439,36 @@ export default {
           }
         }
       }));
+      const streamReader = transformedStream.getReader();
+      const stream = new ReadableStream({
+        async pull(controller) {
+          try {
+            const { done, value } = await streamReader.read();
+            if (done) {
+              cleanupUpstream();
+              controller.close();
+              return;
+            }
+            controller.enqueue(value);
+          } catch (_) {
+            cleanupUpstream();
+            if (!terminalSent) {
+              send(controller, {
+                error: upstreamTimedOut
+                  ? "The OpenAI API stream timed out. Retry shortly."
+                  : "The OpenAI API stream ended unexpectedly. Retry the request."
+              });
+              finish(controller);
+            }
+            controller.close();
+          }
+        },
+        async cancel(reason) {
+          cleanupUpstream();
+          if (!upstreamController.signal.aborted) upstreamController.abort(reason);
+          try { await streamReader.cancel(reason); } catch (_) {}
+        }
+      });
       return new Response(stream, { status: 200, headers: {
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-store, no-transform",
@@ -444,11 +483,11 @@ export default {
     let upstreamText = "";
     try { upstreamText = await upstream.text(); }
     catch (_) {
-      clearTimeout(upstreamTimer);
+      cleanupUpstream();
       if (upstreamTimedOut) return json({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
       return json({ error: "The AI provider connection ended before a complete response arrived. Check Worker network access and retry." }, 502, origin);
     }
-    clearTimeout(upstreamTimer);
+    cleanupUpstream();
     let result;
     try { result = JSON.parse(upstreamText); }
     catch (_) { result = {}; }

@@ -264,6 +264,51 @@ test("streaming requests forward text deltas as server-sent events", async () =>
   }
 });
 
+test("streaming upstream failures become a readable SSE error and release the timeout", async () => {
+  const oldFetch = globalThis.fetch;
+  installFetch(async (_url, init) => new Response(new ReadableStream({
+    start(controller) {
+      init.signal.addEventListener("abort", () => controller.error(new DOMException("upstream aborted", "AbortError")), { once: true });
+    }
+  }), { status: 200, headers: { "Content-Type": "text/event-stream" } }));
+  try {
+    const response = await worker.fetch(request("/", {
+      method: "POST", origin: allowedOrigin, body: { message: "اختبار مهلة البث", stream: true }
+    }), { ...testEnv(), AI_UPSTREAM_TIMEOUT_MS: 1000 });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /text\/event-stream/);
+    const body = await response.text();
+    assert.match(body, /stream timed out/i);
+    assert.match(body, /data: \\[DONE\\]/);
+    assert.equal((body.match(/data: \\[DONE\\]/g) || []).length, 1);
+  } finally {
+    globalThis.fetch = oldFetch;
+  }
+});
+
+test("cancelling a client streaming response aborts the upstream OpenAI request", async () => {
+  const oldFetch = globalThis.fetch;
+  let upstreamSignal;
+  installFetch(async (_url, init) => {
+    upstreamSignal = init.signal;
+    return new Response(new ReadableStream({
+      start() {},
+      cancel() {}
+    }), { status: 200, headers: { "Content-Type": "text/event-stream" } });
+  });
+  try {
+    const response = await worker.fetch(request("/", {
+      method: "POST", origin: allowedOrigin, body: { message: "إلغاء البث", stream: true }
+    }), testEnv());
+    assert.equal(response.status, 200);
+    const reader = response.body.getReader();
+    await reader.cancel("client navigated away");
+    assert.equal(upstreamSignal.aborted, true, "client cancellation must abort the upstream fetch");
+  } finally {
+    globalThis.fetch = oldFetch;
+  }
+});
+
 test("oversized request body is rejected", async () => {
   const oversized = { message: "x".repeat(121 * 1024) };
   const response = await worker.fetch(request("/", {
