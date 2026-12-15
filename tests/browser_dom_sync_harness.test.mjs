@@ -337,6 +337,9 @@ test("browser DOM boot, installer wiring, 409 reconciliation, and exact decimal 
   const finalState = await page.evaluate(() => ({
     app: ANASResilientStorage.decode(localStorage.getItem("ANAS_THE_ENTERPRISE_V11_OFFLINE")),
     queue: ANASResilientStorage.decode(localStorage.getItem("ANAS_PENDING_MUTATIONS_V1")),
+    liveDebt: AppData.customers?.[0]?.debt ?? null,
+    windowAppDataDebt: window.AppData?.customers?.[0]?.debt ?? null,
+    rendererAvailable: typeof window.renderCustomersDebts === "function",
     renderedDebt: document.getElementById("custDebtsContainer")?.textContent || ""
   }));
   assert.equal(finalState.app.caisseBalance, 51000.5);
@@ -348,7 +351,9 @@ test("browser DOM boot, installer wiring, 409 reconciliation, and exact decimal 
   // ICU supplies locale-specific separators and digit glyphs; no punctuation heuristics.
   const renderedDebtMinorUnits = parseLocalizedMoneyToMinorUnits(finalState.renderedDebt, "fr-DZ");
   assert.equal(renderedDebtMinorUnits, 1899950n,
-    "customer debt must render as exactly 1,899,950 centimes; got: " + finalState.renderedDebt);
+    "customer debt must render as exactly 1,899,950 centimes; live=" + finalState.liveDebt +
+      "; window=" + finalState.windowAppDataDebt + "; renderer=" + finalState.rendererAvailable +
+      "; rendered=" + finalState.renderedDebt);
   assert.ok(externalRequests.every(url => !url.startsWith(origin)), "all attempted external requests must be blocked by the browser route");
   assert.equal(errors.some(x => /v42_runtime_installer|mutation_queue_orchestrator/.test(x) && /ReferenceError|SyntaxError/.test(x)), false);
 });
