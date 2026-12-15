@@ -400,7 +400,7 @@
   }
   function buildReportExportCsv(headers,rows){
     const cell=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
-    return '\\ufeff'+[headers,...rows].map(row=>row.map(cell).join(',')).join('\\r\\n');
+    return '\uFEFF'+[headers,...rows].map(row=>row.map(cell).join(',')).join('\r\n');
   }
   g.anasBuildReportExportCsv=buildReportExportCsv;
   function installReportExportActions(content,title,headers,rows,fileName){
