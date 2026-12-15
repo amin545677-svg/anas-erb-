@@ -125,7 +125,7 @@ async function main() {
   assert.ok(r.alerts.some(x=>x.includes('غير متطابقة') || x.includes('المجال المالي الآمن')));
 }
 {
-  const r = await run({qty:'7', price:'0.1', total:0.7, paid:0.3, remaining:0.4, customerDebt:0.4});
+  const r = await run({qty:'7', price:'0.1', total:0.7, paid:0.3, remaining:0.4, customerDebt:0.4, invoiceFlags:{items:[{id:'P1',name:'Test',qty:1,price:0.7}]}});
   assert.equal(r.saves,1);
   assert.equal(r.durableSaves,1,'successful invoice edits must wait for one durable acknowledgement');
   assert.equal(r.invoice.total,0.7,'invoice edit must store the exact 0.70 total for 7 x 0.10');
