@@ -211,17 +211,17 @@ test('professional report headers expose the selected period and customer reconc
 });
 
 test('report CSV export quotes delimiters, quotes and newlines and preserves UTF-8 BOM',()=>{
- const csv=reportWindow.anasBuildReportExportCsv(['الاسم','المبلغ'],[['عميل, أول','1"234'],['سطر\\nثان','25.50']]);
+ const csv=reportWindow.anasBuildReportExportCsv(['الاسم','المبلغ'],[['عميل, أول','1"234'],['سطر\nثان','25.50']]);
  assert.equal(csv.charCodeAt(0),0xfeff);
  assert.ok(csv.includes('"عميل, أول"'));
  assert.ok(csv.includes('"1""234"'));
- assert.ok(csv.includes('"سطر\\nثان"'));
+ assert.ok(csv.includes('"سطر\nثان"'));
  assert.ok(csv.includes('"25.50"'));
 });
 test('customer, supplier and kardex reports expose print and CSV export actions',()=>{
- assert.match(runtime,/function installReportExportActions\\(/);
- assert.match(runtime,/installReportExportActions\\(content,title,headers,rows\\.map\\(row=>row\\.cells\\)/);
- assert.match(runtime,/installReportExportActions\\(content,title,headers,result\\.rows,'product-kardex-report\\.csv'\\)/);
- assert.match(runtime,/installReportExportActions\\(content,title,headers,result\\.rows,'supplier-statement-report\\.csv'\\)/);
+ assert.match(runtime,/function installReportExportActions\(/);
+ assert.match(runtime,/installReportExportActions\(content,title,headers,rows\.map\(row=>row\.cells\)/);
+ assert.match(runtime,/installReportExportActions\(content,title,headers,result\.rows,'product-kardex-report\.csv'\)/);
+ assert.match(runtime,/installReportExportActions\(content,title,headers,result\.rows,'supplier-statement-report\.csv'\)/);
  assert.match(runtime,/aria-label','تصدير التقرير بصيغة CSV'/);
 });
