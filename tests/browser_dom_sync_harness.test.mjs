@@ -286,6 +286,19 @@ test("browser DOM boot, installer wiring, 409 reconciliation, and exact decimal 
   const mock = { cloud, firstPushConflict: true, posts: 0, pulls: 0 };
   await setMockCloudRoutes(page, mock);
   await installHarness(page, { firstPushConflict: true, cloudV1: cloud });
+  await page.evaluate(() => {
+    const renderer = window.renderCustomersDebts;
+    window.__rendererTrace = [];
+    if (typeof renderer === "function") {
+      window.renderCustomersDebts = function(...args) {
+        window.__rendererTrace.push({
+          liveDebt: AppData.customers?.[0]?.debt ?? null,
+          windowDebt: window.AppData?.customers?.[0]?.debt ?? null
+        });
+        return renderer.apply(this, args);
+      };
+    }
+  });
   const lifecycle = await page.evaluate(async () => {
     window.prompt = message => String(message).startsWith("خصّص")
       ? JSON.stringify([{ invoiceId: "browser-debt-invoice", amount: "500.50" }])
@@ -340,7 +353,9 @@ test("browser DOM boot, installer wiring, 409 reconciliation, and exact decimal 
     liveDebt: AppData.customers?.[0]?.debt ?? null,
     windowAppDataDebt: window.AppData?.customers?.[0]?.debt ?? null,
     rendererAvailable: typeof window.renderCustomersDebts === "function",
-    renderedDebt: document.getElementById("custDebtsContainer")?.textContent || ""
+    rendererTrace: window.__rendererTrace || [],
+    renderedDebt: document.getElementById("custDebtsContainer")?.textContent || "",
+    manualRenderedDebt: (() => { window.renderCustomersDebts?.(); return document.getElementById("custDebtsContainer")?.textContent || ""; })()
   }));
   assert.equal(finalState.app.caisseBalance, 51000.5);
   assert.equal(finalState.app.customers[0].debt, 18999.5);
@@ -353,7 +368,9 @@ test("browser DOM boot, installer wiring, 409 reconciliation, and exact decimal 
   assert.equal(renderedDebtMinorUnits, 1899950n,
     "customer debt must render as exactly 1,899,950 centimes; live=" + finalState.liveDebt +
       "; window=" + finalState.windowAppDataDebt + "; renderer=" + finalState.rendererAvailable +
-      "; rendered=" + finalState.renderedDebt);
+      "; trace=" + JSON.stringify(finalState.rendererTrace) +
+      "; rendered=" + finalState.renderedDebt +
+      "; manual=" + finalState.manualRenderedDebt);
   assert.ok(externalRequests.every(url => !url.startsWith(origin)), "all attempted external requests must be blocked by the browser route");
   assert.equal(errors.some(x => /v42_runtime_installer|mutation_queue_orchestrator/.test(x) && /ReferenceError|SyntaxError/.test(x)), false);
 });
