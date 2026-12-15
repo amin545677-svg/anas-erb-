@@ -51,7 +51,8 @@ async function runV42Collection(initial, amount) {
   vm.createContext(context);
   const source = extractFunction("collectCustDebt", "cId");
   const auditHelper = extractFunction("anasAppendAuditTrailEvent", "event");
-  vm.runInContext([reverseLedgerSource, extractFunction("anasDecimalToScaledInteger", "value, decimalPlaces"), extractFunction("anasToCents", "value"), extractFunction("anasCentsToCurrency", "cents"), "const ANAS_QTY_SCALE = 1000000;", auditHelper, source, "globalThis.__run = collectCustDebt;"].join("\n"), context);
+  const activeInvoiceHelper = extractFunction("anasIsCollectibleSalesInvoice", "invoice, customerId");
+  vm.runInContext([reverseLedgerSource, extractFunction("anasDecimalToScaledInteger", "value, decimalPlaces"), extractFunction("anasToCents", "value"), extractFunction("anasCentsToCurrency", "cents"), "const ANAS_QTY_SCALE = 1000000;", auditHelper, activeInvoiceHelper, source, "globalThis.__run = collectCustDebt;"].join("\n"), context);
   await context.__run("cust_1");
   return { snapshot: context.AppData, alerts };
 }
