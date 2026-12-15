@@ -8798,6 +8798,41 @@ function renderPurchasesTable() {
                     return;
                 }
             }
+            const oldItems = inv.items;
+            const validMoneyField = value =>
+                ((typeof value === 'number') || (typeof value === 'string')) &&
+                String(value).trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
+            if ((Object.prototype.hasOwnProperty.call(inv, 'total') && !validMoneyField(inv.total)) ||
+                (Object.prototype.hasOwnProperty.call(inv, 'paid') && !validMoneyField(inv.paid)) ||
+                (Object.prototype.hasOwnProperty.call(inv, 'remaining') && !validMoneyField(inv.remaining))) {
+                alert('تعذر تعديل الفاتورة: إجماليها أو المبلغ المحصّل أو المتبقي يحتوي قيمة مالية غير صالحة. لم يتم تغيير المخزون أو الحسابات.');
+                return;
+            }
+            let historicalLineTotalCents = 0;
+            for (const item of oldItems) {
+                const lineCents = anasLineTotalCents(anasToQtyUnits(item.qty), anasToCents(item.price));
+                if (!Number.isSafeInteger(lineCents) || !Number.isSafeInteger(historicalLineTotalCents + lineCents)) { alert('تعذر تعديل الفاتورة: تفاصيلها التاريخية تتجاوز المجال المالي الآمن.'); return; }
+                historicalLineTotalCents += lineCents;
+            }
+            const oldTotalCents = Object.prototype.hasOwnProperty.call(inv, 'total') ? anasToCents(inv.total) : historicalLineTotalCents;
+            const oldPaidCents = Object.prototype.hasOwnProperty.call(inv, 'paid') ? anasToCents(inv.paid) : 0;
+            const oldRemainingCents = Object.prototype.hasOwnProperty.call(inv, 'remaining') ? anasToCents(inv.remaining) : oldTotalCents - oldPaidCents;
+            const oldTotal = anasCentsToCurrency(oldTotalCents);
+            const oldPaid = anasCentsToCurrency(oldPaidCents);
+            const oldRemaining = anasCentsToCurrency(oldRemainingCents);
+            if (!Number.isSafeInteger(oldTotalCents) || !Number.isSafeInteger(oldPaidCents) || !Number.isSafeInteger(oldRemainingCents) ||
+                oldTotalCents < 0 || oldPaidCents < 0 || oldRemainingCents < 0 ||
+                oldPaidCents > oldTotalCents || oldRemainingCents !== oldTotalCents - oldPaidCents) {
+                alert('تعذر تعديل الفاتورة: إجماليها والمدفوع والمتبقي غير متطابقة. راجع الحسابات أو صحّح الفاتورة قبل التسوية.');
+                return;
+            }
+            const oldSubtotalCents = Object.prototype.hasOwnProperty.call(inv, 'subtotal')
+                ? anasToCents(inv.subtotal) : historicalLineTotalCents;
+            if (!Number.isSafeInteger(oldSubtotalCents) || oldSubtotalCents !== historicalLineTotalCents ||
+                oldTotalCents !== oldSubtotalCents) {
+                alert('تعذر تعديل الفاتورة: الإجمالي أو المجموع الفرعي لا يطابق مجموع السطور التاريخية. لا يجوز إعادة تسعير سجل غير متطابق.');
+                return;
+            }
             const editedItems = [];
             for (const oldItem of inv.items) {
                 const productMatches = (AppData.products || []).filter(p => p && String(p.id) === String(oldItem.id));
@@ -8827,7 +8862,6 @@ function renderPurchasesTable() {
                 newTotalCents += lineCents;
             }
             const newTotal = anasCentsToCurrency(newTotalCents);
-            const oldItems = inv.items;
             // Historical invoice quantities and prices are the baseline for stock reconciliation.
             // Never coerce malformed legacy values to zero: that would create a false stock adjustment.
             for (const item of oldItems) {
@@ -8875,40 +8909,6 @@ function renderPurchasesTable() {
                     alert('لا يمكن تعديل الفاتورة: الرصيد الحالي في «' + invoiceWarehouse + '» لا يكفي أو لا يمكن تمثيله بدقة المخزون المعتمدة للصنف ' + (p.name || id) + '.');
                     return;
                 }
-            }
-            const validMoneyField = value =>
-                ((typeof value === 'number') || (typeof value === 'string')) &&
-                String(value).trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
-            if ((Object.prototype.hasOwnProperty.call(inv, 'total') && !validMoneyField(inv.total)) ||
-                (Object.prototype.hasOwnProperty.call(inv, 'paid') && !validMoneyField(inv.paid)) ||
-                (Object.prototype.hasOwnProperty.call(inv, 'remaining') && !validMoneyField(inv.remaining))) {
-                alert('تعذر تعديل الفاتورة: إجماليها أو المبلغ المحصّل أو المتبقي يحتوي قيمة مالية غير صالحة. لم يتم تغيير المخزون أو الحسابات.');
-                return;
-            }
-            let historicalLineTotalCents = 0;
-            for (const item of oldItems) {
-                const lineCents = anasLineTotalCents(anasToQtyUnits(item.qty), anasToCents(item.price));
-                if (!Number.isSafeInteger(lineCents) || !Number.isSafeInteger(historicalLineTotalCents + lineCents)) { alert('تعذر تعديل الفاتورة: تفاصيلها التاريخية تتجاوز المجال المالي الآمن.'); return; }
-                historicalLineTotalCents += lineCents;
-            }
-            const oldTotalCents = Object.prototype.hasOwnProperty.call(inv, 'total') ? anasToCents(inv.total) : historicalLineTotalCents;
-            const oldPaidCents = Object.prototype.hasOwnProperty.call(inv, 'paid') ? anasToCents(inv.paid) : 0;
-            const oldRemainingCents = Object.prototype.hasOwnProperty.call(inv, 'remaining') ? anasToCents(inv.remaining) : oldTotalCents - oldPaidCents;
-            const oldTotal = anasCentsToCurrency(oldTotalCents);
-            const oldPaid = anasCentsToCurrency(oldPaidCents);
-            const oldRemaining = anasCentsToCurrency(oldRemainingCents);
-            if (!Number.isSafeInteger(oldTotalCents) || !Number.isSafeInteger(oldPaidCents) || !Number.isSafeInteger(oldRemainingCents) ||
-                oldTotalCents < 0 || oldPaidCents < 0 || oldRemainingCents < 0 ||
-                oldPaidCents > oldTotalCents || oldRemainingCents !== oldTotalCents - oldPaidCents) {
-                alert('تعذر تعديل الفاتورة: إجماليها والمدفوع والمتبقي غير متطابقة. راجع الحسابات أو صحّح الفاتورة قبل التسوية.');
-                return;
-            }
-            const oldSubtotalCents = Object.prototype.hasOwnProperty.call(inv, 'subtotal')
-                ? anasToCents(inv.subtotal) : historicalLineTotalCents;
-            if (!Number.isSafeInteger(oldSubtotalCents) || oldSubtotalCents !== historicalLineTotalCents ||
-                oldTotalCents !== oldSubtotalCents) {
-                alert('تعذر تعديل الفاتورة: الإجمالي أو المجموع الفرعي لا يطابق مجموع السطور التاريخية. لا يجوز إعادة تسعير سجل غير متطابق.');
-                return;
             }
             // Do not silently rewrite historic cash when an edited invoice total falls below money already collected.
             // Refunds must be recorded as a separate cash movement so the audit trail remains accurate.

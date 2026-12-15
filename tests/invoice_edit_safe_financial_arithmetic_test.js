@@ -216,6 +216,14 @@ async function main() {
   assert.equal(r.product.stock,10);
   assert.ok(r.alerts.some(x=>x.includes('سعر الوحدة يجب أن يكون موجباً')));
 }
+
+{
+  const r = await run({invoiceFlags:{total:9}});
+  assert.equal(r.prompts,0,'inconsistent historical invoice total must be rejected before asking for edits');
+  assert.equal(r.saves,0);
+  assert.equal(r.invoice.total,9);
+}
+
 {
   const r = await run({invoiceFlags:{subtotal:9}});
   assert.equal(r.prompts,0,'mismatched historical subtotal must fail closed before editing');
