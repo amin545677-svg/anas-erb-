@@ -59,7 +59,7 @@ test("overlapping account restores cannot publish stale conversations after an a
 
 test("a delayed delete cannot mutate the next Firebase account's in-memory conversations", () => {
   const start = source.indexOf("async function removeCurrent(){");
-  const end = source.indexOf("\\nconst api=", start);
+  const end = source.indexOf("\nconst api=", start);
   const removeCurrent = source.slice(start, end);
   assert.match(removeCurrent, /const conversation=current\(\),ownerUid=uid,generation=loadGeneration/);
   assert.match(removeCurrent, /await remove\(ownerUid,conversation\.id\)/);
@@ -70,9 +70,9 @@ test("a delayed delete cannot mutate the next Firebase account's in-memory conve
 
 test("an answer from an earlier login generation is rejected even if the same UID signs back in", () => {
   const beginStart = source.indexOf("async function begin(question){");
-  const beginEnd = source.indexOf("\\nasync function complete", beginStart);
+  const beginEnd = source.indexOf("\nasync function complete", beginStart);
   const completeStart = source.indexOf("async function complete(answer,turn){");
-  const completeEnd = source.indexOf("\\nasync function record", completeStart);
+  const completeEnd = source.indexOf("\nasync function record", completeStart);
   const begin = source.slice(beginStart, beginEnd);
   const complete = source.slice(completeStart, completeEnd);
   assert.match(begin, /generation:loadGeneration/);
