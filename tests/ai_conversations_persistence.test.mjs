@@ -32,9 +32,9 @@ test("an AI answer is committed to the conversation that started its request, no
   const completeStart = source.indexOf("async function complete(answer,turn){");
   const completeEnd = source.indexOf("\nasync function record", completeStart);
   const complete = source.slice(completeStart, completeEnd);
-  assert.match(begin, /const turn=\{uid,conversationId:conversation\.id,turnId:randomId\(\)\}/);
+  assert.match(begin, /const turn=\\{uid,conversationId:conversation\\.id,turnId:randomId\\(\\),generation:loadGeneration\\}/);
   assert.match(begin, /return turn/);
-  assert.match(complete, /turn&&turn\.uid===uid/);
+  assert.match(complete, /turn&&turn\\.uid===uid&&turn\\.generation===loadGeneration/);
   assert.match(complete, /items\.find\(item=>item\.id===turn\.conversationId&&item\.uid===turn\.uid\)/);
   assert.match(complete, /لم تُحفظ في محادثة أخرى/);
   assert.doesNotMatch(complete, /const conversation=current\(\)/);
@@ -66,4 +66,15 @@ test("a delayed delete cannot mutate the next Firebase account's in-memory conve
   assert.match(removeCurrent, /if\(uid!==ownerUid\|\|generation!==loadGeneration\)return/);
   assert.match(removeCurrent, /item\.uid!==ownerUid\|\|item\.id!==conversation\.id/);
   assert.doesNotMatch(removeCurrent, /await remove\(uid,/);
+});
+
+test("an answer from an earlier login generation is rejected even if the same UID signs back in", () => {
+  const beginStart = source.indexOf("async function begin(question){");
+  const beginEnd = source.indexOf("\\nasync function complete", beginStart);
+  const completeStart = source.indexOf("async function complete(answer,turn){");
+  const completeEnd = source.indexOf("\\nasync function record", completeStart);
+  const begin = source.slice(beginStart, beginEnd);
+  const complete = source.slice(completeStart, completeEnd);
+  assert.match(begin, /generation:loadGeneration/);
+  assert.match(complete, /turn&&turn\.uid===uid&&turn\.generation===loadGeneration/);
 });

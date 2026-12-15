@@ -133,7 +133,7 @@ function history(){
 }
 async function begin(question){
  const conversation=current();if(!conversation||!uid)return null;
- const turn={uid,conversationId:conversation.id,turnId:randomId()};
+ const turn={uid,conversationId:conversation.id,turnId:randomId(),generation:loadGeneration};
  conversation.messages.push({role:'user',content:String(question||'').slice(0,4000)});
  conversation.messages=conversation.messages.slice(-MAX_MESSAGES);
  if(conversation.title==='محادثة جديدة')conversation.title=String(question||'محادثة جديدة').replace(/\s+/g,' ').trim().slice(0,64)||'محادثة جديدة';
@@ -141,7 +141,7 @@ async function begin(question){
  try{await put(conversation);renderControls();return turn;}catch(error){status('تعذر حفظ السؤال على هذا الجهاز: '+String(error?.message||error));return null;}
 }
 async function complete(answer,turn){
- const conversation=turn&&turn.uid===uid
+ const conversation=turn&&turn.uid===uid&&turn.generation===loadGeneration
   ?items.find(item=>item.id===turn.conversationId&&item.uid===turn.uid)
   :null;
  if(!conversation){status('تعذر ربط الإجابة بالمحادثة الأصلية؛ لم تُحفظ في محادثة أخرى.');return false;}
