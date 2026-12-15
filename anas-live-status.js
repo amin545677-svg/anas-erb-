@@ -398,6 +398,34 @@
           format(target.credit),format(closing),'بانتظار المطابقة — توقيع/ختم العميل: __________________']};
     });
   }
+  function buildReportExportCsv(headers,rows){
+    const cell=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
+    return '\\ufeff'+[headers,...rows].map(row=>row.map(cell).join(',')).join('\\r\\n');
+  }
+  g.anasBuildReportExportCsv=buildReportExportCsv;
+  function installReportExportActions(content,title,headers,rows,fileName){
+    const doc=g.document;if(!content||!doc||typeof doc.createElement!=='function')return false;
+    const actions=doc.createElement('div');actions.className='anas-report-actions';
+    const csv=doc.createElement('button');csv.type='button';csv.textContent='تصدير CSV';csv.setAttribute('aria-label','تصدير التقرير بصيغة CSV');
+    const print=doc.createElement('button');print.type='button';print.textContent='طباعة التقرير';print.setAttribute('aria-label','طباعة التقرير');
+    actions.appendChild(csv);actions.appendChild(print);content.appendChild(actions);
+    csv.addEventListener('click',()=>{
+      if(typeof g.Blob!=='function'||!g.URL||typeof g.URL.createObjectURL!=='function')return;
+      const url=g.URL.createObjectURL(new g.Blob([buildReportExportCsv(headers,rows)],{type:'text/csv;charset=utf-8'}));
+      const link=doc.createElement('a');link.href=url;link.download=fileName;link.style.display='none';doc.body.appendChild(link);link.click();link.remove();
+      const revoke=()=>g.URL.revokeObjectURL(url);if(typeof g.setTimeout==='function')g.setTimeout(revoke,1000);else revoke();
+    });
+    print.addEventListener('click',()=>{
+      if(typeof g.open!=='function')return;
+      const popup=g.open('','_blank');if(!popup||!popup.document)return;
+      const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const table='<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
+        rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+      popup.document.open();popup.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #777;padding:7px;text-align:right}th{background:#eee} @media print{button{display:none}}</style><h1>'+esc(title)+'</h1>'+table+'</html>');popup.document.close();
+      if(typeof popup.focus==='function')popup.focus();if(typeof popup.print==='function')popup.print();
+    });
+    return true;
+  }
   function reportPeriodCaption(range){
     const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to);
     if(!from&&!to)return 'الفترة: جميع الفترات';
@@ -431,6 +459,7 @@
     const invalid=rows.reduce((sum,row)=>sum+row.invalidRows+row.missingDateRows,0);
     if(invalid&&typeof content.insertAdjacentHTML==='function')content.insertAdjacentHTML('afterbegin',
       '<p class="anas-report-integrity-warning">سجلات مستبعدة للمراجعة: '+invalid+' (مبالغ غير صالحة أو تواريخ غير متاحة ضمن الفترة).</p>');
+    installReportExportActions(content,title,headers,rows.map(row=>row.cells),'customer-reconciliation-report.csv');
     modal.classList.add('active');
     const search=g.document.getElementById('anasReportSearch');if(search)search.value='';
     if(typeof g.anasFilterCurrentReport==='function')g.anasFilterCurrentReport('');
@@ -903,6 +932,7 @@
     content.innerHTML='<div class="anas-product-kardex-report"><p class="anas-report-period" role="note">'+escape(reportPeriodCaption(range))+'</p><div class="anas-report-summary" aria-label="ملخص حركة المخزون"><span>الأصناف المتحركة: <strong>'+productCount+'</strong></span><span>عدد الحركات: <strong>'+inPeriod.length+'</strong></span><span>سجلات مستبعدة: <strong>'+result.invalidRows+'</strong></span></div><p class="anas-report-source-note">مصدر البيانات: دفاتر حركات المخزون، مع استكمال الفواتير القديمة غير المرتبطة بحركة مخزون موثقة. تُمنع مضاعفة الفاتورة إذا وُجد قيد مخزني مرتبط بها.</p>'+
       (result.rows.length?'<div style="overflow:auto;max-width:100%"><table><thead><tr>'+headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+result.rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escape(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>لا توجد حركات مخزنية موثقة مطابقة للفترة.</p>')+
       (result.invalidRows?'<p class="anas-report-integrity-warning">سجلات مخزون مستبعدة بسبب نقص الصنف أو التاريخ أو الكمية: '+result.invalidRows+'</p>':'')+'</div>';
+    installReportExportActions(content,title,headers,result.rows,'product-kardex-report.csv');
     modal.classList.add('active');
     const search=g.document.getElementById('anasReportSearch');if(search)search.value='';
     if(typeof g.anasFilterCurrentReport==='function')g.anasFilterCurrentReport('');
@@ -962,6 +992,7 @@
     content.innerHTML='<div class="anas-supplier-statement-report"><p class="anas-report-period" role="note">'+escape(reportPeriodCaption(range))+'</p><div class="anas-report-summary" aria-label="ملخص كشف الموردين"><span>عدد السجلات المعروضة: <strong>'+result.rows.length+'</strong></span><span>سجلات غير صالحة: <strong>'+result.invalidRows+'</strong></span></div><p class="anas-report-source-note">مصدر البيانات: AppData.supplierMovements. مرتجعات الشراء والإشعارات الدائنة تُخصم من رصيد المورد.</p>'+
       (result.rows.length?'<div style="overflow:auto;max-width:100%"><table><thead><tr>'+headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+result.rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escape(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>لا توجد حركات موردين موثقة مطابقة للفترة.</p>')+
       (result.invalidRows?'<p class="anas-report-integrity-warning">سجلات موردين مستبعدة أو غير صالحة للمراجعة: '+result.invalidRows+'</p>':'')+'</div>';
+    installReportExportActions(content,title,headers,result.rows,'supplier-statement-report.csv');
     modal.classList.add('active');
     const search=g.document.getElementById('anasReportSearch');if(search)search.value='';
     if(typeof g.anasFilterCurrentReport==='function')g.anasFilterCurrentReport('');
