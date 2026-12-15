@@ -376,7 +376,7 @@ test('staging-only AI conversation UI and per-account history are built without 
     assert.match(helper, /conversation\.messages=conversation\.messages\.slice\(-MAX_MESSAGES\)/);
     assert.match(helper, /const DB_NAME='anas_erp_ai_conversations_v1'/);
     assert.match(helper, /const stored=await list\(uidValue\)/, 'a failed IndexedDB read must not poison the active Firebase UID state');
-    assert.match(helper, /uid='';items=\[\];currentId='';\s*const stored=await list\(uidValue\)/,
+    assert.match(helper, /uid='';items=\[\];currentId='';\s*const generation=\+\+loadGeneration;\s*const stored=await list\(uidValue\)/,
       'a failed account switch must clear the previous UID before the IndexedDB read');
     assert.match(helper, /async function begin\(question\)/);
     assert.match(helper, /async function complete\(answer,turn\)/, 'answer completion must retain its conversation-scoped turn token');
