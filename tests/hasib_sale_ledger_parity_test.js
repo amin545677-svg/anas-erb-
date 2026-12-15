@@ -225,7 +225,7 @@ console.log('ANAS ERP Hasib sale ledger differential parity tests passed');
   const uiContext={AppData:r.AppData,document:{getElementById:id=>id==='cashCurrentBalanceDisplay'?cashDisplay:null}};
   vm.createContext(uiContext);
   vm.runInContext(helperSource+'\n'+cashUiSource+'\nupdateCashUI();',uiContext,{timeout:5000});
-  assert.equal(Number(cashDisplay.innerText.replace(' د.ج','').replace(/,/g,'')),100.2,
+  assert.equal(cashDisplay.innerText, (100.2).toLocaleString('fr-DZ', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' د.ج',
     'cash balance display must reflect opening balance plus normalized sale receipt');
   assert.equal(r.AppData.cashMovements.filter(m=>m.referenceType==='sales_invoice'&&m.type==='add').reduce((sum,m)=>sum+m.amount,0),0.1,
     'cash ledger reader contract must include the sales receipt as an add movement');
@@ -319,7 +319,7 @@ function assertAccountingIdentity(result, openingDebt = 0) {
   vm.runInContext(helperSource+html.slice(cashStart,cashEnd)+html.slice(zStart,zEnd)+
     '\nupdateCashUI(); globalThis.zTotal=anasGetZReportTotal(AppData.invoices,"total"); globalThis.zPaid=anasGetZReportTotal(AppData.invoices,"paid"); globalThis.zDebt=anasGetZReportTotal(AppData.invoices,"remaining");',
     readerContext,{timeout:5000});
-  assert.match(readerContext.cashDisplay.innerText,/100\.2/);
+  assert.equal(readerContext.cashDisplay.innerText, (100.2).toLocaleString('fr-DZ', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' د.ج');
   assert.equal(readerContext.zTotal,0.3);
   assert.equal(readerContext.zPaid,0.1);
   assert.equal(readerContext.zDebt,0.2);
