@@ -952,6 +952,147 @@
     if(typeof g.anasFilterCurrentReport==='function')g.anasFilterCurrentReport('');
     return result;
   }
+  function microPosReportPeriodBounds(period, now = new Date()) {
+    const valid = new Set(['today','7days','30days','all']);
+    const selected = valid.has(period) ? period : 'all';
+    const dayKey = date => date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+    const today = dayKey(now);
+    if (selected === 'all') return { period:selected, from:'', to:'' };
+    const start = new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    if (selected === '7days') start.setDate(start.getDate()-6);
+    if (selected === '30days') start.setDate(start.getDate()-29);
+    return { period:selected, from:dayKey(start), to:today };
+  }
+  function filterMicroPosReportRows(rows, options = {}) {
+    const source = Array.isArray(rows) ? rows : [];
+    const period = ['today','7days','30days','all'].includes(options.period) ? options.period : 'all';
+    const bounds = microPosReportPeriodBounds(period, options.now instanceof Date ? options.now : new Date());
+    const approvedOnly = options.approvedOnly === true;
+    const isApproved = typeof options.isApproved === 'function' ? options.isApproved : (()=>false);
+    const getDate = typeof options.getDate === 'function' ? options.getDate : (()=>null);
+    const approved = approvedOnly ? source.filter(row=>isApproved(row)===true) : source.slice();
+    let missingDate = 0, outsideRange = 0;
+    const filtered = approved.filter(row=>{
+      const raw = getDate(row);
+      const day = typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
+      if (!day) {
+        missingDate++;
+        return period === 'all';
+      }
+      if (period !== 'all' && (day < bounds.from || day > bounds.to)) {
+        outsideRange++;
+        return false;
+      }
+      return true;
+    });
+    return {
+      rows:filtered,
+      period,
+      from:bounds.from,
+      to:bounds.to,
+      excludedUnapproved:source.length-approved.length,
+      missingDate,
+      outsideRange
+    };
+  }
+  g.anasGetMicroPosReportPeriodBounds = microPosReportPeriodBounds;
+  g.anasFilterMicroPosReportRows = filterMicroPosReportRows;
+
+  function installMicroPosAnalyticsPeriodAdapter() {
+    if (g.__ANAS_MICRO_POS_ANALYTICS_PERIOD_R1__) return true;
+    const core = g.ANASMicroPOSCore;
+    const originalMetrics = g.anasCalculateExecutiveAnalytics;
+    if (!core || typeof core.invoiceStatus !== 'function' ||
+        typeof core.invoiceAmounts !== 'function' ||
+        typeof originalMetrics !== 'function') return false;
+    let selectedPeriod = 'today';
+    const validPeriods = new Set(['today','7days','30days','all']);
+    const modal = g.document && g.document.getElementById('luminaAnalyticsModal');
+    const activeButton = modal && modal.querySelector && modal.querySelector('.pills-group-row .pill-select-btn.active');
+    const activeHandler = activeButton && activeButton.getAttribute && activeButton.getAttribute('onclick') || '';
+    const initialMatch = /switchAnalyticsPeriod\(['"]([^'"]+)['"]/.exec(activeHandler);
+    if (initialMatch && validPeriods.has(initialMatch[1])) selectedPeriod = initialMatch[1];
+
+    const periodLabel = period => ({
+      today:'اليوم',
+      '7days':'آخر 7 أيام',
+      '30days':'آخر 30 يوماً',
+      all:'كل الفترات'
+    })[period] || 'كل الفترات';
+
+    function updatePeriodNote(details, statuses) {
+      if (!modal || !g.document || typeof g.document.createElement !== 'function') return;
+      const periodBar = modal.querySelector && modal.querySelector('.pills-group-row');
+      if (!periodBar) return;
+      let note = modal.querySelector('.anas-micro-pos-analytics-note');
+      if (!note) {
+        note = g.document.createElement('div');
+        note.className = 'anas-micro-pos-analytics-note';
+        note.setAttribute('role','status');
+        note.setAttribute('aria-live','polite');
+        note.style.cssText = 'margin:0 0 10px;padding:9px 11px;border:1px solid var(--mp-border,#cbd5e1);border-radius:10px;background:var(--mp-card-bg,#f8fafc);color:var(--mp-text-dark,#172033);font-size:12px;line-height:1.8;';
+        periodBar.insertAdjacentElement('afterend',note);
+      }
+      note.textContent = 'الفترة: '+periodLabel(selectedPeriod)+
+        ' · فواتير معتمدة: '+details.invoiceCount+
+        ' · مسددة: '+statuses.paid+
+        ' · جزئية: '+statuses.partial+
+        ' · غير مسددة: '+statuses.unpaid+
+        ' · بيانات مالية غير صالحة: '+statuses.invalid+
+        ' · فواتير غير معتمدة مستبعدة: '+details.excludedUnapproved+
+        ' · فواتير بلا تاريخ صالح: '+details.invoiceMissingDate+
+        ' · مصروفات بلا تاريخ صالح: '+details.expenseMissingDate+
+        (selectedPeriod==='all'?' (السجلات بلا تاريخ تبقى ضمن إجمالي كل الفترات)':'');
+    }
+
+    const wrappedMetrics = function(invoices, expenses, customers) {
+      const data = g.AppData;
+      const canonicalInvoices = data && Array.isArray(data.invoices) ? data.invoices : null;
+      if (!canonicalInvoices || invoices !== canonicalInvoices) {
+        return originalMetrics.apply(this,arguments);
+      }
+      const now = new Date();
+      const getDate = row => typeof g.anasGetReportRecordDate === 'function' ? g.anasGetReportRecordDate(row) : null;
+      const approved = typeof g.anasProfitInvoiceIsApproved === 'function'
+        ? g.anasProfitInvoiceIsApproved
+        : (typeof g.anasIsApprovedReportInvoice === 'function' ? g.anasIsApprovedReportInvoice : (()=>false));
+      const invoiceScope = filterMicroPosReportRows(invoices,{
+        period:selectedPeriod,now,getDate,approvedOnly:true,isApproved:approved
+      });
+      const expenseSource = Array.isArray(expenses) ? expenses : [];
+      const expenseScope = filterMicroPosReportRows(expenseSource,{
+        period:selectedPeriod,now,getDate,approvedOnly:false
+      });
+      const statuses = {paid:0,partial:0,unpaid:0,invalid:0};
+      invoiceScope.rows.forEach(row=>{
+        const status = core.invoiceStatus(row);
+        if (Object.prototype.hasOwnProperty.call(statuses,status)) statuses[status]++;
+        else statuses.invalid++;
+      });
+      updatePeriodNote({
+        invoiceCount:invoiceScope.rows.length,
+        excludedUnapproved:invoiceScope.excludedUnapproved,
+        invoiceMissingDate:invoiceScope.missingDate,
+        expenseMissingDate:expenseScope.missingDate
+      },statuses);
+      return originalMetrics.call(this,invoiceScope.rows,expenseScope.rows,customers);
+    };
+    wrappedMetrics.__anasMicroPosPeriodAware = true;
+    g.anasCalculateExecutiveAnalytics = wrappedMetrics;
+
+    const originalSwitch = g.switchAnalyticsPeriod;
+    if (typeof originalSwitch === 'function' && !originalSwitch.__anasMicroPosPeriodAware) {
+      const wrappedSwitch = function(period,btn) {
+        if (validPeriods.has(period)) selectedPeriod = period;
+        return originalSwitch.apply(this,arguments);
+      };
+      wrappedSwitch.__anasMicroPosPeriodAware = true;
+      g.switchAnalyticsPeriod = wrappedSwitch;
+    }
+    g.__ANAS_MICRO_POS_ANALYTICS_PERIOD_R1__ = true;
+    return true;
+  }
+
   function hookShowReportDetails(){
     const current=g.showReportDetails;
     if(typeof current!=='function'||current.__anasHooked)return false;
@@ -1035,7 +1176,7 @@
     g.openView=wrapped;
     return true;
   }
-  function installNavigationHooks(){hookOpenView();hookShowReportDetails();hookReportItemInRange();}
+  function installNavigationHooks(){hookOpenView();hookShowReportDetails();hookReportItemInRange();installMicroPosAnalyticsPeriodAdapter();}
   if(g.document.readyState==='loading'){
     g.document.addEventListener('DOMContentLoaded',function(){installNavigationHooks();scheduleDomRepairs();},{once:true});
   }else{installNavigationHooks();scheduleDomRepairs();}

@@ -120,3 +120,80 @@ test('supplier statement rejects negative source amounts instead of reversing th
  assert.equal(result.rows[0][4],'قيمة غير صالحة');
  assert.equal(result.rows[0][5],'0,00 د.ج');
 });
+
+test('Micro POS analytics period ranges are inclusive local calendar windows',()=>{
+ const source=fs.readFileSync('anas-live-status.js','utf8');
+ const start=source.indexOf('function microPosReportPeriodBounds(');
+ const end=source.indexOf('function filterMicroPosReportRows(',start);
+ assert.ok(start>=0&&end>start,'Micro POS period range helper must exist');
+ const bounds=vm.runInNewContext('(()=>{'+source.slice(start,end)+';return microPosReportPeriodBounds;})()');
+ const now=new Date(2026,11,15,12,0,0);
+ assert.deepEqual(bounds('today',now),{period:'today',from:'2026-12-15',to:'2026-12-15'});
+ assert.deepEqual(bounds('7days',now),{period:'7days',from:'2026-12-09',to:'2026-12-15'});
+ assert.deepEqual(bounds('30days',now),{period:'30days',from:'2026-11-16',to:'2026-12-15'});
+ assert.deepEqual(bounds('all',now),{period:'all',from:'',to:''});
+});
+
+test('Micro POS analytics filters approved sales and period-dated expenses without mutating source rows',()=>{
+ const source=fs.readFileSync('anas-live-status.js','utf8');
+ const start=source.indexOf('function microPosReportPeriodBounds(');
+ const end=source.indexOf('g.anasGetMicroPosReportPeriodBounds',start);
+ assert.ok(start>=0&&end>start,'Micro POS report filter helpers must exist');
+ const api=vm.runInNewContext('(()=>{'+source.slice(start,end)+';return {filterMicroPosReportRows};})()');
+ const rows=[
+  {id:'today',day:'2026-12-15',approved:true},
+  {id:'week',day:'2026-12-09',approved:true},
+  {id:'old',day:'2026-12-08',approved:true},
+  {id:'cancelled',day:'2026-12-15',approved:false},
+  {id:'missing-date',day:'',approved:true}
+ ];
+ const getDate=row=>row.day||null, isApproved=row=>row.approved===true;
+ const today=api.filterMicroPosReportRows(rows,{period:'today',now:new Date(2026,11,15,12),getDate,approvedOnly:true,isApproved});
+ assert.deepEqual(today.rows.map(row=>row.id),['today']);
+ assert.equal(today.excludedUnapproved,1);
+ assert.equal(today.missingDate,1);
+ assert.equal(today.outsideRange,2);
+ const week=api.filterMicroPosReportRows(rows,{period:'7days',now:new Date(2026,11,15,12),getDate,approvedOnly:true,isApproved});
+ assert.deepEqual(week.rows.map(row=>row.id),['today','week']);
+ const all=api.filterMicroPosReportRows(rows,{period:'all',now:new Date(2026,11,15,12),getDate,approvedOnly:true,isApproved});
+ assert.deepEqual(all.rows.map(row=>row.id),['today','week','old','missing-date']);
+ assert.deepEqual(rows.map(row=>row.id),['today','week','old','cancelled','missing-date']);
+});
+
+test('Micro POS analytics period adapter scopes only the executive analytics call and preserves dashboard metrics',()=>{
+ const source=fs.readFileSync('anas-live-status.js','utf8');
+ const start=source.indexOf('function microPosReportPeriodBounds(');
+ const end=source.indexOf('function hookShowReportDetails()',start);
+ assert.ok(start>=0&&end>start,'Micro POS analytics adapter source must exist');
+ const modal={querySelector:()=>null};
+ const calls=[];
+ const data={invoices:[
+  {id:'today',date:'2026-12-15',total:100,paid:100,status:'POSTED'},
+  {id:'old',date:'2026-11-01',total:200,paid:0,status:'POSTED'},
+  {id:'cancelled',date:'2026-12-15',total:999,paid:0,status:'CANCELLED'}
+ ],expenses:[
+  {id:'expense-today',date:'2026-12-15',amount:10},
+  {id:'expense-old',date:'2026-11-01',amount:20}
+ ],customers:[]};
+ const g={
+  document:{getElementById:id=>id==='luminaAnalyticsModal'?modal:null,createElement:()=>({style:{},setAttribute(){},})},
+  AppData:data,
+  ANASMicroPOSCore:{invoiceStatus:row=>row.paid>=row.total?'paid':'unpaid',invoiceAmounts:()=>({valid:true})},
+  anasGetReportRecordDate:row=>row.date||null,
+  anasProfitInvoiceIsApproved:row=>row.status==='POSTED',
+  anasCalculateExecutiveAnalytics:(invoices,expenses)=>{calls.push({invoices,expenses});return {invoiceCount:invoices.length,expenseCount:expenses.length};},
+  switchAnalyticsPeriod:(period)=>g.anasCalculateExecutiveAnalytics(data.invoices,data.expenses,[])
+ };
+ const helpers=source.slice(start,end);
+ vm.runInNewContext(helpers+';installMicroPosAnalyticsPeriodAdapter();', {g,Date,Object,Set});
+ const dashboardRows=[{id:'dashboard-only'}];
+ g.anasCalculateExecutiveAnalytics(dashboardRows,[],[]);
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].invoices.length,1,'dashboard analytics must retain its supplied scoped rows');
+ g.switchAnalyticsPeriod('7days');
+ assert.equal(calls.length,2);
+ assert.deepEqual(calls[1].invoices.map(row=>row.id),['today']);
+ assert.deepEqual(calls[1].expenses.map(row=>row.id),['expense-today']);
+ assert.equal(data.invoices.length,3,'source invoice collection must remain unchanged');
+ assert.equal(data.expenses.length,2,'source expense collection must remain unchanged');
+});
