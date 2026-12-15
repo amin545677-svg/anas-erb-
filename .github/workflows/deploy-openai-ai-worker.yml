@@ -57,7 +57,46 @@ jobs:
       - name: Validate Wrangler v4 rate-limit bindings before deployment
         working-directory: cloudflare
         run: npx --yes wrangler@4.158.0 deploy --config wrangler-openai.toml --dry-run
-      - name: Deploy separate OpenAI AI Worker with rate-limit bindings and secret
+      - name: Remove any misrouted OpenAI key from the Firebase snapshot Worker
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          snapshot_secrets="$(npx --yes wrangler@4.158.0 secret list --name anas-erp-firebase-snapshot --format json)"
+          snapshot_has_openai="$(printf '%s' "$snapshot_secrets" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const items=JSON.parse(s);if(!Array.isArray(items))throw new Error("unexpected secret list");console.log(items.some(x=>x&&x.name==="OPENAI_API_KEY")?"true":"false")}catch(e){console.error("Could not safely inspect Firebase snapshot Worker secrets.");process.exit(2)}})')"
+          if [ "$snapshot_has_openai" = "true" ]; then
+            npx --yes wrangler@4.158.0 secret delete OPENAI_API_KEY --name anas-erp-firebase-snapshot
+            echo "Removed the AI-only secret from the Firebase snapshot Worker."
+          else
+            echo "No misrouted OPENAI_API_KEY exists on the Firebase snapshot Worker."
+          fi
+      - name: Upload OpenAI API key to the dedicated AI Worker configuration
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$OPENAI_API_KEY" | npx --yes wrangler@4.158.0 secret put OPENAI_API_KEY --config wrangler-openai.toml
+      - name: Verify OpenAI API key exists only on the dedicated AI Worker
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ai_secrets="$(npx --yes wrangler@4.158.0 secret list --config wrangler-openai.toml --format json)"
+          snapshot_secrets="$(npx --yes wrangler@4.158.0 secret list --name anas-erp-firebase-snapshot --format json)"
+          printf '%s' "$ai_secrets" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);if(!Array.isArray(a)||!a.some(x=>x&&x.name==="OPENAI_API_KEY")){console.error("OPENAI_API_KEY is missing from the dedicated AI Worker.");process.exit(1)}})'
+          printf '%s' "$snapshot_secrets" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);if(!Array.isArray(a)||a.some(x=>x&&x.name==="OPENAI_API_KEY")){console.error("OPENAI_API_KEY must not exist on the Firebase snapshot Worker.");process.exit(1)}})'
+          echo "AI Worker secret placement verified without exposing secret values."
+      - name: Deploy separate OpenAI AI Worker with rate-limit bindings
         uses: cloudflare/wrangler-action@v4
         with:
           workingDirectory: cloudflare
@@ -65,10 +104,6 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4.158.0"
           command: deploy --config wrangler-openai.toml
-          secrets: |
-            OPENAI_API_KEY
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       - name: Smoke-test deployed AI Worker health endpoint
         shell: bash
         run: |

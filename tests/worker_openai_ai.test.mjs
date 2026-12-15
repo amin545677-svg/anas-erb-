@@ -562,6 +562,10 @@ test("deployment workflow pins Wrangler v4 and verifies rate-limit bindings in i
   assert.ok(workflow.includes('wranglerVersion: "4.158.0"'));
   assert.ok(workflow.includes("wrangler@4.158.0"));
   assert.ok(workflow.includes("rateLimitConfigured!==true"));
+  assert.ok(workflow.includes("secret put OPENAI_API_KEY --config wrangler-openai.toml"));
+  assert.ok(workflow.includes("secret list --config wrangler-openai.toml"));
+  assert.ok(workflow.includes("secret delete OPENAI_API_KEY --name anas-erp-firebase-snapshot"));
+  assert.ok(!/^\\s+secrets:/m.test(workflow), "the action secrets shortcut must not bypass the dedicated Wrangler config");
   assert.ok(!workflow.includes("wrangler@3.90.0"));
 });
 
