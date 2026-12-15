@@ -6,6 +6,22 @@ const html = fs.readFileSync('index.html', 'utf8');
 assert.match(html, /async function collectCustDebt\(cId\)/, 'customer collection remains asynchronous');
 assert.match(html, /matches\.length !== 1/, 'customer collection must reject ambiguous customer identity');
 assert.match(html, /await saveDBDurably\(\)/, 'customer collection must await durable persistence');
+
+const helperStart = html.indexOf('function anasIsCollectibleSalesInvoice(invoice, customerId) {');
+const helperEnd = html.indexOf('async function collectCustDebt(cId)', helperStart);
+assert.ok(helperStart >= 0 && helperEnd > helperStart, 'debt collection must expose a standalone active-invoice eligibility gate');
+const isCollectible = new Function(html.slice(helperStart, helperEnd) + '; return anasIsCollectibleSalesInvoice;')();
+const activeInvoice = { id:'ACTIVE-1', customerId:'C1', total:100, paid:0, remaining:100 };
+assert.equal(isCollectible(activeInvoice, 'C1'), true, 'active legacy invoices without an explicit status remain collectible');
+for (const status of ['DRAFT','PENDING','AWAITING_APPROVAL','UNCONFIRMED','CANCELLED','CANCELED','VOID','VOIDED']) {
+  assert.equal(isCollectible({ ...activeInvoice, status }, 'C1'), false, status + ' invoices must not enter debt collection FIFO');
+}
+for (const flag of ['approved','isApproved','posted','financiallyPosted','cancelled','isCancelled','reversed']) {
+  const value = ['approved','isApproved','posted','financiallyPosted'].includes(flag) ? false : true;
+  assert.equal(isCollectible({ ...activeInvoice, [flag]: value }, 'C1'), false,
+    flag + ' must fail closed when it marks an invoice as unposted or reversed');
+}
+assert.equal(isCollectible({ ...activeInvoice, customerId:'C2' }, 'C1'), false, 'another customer invoice must not be collected');
 console.log('PASS: canonical V42 customer collection retains identity and durable-write guards');
 
 function makeRoot({ durableResults = [true], editing = false } = {}) {

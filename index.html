@@ -7558,6 +7558,18 @@ function renderPurchasesTable() {
             }
             return false;
         }
+        // Keep debt collection aligned with the canonical active-invoice gate used by customer reconciliation.
+        function anasIsCollectibleSalesInvoice(invoice, customerId) {
+            if (!invoice || typeof invoice !== 'object' || Array.isArray(invoice) ||
+                invoice.approved === false || invoice.isApproved === false || invoice.posted === false ||
+                invoice.financiallyPosted === false || invoice.cancelled || invoice.isCancelled || invoice.reversed) return false;
+            const status = String(invoice.status || '').trim().toLowerCase();
+            if (['cancelled', 'canceled', 'void', 'voided', 'draft', 'pending', 'awaiting_approval', 'unconfirmed'].includes(status)) return false;
+            const id = invoice.customerId ?? invoice.clientId ?? invoice.customerObj?.id ??
+                invoice.customer?.id ?? invoice.client?.id ?? '';
+            return String(id) === String(customerId);
+        }
+
         async function collectCustDebt(cId) {
             if (cId === undefined || cId === null || String(cId).trim() === '') {
                 alert('تعذر العثور على حساب عميل واحد بمعرّف صالح؛ لم يتم تسجيل أي قبض.'); return;
@@ -7600,8 +7612,8 @@ function renderPurchasesTable() {
                 alert('دفتر تخصيص الدفعات تالف؛ أُوقف القبض دون استبدال السجل.'); return;
             }
             const existingAllocations = Array.isArray(AppData.settlementAllocations) ? AppData.settlementAllocations : [];
-            const eligible = (Array.isArray(AppData.invoices) ? AppData.invoices : []).filter(inv =>
-                inv && String(inv.customerId ?? inv.customerObj?.id ?? '') === String(customer.id));
+            const eligible = (Array.isArray(AppData.invoices) ? AppData.invoices : [])
+                .filter(inv => anasIsCollectibleSalesInvoice(inv, customer.id));
             const invoiceBalance = invoice => {
                 const total = anasToCents(invoice.total);
                 const paid = anasToCents(invoice.paid);
