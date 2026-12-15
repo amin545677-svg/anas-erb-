@@ -139,6 +139,21 @@ test('4. Actual production search, CSV export and print run on the generated rec
  }finally{await browser.close();}
 });
 
+test('Legacy invoices are not double-counted after a V42 aggregate opening-balance migration',()=>{
+ const data={customers:[{id:'MIG-C1',name:'عميل ترحيل الرصيد',ledgerVersion:2}],
+  invoices:[{id:'MIG-INV-1',customerId:'MIG-C1',total:20000,paid:0,remaining:20000,date:'2026-02-02'}],
+  clientMovements:[
+   {movementId:'MIG-OPEN-1',clientId:'MIG-C1',type:'opening_balance',amountCentimes:2000000,direction:'debit',referenceType:'opening_balance',referenceId:'MIG-C1',createdAt:'2026-02-01'},
+   {movementId:'MIG-RECEIPT-1',clientId:'MIG-C1',type:'receipt',amountCentimes:50050,direction:'credit',referenceType:'customer_debt',referenceId:'MIG-C1',createdAt:'2026-02-03'}
+  ],returns:[]};
+ const row=reconciliationRows(data,{from:'',to:''}).find(r=>r.customerId==='MIG-C1');
+ assert.equal(row.invalidRows,0);
+ assert.equal(row.periodDebitCents,2000000n);
+ assert.equal(row.periodCreditCents,50050n);
+ assert.equal(row.closingBalanceCents,1949950n,
+  'the aggregate opening balance already represents legacy invoices without invoice_debit rows');
+});
+
 test('5. Existing invoice_debit remains canonical and prevents a second invoice debit',()=>{
  const data={customers:[{id:'D1',name:'عميل دفتر'}],
   invoices:[{id:'CANON-1',customerId:'D1',total:100,paid:50,remaining:50,date:'2026-02-02'}],
