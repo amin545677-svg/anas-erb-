@@ -279,8 +279,8 @@ test("streaming upstream failures become a readable SSE error and release the ti
     assert.match(response.headers.get("content-type"), /text\/event-stream/);
     const body = await response.text();
     assert.match(body, /stream timed out/i);
-    assert.match(body, /data: \\[DONE\\]/);
-    assert.equal((body.match(/data: \\[DONE\\]/g) || []).length, 1);
+    assert.match(body, /data: \[DONE\]/);
+    assert.equal((body.match(/data: \[DONE\]/g) || []).length, 1);
   } finally {
     globalThis.fetch = oldFetch;
   }
