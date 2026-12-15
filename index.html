@@ -3745,7 +3745,8 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             setText('luminaCostSales', metrics.costComplete ? fmt(metrics.cogsCents) : 'غير مكتمل — تكلفة شراء غير محفوظة لبعض الفواتير');
             setText('luminaGrossProfit', metrics.grossCents === null ? 'غير مكتمل' : fmt(metrics.grossCents));
             setText('luminaNetProfit', metrics.netCents === null ? 'غير مكتمل' : fmt(metrics.netCents));
-            setText('luminaAvgBasket', invoices.length ? fmt(Math.round(metrics.revenueCents / invoices.length)) : fmt(0));
+            // The analytics engine already scopes invoiceCount to the selected Micro POS period.
+            setText('luminaAvgBasket', metrics.invoiceCount ? fmt(Math.round(metrics.revenueCents / metrics.invoiceCount)) : fmt(0));
             setText('luminaCashIn', fmt(metrics.collectedCents));
             setText('luminaCashOut', fmt(metrics.expenseCents));
 
