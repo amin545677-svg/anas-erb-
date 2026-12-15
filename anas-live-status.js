@@ -178,6 +178,10 @@
     invoices.forEach(row=>{const id=invoiceClientId(row);if(id)ids.add(id);});
     const totals=new Map(),ensure=id=>{if(!totals.has(id))totals.set(id,{opening:0n,debit:0n,credit:0n,invalid:0,missingDate:0});return totals.get(id);};
     const invoiceDebitIds=new Set();
+    // A V42 opening_balance is the aggregate receivable snapshot used when a
+    // legacy customer is first migrated. Legacy invoices without invoice_debit
+    // rows are already represented by that snapshot and must not be added again.
+    const openingBalanceCustomerIds=new Set();
     const movementCents=row=>{
       if(row&&row.amountCentimes!=null)return centsField(row.amountCentimes);
       if(row&&row.amount_cents!=null)return centsField(row.amount_cents);
@@ -241,6 +245,7 @@
     for(const movement of movements){
       if(!movement||movement.clientId==null)continue;
       const id=String(movement.clientId),type=String(movement.type||'');
+      if(type==='opening_balance')openingBalanceCustomerIds.add(id);
       if(!['opening_balance','invoice_debit','receipt','return_credit','adjustment'].includes(type))continue;
       if(type==='invoice_debit'){
         const linkedInvoice=invoiceById.get(String(movement.referenceId||movement.invoiceId||movement.refId||''));
@@ -357,7 +362,7 @@
     for(const invoice of invoices){
       if(!invoice||cancelled(invoice))continue;
       const id=invoiceClientId(invoice),ref=invoiceId(invoice);
-      if(!id||!ref||invoiceDebitIds.has(ref))continue;
+      if(!id||!ref||invoiceDebitIds.has(ref)||openingBalanceCustomerIds.has(id))continue;
       const invoiceTotalCents=invoiceTotalCentsOf(invoice);
       const invoicePaidCents=invoicePaidCentsOf(invoice);
       if(invoiceTotalCents===null||invoiceTotalCents<=0n)continue;
