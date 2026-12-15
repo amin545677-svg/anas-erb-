@@ -6,6 +6,12 @@ const html = fs.readFileSync('index.html', 'utf8');
 assert.match(html, /async function collectCustDebt\(cId\)/, 'customer collection remains asynchronous');
 assert.match(html, /matches\.length !== 1/, 'customer collection must reject ambiguous customer identity');
 assert.match(html, /await saveDBDurably\(\)/, 'customer collection must await durable persistence');
+const collectionStart = html.indexOf('async function collectCustDebt(cId)');
+const collectionEnd = html.indexOf('\n        async function ', collectionStart + 40);
+assert.ok(collectionStart >= 0 && collectionEnd > collectionStart, 'customer collection body must be isolatable');
+assert.match(html.slice(collectionStart, collectionEnd),
+  /filter\(inv => anasIsCollectibleSalesInvoice\(inv, customer\.id\)\)/,
+  'customer debt collection must actually apply the active-invoice eligibility gate');
 
 const helperStart = html.indexOf('function anasIsCollectibleSalesInvoice(invoice, customerId) {');
 const helperEnd = html.indexOf('async function collectCustDebt(cId)', helperStart);

@@ -8693,7 +8693,20 @@ function renderPurchasesTable() {
         }
 
         // تعديل فاتورة محفوظة مع تسوية فرق المخزون والحسابات قبل اعتماد التغييرات.
-        function editSalesInvoice(invoiceId) {
+        async function editSalesInvoice(invoiceId) {
+            const editLocks = globalThis.__ANAS_INVOICE_EDIT_LOCKS__ ||
+                (globalThis.__ANAS_INVOICE_EDIT_LOCKS__ = new Set());
+            const lockKey = String(invoiceId ?? '');
+            if (editLocks.has(lockKey)) {
+                alert('عملية تعديل هذه الفاتورة قيد الحفظ بالفعل؛ انتظر تأكيد التخزين قبل إعادة المحاولة.');
+                return false;
+            }
+            editLocks.add(lockKey);
+            try {
+                if (typeof saveDBDurably !== 'function') {
+                    alert('واجهة التخزين الدائم غير متاحة؛ لم يتم بدء تعديل الفاتورة.');
+                    return false;
+                }
             const invoices = Array.isArray(AppData.invoices) ? AppData.invoices : [];
             const matchingInvoices = invoices.filter(x => x && typeof x === 'object' && !Array.isArray(x) && x.id !== undefined && x.id !== null && String(x.id).trim() !== '' && String(x.id) === String(invoiceId));
             if (matchingInvoices.length !== 1) {
@@ -8988,8 +9001,10 @@ function renderPurchasesTable() {
                     paidCentimes: anasToCents(inv.paid),
                     remainingCentimes: anasToCents(inv.remaining)
                 });
-                if (!saveDB()) throw new Error('تعذر حفظ البيانات');
-                // Persistence has committed. UI rendering errors must never roll back in-memory data after storage succeeded.
+                if (!saveDB()) throw new Error('تعذر تجهيز تعديل الفاتورة للمزامنة.');
+                if (typeof saveDBDurably !== 'function') throw new Error('واجهة التخزين الدائم غير متاحة.');
+                if (await saveDBDurably() !== true) throw new Error('لم يؤكد التخزين الدائم اعتماد تعديل الفاتورة.');
+                // Durable persistence has acknowledged the edit. UI errors must not roll back committed data.
                 try {
                     renderInvoicesList();
                     if (typeof renderInventoryList === 'function') renderInventoryList();
@@ -8998,6 +9013,7 @@ function renderPurchasesTable() {
                     console.error('Invoice edit saved; UI refresh failed:', uiError);
                     alert('تم حفظ تعديل الفاتورة وتسوية المخزون والحسابات، لكن تعذر تحديث الواجهة. أعد تحميل الصفحة للتحقق من العرض.');
                 }
+                return true;
             } catch (e) {
                 for (const [key, state] of Object.entries(snapshot.invoiceFields)) {
                     if (state.hadOwn) inv[key] = state.value;
@@ -9025,8 +9041,15 @@ function renderPurchasesTable() {
                         AppData.auditTrail.splice(0, AppData.auditTrail.length, ...snapshot.auditTrail);
                     else AppData.auditTrail = snapshot.auditTrail;
                 } else delete AppData.auditTrail;
-                alert('لم يتم حفظ التعديل؛ أُعيدت القيم السابقة بما فيها سجل حركات المخزون. تحقق من مساحة التخزين ثم أعد المحاولة.');
+                const conflict = e && e.code === 'ANAS_STORAGE_REVISION_CONFLICT';
+                alert(conflict
+                    ? 'تعارضت نسخة الفاتورة مع تعديل أحدث على جهاز آخر. أُعيدت التغييرات المحلية؛ أعد تحميل البيانات قبل المحاولة مجدداً.'
+                    : 'لم يتم اعتماد تعديل الفاتورة؛ أُعيدت القيم السابقة بما فيها المخزون والدفاتر. تحقق من التخزين ثم أعد المحاولة.');
+                return false;
             }
+        } finally {
+            editLocks.delete(lockKey);
+        }
         }
 
         // ================= إدارة المخزون وحساب الأرباح =================

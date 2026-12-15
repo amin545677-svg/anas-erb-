@@ -16,7 +16,7 @@ const end = html.indexOf('// ================= إدارة المخزون وحس�
 assert.ok(start >= 0 && end > start, 'editSalesInvoice must be present and isolatable');
 const source = helperSource + auditHelperSource + html.slice(start, end);
 
-function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, customerDebt = 0, invoiceLedgerVersion = null, invoiceStatus = null, invoiceFlags = {}, settlementAllocations = [], clientMovements = [], returns = []} = {}) {
+async function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, customerDebt = 0, invoiceLedgerVersion = null, invoiceStatus = null, invoiceFlags = {}, settlementAllocations = [], clientMovements = [], returns = [], durableResult = true} = {}) {
   const invoice = {id:'INV-SAFE-1', items:[{id:'P1', name:'Test', qty:1, price:10}], total, paid, remaining, customer:'Customer', ...invoiceFlags};
   if (invoiceLedgerVersion !== null) invoice.invoiceLedgerVersion = invoiceLedgerVersion;
   if (invoiceStatus !== null) invoice.status = invoiceStatus;
@@ -25,22 +25,24 @@ function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, cus
   const data = {invoices:[invoice], products:[product], customers:[customer], stockMovements:[], settlementAllocations, clientMovements, returns};
   const answers = [qty, price];
   const alerts = [];
-  let saves = 0, confirmations = 0, prompts = 0;
+  let saves = 0, confirmations = 0, prompts = 0, durableSaves = 0;
   const ctx = {
     AppData:data, prompt:()=>{prompts++;return answers.shift();}, confirm:()=>{confirmations++;return true;},
     alert:m=>alerts.push(String(m)), saveDB:()=>{saves++;return true;},
+    async saveDBDurably(){durableSaves++;return durableResult;},
     renderInvoicesList(){}, renderInventoryList(){},
     wtAvailableStock:(p, warehouse)=>warehouse==='المخزن الرئيسي'?p.stock:(p.warehouseStock?.[warehouse]??0),
     console, Number, String, Object, Array, Map, Set, Math, Date
   };
   vm.createContext(ctx);
-  vm.runInContext(source + '\neditSalesInvoice("INV-SAFE-1");', ctx);
-  return {data,invoice,product,customer,alerts,saves,confirmations,prompts};
+  await vm.runInContext(source + '\neditSalesInvoice("INV-SAFE-1");', ctx);
+  return {data,invoice,product,customer,alerts,saves,confirmations,prompts,durableSaves};
 }
 
 
+async function main() {
 {
-  const r = run({invoiceLedgerVersion:2, qty:'1', price:'10', total:10, remaining:10});
+  const r = await run({invoiceLedgerVersion:2, qty:'1', price:'10', total:10, remaining:10});
   assert.equal(r.prompts,0,'version-2 posted invoices must be locked before any edit prompt');
   assert.equal(r.saves,0,'version-2 posted invoices must not be rewritten by the legacy editor');
   assert.equal(r.product.stock,10,'locked version-2 invoice must not mutate stock');
@@ -48,7 +50,7 @@ function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, cus
   assert.ok(r.alerts.some(x=>x.includes('دفتر مالي معتمد')));
 }
 {
-  const r = run({settlementAllocations:[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SAFE-1',sourceMovementType:'customer_debt',amountCentimes:100}]});
+  const r = await run({settlementAllocations:[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SAFE-1',sourceMovementType:'customer_debt',amountCentimes:100}]});
   assert.equal(r.prompts,0,'invoice-linked settlement history must lock the original invoice');
   assert.equal(r.saves,0);
   assert.equal(r.product.stock,10);
@@ -87,6 +89,7 @@ function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, cus
 {
   const r = run({qty:'7', price:'0.1', total:0.7, paid:0.3, remaining:0.4, customerDebt:0.4});
   assert.equal(r.saves,1);
+  assert.equal(r.durableSaves,1,'successful invoice edits must wait for one durable acknowledgement');
   assert.equal(r.invoice.total,0.7,'invoice edit must store the exact 0.70 total for 7 x 0.10');
   assert.equal(r.invoice.paid,0.3);
   assert.equal(r.invoice.remaining,0.4,'invoice remaining must remain exact to the centime');
@@ -100,6 +103,20 @@ function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, cus
   assert.equal(r.invoice.total,0.3,'invalid historical invoice must remain unchanged');
   assert.ok(r.alerts.some(x=>x.includes('غير متطابقة')));
 }
+
+{
+  const r = await run({durableResult:false, qty:'2', price:'10', total:10, paid:0, remaining:10, customerDebt:10});
+  assert.equal(r.saves,1,'legacy snapshot staging must be attempted before durable acknowledgement');
+  assert.equal(r.durableSaves,1,'the edit must await durable storage');
+  assert.equal(r.invoice.total,10,'failed durable write must restore the original invoice total');
+  assert.equal(r.invoice.items[0].qty,1,'failed durable write must restore original invoice lines');
+  assert.equal(r.product.stock,10,'failed durable write must restore stock');
+  assert.equal(r.customer.debt,10,'failed durable write must restore customer debt');
+  assert.equal(r.data.stockMovements.length,0,'failed durable write must remove the uncommitted stock adjustment');
+  assert.equal(r.data.auditTrail,undefined,'failed durable write must remove the uncommitted audit event');
+  assert.ok(r.alerts.some(x=>x.includes('لم يتم اعتماد تعديل الفاتورة')));
+}
+
 {
   const ctx = {};
   vm.createContext(ctx);
@@ -146,3 +163,5 @@ function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, cus
   assert.equal(r.customer.debt,3);
 }
 console.log('Invoice edit safe financial arithmetic tests passed');
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });
