@@ -152,3 +152,20 @@ test('customer directory renders initials and phone-gated Algerian call and What
   assert.match(html, /href="tel:\$\{safe\(customerTelUrl\(c\)\)\}"/,
     'call action must use normalized Algerian phone data');
 });
+
+
+test('Hasib product picker preserves a configured zero price and rejects invalid tier prices', () => {
+  const html = readFileSync('index.html', 'utf8');
+  const start = html.indexOf('function openProductPickerModal()');
+  const end = html.indexOf('function formatPosDzd(', start);
+  assert.ok(start >= 0 && end > start, 'actual Hasib product picker must be present');
+  const picker = html.slice(start, end);
+  assert.match(picker, /resolveProductPrice\(p,\s*tier\)/,
+    'picker preview must use the same canonical tier resolver as POS add');
+  assert.doesNotMatch(picker, /p\.price2\s*\|\|\s*p\.price1|p\.price3\s*\|\|\s*p\.price1/,
+    'truthy fallback must not replace a legitimate zero price');
+  assert.match(picker, /Number\(pr\)\s*>=\s*0/,
+    'zero is a valid configured price while negative prices are invalid');
+  assert.match(picker, /card\.disabled\s*=\s*!validPrice/,
+    'products with invalid tier prices must not be selectable from the picker');
+});

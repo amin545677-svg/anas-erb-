@@ -4726,7 +4726,22 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 list.appendChild(empty);
             }
             filteredProducts.forEach(p => {
-                const pr = AppData.activePriceTier === 2 ? (p.price2 || p.price1) : (AppData.activePriceTier === 3 ? (p.price3 || p.price1) : p.price1);
+                const tier = [1, 2, 3].includes(Number(AppData.activePriceTier))
+                    ? Number(AppData.activePriceTier) : 1;
+                const engine = window.ANASMicroPOSEngine;
+                let pr = null;
+                try {
+                    if (engine && typeof engine.resolveProductPrice === 'function') {
+                        pr = engine.resolveProductPrice(p, tier);
+                    } else {
+                        const field = tier === 2 ? 'price2' : tier === 3 ? 'price3' : 'price1';
+                        const candidate = p[field];
+                        pr = candidate !== undefined && candidate !== null && candidate !== ''
+                            ? candidate : p.price1;
+                    }
+                } catch (_) { pr = null; }
+                const validPrice = pr !== null && pr !== undefined && pr !== '' &&
+                    Number.isFinite(Number(pr)) && Number(pr) >= 0;
                 const card = document.createElement('button');
                 card.type = 'button';
                 card.className = 'menu-action-card';
@@ -4756,7 +4771,9 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 detail.style.color = '#64748b';
                 const warehouse = typeof wtCurrentSaleWarehouse === 'function' ? wtCurrentSaleWarehouse() : 'المخزن الرئيسي';
                 const available = typeof wtAvailableStock === 'function' ? wtAvailableStock(p, warehouse) : (Number(p.stock) || 0);
-                detail.textContent = 'رصيد ' + warehouse + ': ' + String(available) + ' ' + String(p.unit || '') + ' | سعر: ' + String(Number(pr) || 0) + ' د.ج';
+                detail.textContent = 'رصيد ' + warehouse + ': ' + String(available) + ' ' + String(p.unit || '') +
+                    ' | ' + (validPrice ? 'سعر: ' + formatPosDzd(pr) + ' د.ج' : 'السعر غير مضبوط');
+                card.disabled = !validPrice;
                 info.append(name, document.createElement('br'), detail);
                 row.appendChild(info);
                 const add = document.createElement('span');
