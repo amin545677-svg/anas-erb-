@@ -367,7 +367,7 @@ test('staging-only AI conversation UI and per-account history are built without 
     assert.match(helper, /uid='';items=\[\];currentId='';\s*const stored=await list\(uidValue\)/,
       'a failed account switch must clear the previous UID before the IndexedDB read');
     assert.match(helper, /async function begin\(question\)/);
-    assert.match(helper, /async function complete\(answer\)/);
+    assert.match(helper, /async function complete\(answer,turn\)/, 'answer completion must retain its conversation-scoped turn token');
     assert.doesNotThrow(() => new Function(helper), 'conversation helper must parse as JavaScript');
   } finally {
     await fs.rm(outDir, { recursive: true, force: true });
