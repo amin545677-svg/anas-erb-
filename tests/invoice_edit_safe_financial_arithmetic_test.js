@@ -11,7 +11,7 @@ const auditHelperStart = html.indexOf('function anasAppendAuditTrailEvent(event)
 const auditHelperEnd = html.indexOf('function anasEnsurePosCartZeroPriceApproved', auditHelperStart);
 assert.ok(auditHelperStart >= 0 && auditHelperEnd > auditHelperStart, 'audit writer must be isolatable');
 const auditHelperSource = html.slice(auditHelperStart, auditHelperEnd);
-const start = html.indexOf('function editSalesInvoice(invoiceId) {');
+const start = html.indexOf('async function editSalesInvoice(invoiceId) {');
 const end = html.indexOf('// ================= إدارة المخزون وحساب الأرباح =================', start);
 assert.ok(start >= 0 && end > start, 'editSalesInvoice must be present and isolatable');
 const source = helperSource + auditHelperSource + html.slice(start, end);
@@ -57,21 +57,21 @@ async function main() {
   assert.equal(r.invoice.total,10);
 }
 {
-  const r = run({invoiceStatus:'CANCELLED', qty:'1', price:'10', total:10, remaining:10});
+  const r = await run({invoiceStatus:'CANCELLED', qty:'1', price:'10', total:10, remaining:10});
   assert.equal(r.prompts,0,'cancelled invoices must not be editable');
   assert.equal(r.saves,0);
   assert.equal(r.product.stock,10);
 }
 
 {
-  const r = run({qty:'1', price:String(Number.MAX_SAFE_INTEGER + 2), total:10, remaining:10});
+  const r = await run({qty:'1', price:String(Number.MAX_SAFE_INTEGER + 2), total:10, remaining:10});
   assert.equal(r.saves,0,'unsafe computed invoice total must not be persisted');
   assert.equal(r.product.stock,10,'unsafe invoice total must not mutate stock');
   assert.equal(r.invoice.total,10,'unsafe invoice total must not mutate invoice');
   assert.ok(r.alerts.some(x=>x.includes('المجال المالي الآمن') || x.includes('السعر غير صحيح')));
 }
 {
-  const r = run({qty:'2', price:'10', total:10, remaining:10, customerDebt:Number.MAX_SAFE_INTEGER - 5});
+  const r = await run({qty:'2', price:'10', total:10, remaining:10, customerDebt:Number.MAX_SAFE_INTEGER - 5});
   assert.equal(r.saves,0,'customer debt overflow must not be persisted');
   assert.equal(r.confirmations,0,'customer debt overflow must be rejected before confirmation');
   assert.equal(r.product.stock,10,'customer debt overflow must not mutate stock');
@@ -80,14 +80,14 @@ async function main() {
   assert.ok(r.alerts.some(x=>x.includes('تسوية دين العميل')));
 }
 {
-  const r = run({qty:'2', price:'10', total:Number.MAX_SAFE_INTEGER + 2, remaining:Number.MAX_SAFE_INTEGER + 2});
+  const r = await run({qty:'2', price:'10', total:Number.MAX_SAFE_INTEGER + 2, remaining:Number.MAX_SAFE_INTEGER + 2});
   assert.equal(r.saves,0,'unsafe historical invoice balances must be rejected');
   assert.equal(r.product.stock,10,'unsafe historical balances must not mutate stock');
   assert.equal(r.invoice.total,Number.MAX_SAFE_INTEGER + 2,'historical invoice must remain unchanged');
   assert.ok(r.alerts.some(x=>x.includes('غير متطابقة') || x.includes('المجال المالي الآمن')));
 }
 {
-  const r = run({qty:'7', price:'0.1', total:0.7, paid:0.3, remaining:0.4, customerDebt:0.4});
+  const r = await run({qty:'7', price:'0.1', total:0.7, paid:0.3, remaining:0.4, customerDebt:0.4});
   assert.equal(r.saves,1);
   assert.equal(r.durableSaves,1,'successful invoice edits must wait for one durable acknowledgement');
   assert.equal(r.invoice.total,0.7,'invoice edit must store the exact 0.70 total for 7 x 0.10');
@@ -97,7 +97,7 @@ async function main() {
   assert.equal(r.invoice.items[0].total,0.7,'edited invoice line must persist its authoritative centime total');
 }
 {
-  const r = run({qty:'1', price:'10', total:0.3, paid:0.1, remaining:0.194, customerDebt:0.194});
+  const r = await run({qty:'1', price:'10', total:0.3, paid:0.1, remaining:0.194, customerDebt:0.194});
   assert.equal(r.saves,0,'a historical invoice with even a sub-dinar centime mismatch must be rejected');
   assert.equal(r.confirmations,0,'exact invoice identity must be checked before confirmation');
   assert.equal(r.invoice.total,0.3,'invalid historical invoice must remain unchanged');
@@ -154,7 +154,7 @@ async function main() {
     'a zero-quantity line must invalidate the cart preview rather than silently pass');
 }
 {
-  const r = run({qty:'0.3', price:'10', total:10, paid:0, remaining:10, customerDebt:10});
+  const r = await run({qty:'0.3', price:'10', total:10, paid:0, remaining:10, customerDebt:10});
   assert.equal(r.saves,1);
   assert.equal(r.product.stock,10.7,'invoice edit must return exactly 0.7 units to stock');
   assert.equal(r.data.stockMovements[0].qty,0.7,'stock adjustment ledger must use the same micro-unit delta');
