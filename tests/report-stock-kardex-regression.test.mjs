@@ -130,7 +130,7 @@ test('generic supplier purchase reports exclude cancelled, reversed, draft and u
  assert.ok(generic.includes('const purchaseItems=purchaseRows.flatMap'));
  assert.ok(html.includes('function getReportPurchases(){return (AppData.purchases||[]).filter(i=>reportItemInRange(i)&&anasIsApprovedReportInvoice(i));}'));
  const gateStart=html.indexOf('function anasIsApprovedReportInvoice(invoice) {');
- const gateEnd=html.indexOf("\\n        function getReportApprovedInvoices()",gateStart);
+ const gateEnd=html.indexOf('function getReportApprovedInvoices()',gateStart);
  assert.ok(gateStart>=0&&gateEnd>gateStart,'canonical invoice approval gate must exist');
  const gateSource=html.slice(gateStart,gateEnd);
  const isApproved=vm.runInNewContext('(()=>{'+gateSource+';return anasIsApprovedReportInvoice;})()');
@@ -147,7 +147,7 @@ test('generic supplier purchase reports exclude cancelled, reversed, draft and u
 
 test('product kardex restores stock for cancelled sales invoices and removes stock for cancelled purchase invoices',()=>{
  const start=html.indexOf('function anasReportReturnStockSign(returnDoc) {');
- const end=html.indexOf("\\n        function anasIsApprovedReportInvoice(invoice)",start);
+ const end=html.indexOf('function anasIsApprovedReportInvoice(invoice)',start);
  assert.ok(start>=0&&end>start,'return stock direction helper must exist');
  const source=html.slice(start,end);
  const sign=vm.runInNewContext('(()=>{'+source+';return anasReportReturnStockSign;})()');
