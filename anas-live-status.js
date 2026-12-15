@@ -398,6 +398,13 @@
           format(target.credit),format(closing),'بانتظار المطابقة — توقيع/ختم العميل: __________________']};
     });
   }
+  function reportPeriodCaption(range){
+    const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to);
+    if(!from&&!to)return 'الفترة: جميع الفترات';
+    return 'الفترة: '+(from?'من '+from:'من البداية')+' — '+(to?'إلى '+to:'حتى الآن');
+  }
+  g.anasReportPeriodCaption=reportPeriodCaption;
+
   function renderCustomerReconciliationReport(title){
     if(typeof g.applyReportDateRange==='function'&&!g.applyReportDateRange())return;
     const data=g.AppData||{},range=typeof g.getReportRange==='function'?g.getReportRange():{from:'',to:''};
@@ -406,16 +413,21 @@
     const headers=['اسم العميل','الهاتف/المعرف','رصيد أول الفترة','إجمالي المسحوبات (مدين)',
       'إجمالي المدفوعات والمرتجعات (دائن)','الرصيد الختامي المستحق للمصادقة','حالة المطابقة وإقرار المصادقة'];
     const body=rows.map(row=>'<tr data-customer-id="'+escape(row.customerId)+'">'+row.cells.map(cell=>'<td>'+escape(cell)+'</td>').join('')+'</tr>').join('');
+    const totals=rows.reduce((sum,row)=>({opening:sum.opening+row.openingBalanceCents,debit:sum.debit+row.periodDebitCents,credit:sum.credit+row.periodCreditCents,closing:sum.closing+row.closingBalanceCents}),{opening:0n,debit:0n,credit:0n,closing:0n});
+    const money=cents=>{const n=cents<0n?-cents:cents;return(cents<0n?'−':'')+(n/100n).toLocaleString('fr-DZ')+','+(n%100n).toString().padStart(2,'0')+' د.ج';};
+    const period=reportPeriodCaption(range);
     const content=g.document&&g.document.getElementById('customReportContent');
     const titleNode=g.document&&g.document.getElementById('customReportTitle');
     const modal=g.document&&g.document.getElementById('customReportModal');
     if(!content||!titleNode||!modal)return;
     titleNode.textContent=title;
     content.innerHTML='<div class="anas-customer-reconciliation-report">'+
+      '<p class="anas-report-period" role="note">'+escape(period)+'</p>'+
       '<p class="anas-report-source-note">مصدر البيانات: AppData.customers + AppData.invoices + AppData.clientMovements + AppData.cashMovements + AppData.settlementAllocations + AppData.returns</p>'+
+      '<div class="anas-report-summary" aria-label="إجماليات التقرير"><span>عدد العملاء: <strong>'+rows.length+'</strong></span><span>رصيد أول الفترة: <strong>'+escape(money(totals.opening))+'</strong></span><span>إجمالي المدين: <strong>'+escape(money(totals.debit))+'</strong></span><span>إجمالي الدائن: <strong>'+escape(money(totals.credit))+'</strong></span><span>إجمالي الرصيد الختامي: <strong>'+escape(money(totals.closing))+'</strong></span></div>'+
       '<div style="overflow:auto;max-width:100%"><table><thead><tr>'+headers.map(header=>'<th>'+escape(header)+'</th>').join('')+
       '</tr></thead><tbody>'+body+'</tbody></table></div>'+
-      '<p class="anas-report-integrity-note">الحساب بالسنتيم باستخدام BigInt. لا تُدرج المرتجعات إلا إذا كانت POSTED ومرتبطة بحركة دفتر العميل.</p></div>';
+      '<p class="anas-report-integrity-note">الحساب بالسنتيم باستخدام BigInt. لا تُدرج المرتجعات إلا إذا كانت POSTED ومرتبطة بحركة دفتر العميل. الإجماليات في هذا الملخص محسوبة من صفوف التقرير نفسها.</p></div>';
     const invalid=rows.reduce((sum,row)=>sum+row.invalidRows+row.missingDateRows,0);
     if(invalid&&typeof content.insertAdjacentHTML==='function')content.insertAdjacentHTML('afterbegin',
       '<p class="anas-report-integrity-warning">سجلات مستبعدة للمراجعة: '+invalid+' (مبالغ غير صالحة أو تواريخ غير متاحة ضمن الفترة).</p>');
@@ -885,7 +897,10 @@
     if(!titleNode||!content||!modal)return false;
     titleNode.textContent=title;
     const headers=['المنتج','التاريخ','نوع الحركة','المرجع','داخل/خارج','الرصيد التراكمي'];
-    content.innerHTML='<div class="anas-product-kardex-report"><p class="anas-report-source-note">مصدر البيانات: دفاتر حركات المخزون، مع استكمال الفواتير القديمة غير المرتبطة بحركة مخزون موثقة. تُمنع مضاعفة الفاتورة إذا وُجد قيد مخزني مرتبط بها.</p>'+
+    const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to);
+    const inPeriod=result.movements.filter(m=>(!from||m.date>=from)&&(!to||m.date<=to));
+    const productCount=new Set(inPeriod.map(m=>m.pid)).size;
+    content.innerHTML='<div class="anas-product-kardex-report"><p class="anas-report-period" role="note">'+escape(reportPeriodCaption(range))+'</p><div class="anas-report-summary" aria-label="ملخص حركة المخزون"><span>الأصناف المتحركة: <strong>'+productCount+'</strong></span><span>عدد الحركات: <strong>'+inPeriod.length+'</strong></span><span>سجلات مستبعدة: <strong>'+result.invalidRows+'</strong></span></div><p class="anas-report-source-note">مصدر البيانات: دفاتر حركات المخزون، مع استكمال الفواتير القديمة غير المرتبطة بحركة مخزون موثقة. تُمنع مضاعفة الفاتورة إذا وُجد قيد مخزني مرتبط بها.</p>'+
       (result.rows.length?'<div style="overflow:auto;max-width:100%"><table><thead><tr>'+headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+result.rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escape(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>لا توجد حركات مخزنية موثقة مطابقة للفترة.</p>')+
       (result.invalidRows?'<p class="anas-report-integrity-warning">سجلات مخزون مستبعدة بسبب نقص الصنف أو التاريخ أو الكمية: '+result.invalidRows+'</p>':'')+'</div>';
     modal.classList.add('active');
@@ -944,7 +959,7 @@
     if(!titleNode||!content||!modal)return false;
     titleNode.textContent=title;
     const headers=['المورد','نوع الحركة','المرجع','التاريخ','المبلغ','الرصيد التراكمي'];
-    content.innerHTML='<div class="anas-supplier-statement-report"><p class="anas-report-source-note">مصدر البيانات: AppData.supplierMovements. مرتجعات الشراء والإشعارات الدائنة تُخصم من رصيد المورد.</p>'+
+    content.innerHTML='<div class="anas-supplier-statement-report"><p class="anas-report-period" role="note">'+escape(reportPeriodCaption(range))+'</p><div class="anas-report-summary" aria-label="ملخص كشف الموردين"><span>عدد السجلات المعروضة: <strong>'+result.rows.length+'</strong></span><span>سجلات غير صالحة: <strong>'+result.invalidRows+'</strong></span></div><p class="anas-report-source-note">مصدر البيانات: AppData.supplierMovements. مرتجعات الشراء والإشعارات الدائنة تُخصم من رصيد المورد.</p>'+
       (result.rows.length?'<div style="overflow:auto;max-width:100%"><table><thead><tr>'+headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+result.rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escape(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>لا توجد حركات موردين موثقة مطابقة للفترة.</p>')+
       (result.invalidRows?'<p class="anas-report-integrity-warning">سجلات موردين مستبعدة أو غير صالحة للمراجعة: '+result.invalidRows+'</p>':'')+'</div>';
     modal.classList.add('active');

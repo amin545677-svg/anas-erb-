@@ -197,3 +197,15 @@ test('Micro POS analytics period adapter scopes only the executive analytics cal
  assert.equal(data.invoices.length,3,'source invoice collection must remain unchanged');
  assert.equal(data.expenses.length,2,'source expense collection must remain unchanged');
 });
+
+test('professional report headers expose the selected period and customer reconciliation totals',()=>{
+ const start=runtime.indexOf('function reportPeriodCaption(range)');
+ const end=runtime.indexOf('function renderCustomerReconciliationReport(title)',start);
+ assert.ok(start>=0&&end>start,'shared report period caption must exist');
+ assert.match(runtime,/const totals=rows\.reduce\(/);
+ assert.match(runtime,/إجمالي الرصيد الختامي/);
+ assert.match(runtime,/role="note"/);
+ assert.match(runtime,/إجماليات التقرير/);
+ assert.match(runtime,/الأصناف المتحركة/);
+ assert.match(runtime,/سجلات غير صالحة/);
+});
