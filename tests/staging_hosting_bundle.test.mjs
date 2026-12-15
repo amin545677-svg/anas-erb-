@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { buildStagingHosting } from '../scripts/build-staging-hosting.mjs';
 
 test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger console', async () => {
@@ -351,6 +352,17 @@ test('staging-only AI conversation UI and per-account history are built without 
     const helper = await fs.readFile(path.join(outDir, 'erp/core/ai-conversations.js'), 'utf8');
     assert.doesNotMatch(source, /anasAiConversationToolbar/,
       'canonical V42 source HTML must remain identical to the protected mainline blob');
+    assert.match(built, /id="anas-ai-request-lock"/, 'staging AI send handler must install a single-flight request guard');
+    const lockScript = built.match(/<script id="anas-ai-request-lock">([\\s\\S]*?)<\\/script>/)?.[1];
+    assert.ok(lockScript, 'AI request lock script must be present in the built shell');
+    const lockWindow = { askAnasBusinessAI: async () => { lockWindow.calls++; await Promise.resolve(); return true; }, calls: 0 };
+    vm.runInNewContext(lockScript, { window: lockWindow });
+    const firstLockCall = lockWindow.askAnasBusinessAI();
+    const secondLockCall = lockWindow.askAnasBusinessAI();
+    await Promise.all([firstLockCall, secondLockCall]);
+    assert.equal(lockWindow.calls, 1, 'concurrent AI submissions must be collapsed to one active request');
+    await lockWindow.askAnasBusinessAI();
+    assert.equal(lockWindow.calls, 2, 'AI submission lock must release after the active request settles');
     assert.match(built, /id="anasAiConversationToolbar"/);
     assert.match(built, /payload\.history=aiConversationStore\.history\(\)/);
     assert.match(built, /window\.ANASAIConversations\.complete\(answer,aiConversationTurn\)/);
