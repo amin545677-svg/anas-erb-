@@ -164,6 +164,11 @@ async function installHarness(page, { firstPushConflict = false, cloudV1 = null 
       }
       node.textContent = "تم عزل " + items.length + " عملية للمراجعة";
     };
+    // Match the staging bundle's explicit bridge for block-scoped ERP renderers.
+    // The source shell keeps these declarations lexical; the deployed staging
+    // builder exposes them so post-reconciliation refresh can update visible balances.
+    if (typeof renderCustomersDebts === "function") window.renderCustomersDebts = renderCustomersDebts;
+    if (typeof renderCustomerDirectory === "function") window.renderCustomerDirectory = renderCustomerDirectory;
     window.__browserInstaller = installV42RuntimeWiring({
       windowObject: window,
       storage: bridgeStorage,
