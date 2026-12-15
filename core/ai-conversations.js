@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const DB_NAME='anas_erp_ai_conversations_v1',STORE='conversations',MAX_CONVERSATIONS=20,MAX_MESSAGES=40;
-let dbPromise=null,uid='',items=[],currentId='';
+let dbPromise=null,uid='',items=[],currentId='',loadGeneration=0;
 function randomId(){try{if(root.crypto&&typeof root.crypto.randomUUID==='function')return root.crypto.randomUUID();}catch(_){}return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
 function uidFromToken(token){
  try{
@@ -91,9 +91,13 @@ async function createInternal(){
   status('بلغت الحد الأقصى لعدد المحادثات ('+MAX_CONVERSATIONS+'). لم تُحذف أي محادثة تلقائياً؛ احذف محادثة يدوياً إذا أردت إنشاء واحدة جديدة.');
   return null;
  }
+ const ownerUid=uid,generation=loadGeneration;
  const id=randomId(),now=new Date().toISOString();
- const conversation={key:uid+':'+id,uid,id,title:'محادثة جديدة',createdAt:now,updatedAt:now,messages:[]};
+ const conversation={key:ownerUid+':'+id,uid:ownerUid,id,title:'محادثة جديدة',createdAt:now,updatedAt:now,messages:[]};
  await put(conversation);
+ // An account switch or clear may occur while IndexedDB is committing.
+ // Never publish the previous account's result into the new in-memory session.
+ if(uid!==ownerUid||generation!==loadGeneration)return null;
  items.unshift(conversation);currentId=id;
  renderControls();renderMessages();return conversation;
 }
@@ -103,7 +107,11 @@ async function ensure(uidValue){
   // Drop the previous account context before any asynchronous read. If IndexedDB
   // fails, no subsequent response may be written into the previous UID's store.
   uid='';items=[];currentId='';
+  const generation=++loadGeneration;
   const stored=await list(uidValue);
+  // Concurrent account restores may resolve out of order. A stale result must
+  // not replace the currently requested account's conversation collection.
+  if(generation!==loadGeneration)throw new Error('تغير حساب Firebase أثناء استعادة المحادثات؛ أعد المحاولة.');
   const nextItems=stored.filter(item=>item&&item.uid===uidValue&&typeof item.id==='string'&&Array.isArray(item.messages))
    .map(item=>({...item,messages:item.messages.filter(message=>message&&['user','assistant'].includes(message.role)&&typeof message.content==='string').slice(-MAX_MESSAGES)}))
    .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
@@ -167,7 +175,7 @@ async function rename(id,title){
  catch(error){status('تعذر إعادة تسمية المحادثة: '+String(error?.message||error));return false;}
 }
 function clear(){
- uid='';items=[];currentId='';renderControls();renderMessages();
+ ++loadGeneration;uid='';items=[];currentId='';renderControls();renderMessages();
 }
 async function renameCurrent(){
  const conversation=current();if(!conversation||!uid)return;

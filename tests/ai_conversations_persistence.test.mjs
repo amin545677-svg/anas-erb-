@@ -47,3 +47,12 @@ test("record uses the same conversation-scoped turn token for both question and 
   assert.match(record, /const turn=await begin\(question\)/);
   assert.match(record, /return complete\(answer,turn\)/);
 });
+
+test("overlapping account restores cannot publish stale conversations after an account switch", () => {
+  assert.match(source, /loadGeneration=0/);
+  assert.match(ensure, /const generation=\+\+loadGeneration/);
+  assert.match(ensure, /if\(generation!==loadGeneration\)throw new Error/);
+  assert.match(source, /function clear\(\)\{\s*\+\+loadGeneration;uid='';items=\[\];currentId='';/);
+  assert.match(createInternal, /const ownerUid=uid,generation=loadGeneration/);
+  assert.match(createInternal, /if\(uid!==ownerUid\|\|generation!==loadGeneration\)return null/);
+});
