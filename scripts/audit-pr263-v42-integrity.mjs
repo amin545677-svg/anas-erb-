@@ -14,7 +14,7 @@ run(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
 const mainBlob = run(['rev-parse', 'origin/main:index.html']).trim();
 assert.equal(mainBlob, EXPECTED_MAIN_INDEX_BLOB, 'Production V42 index.html blob changed; audit refuses to continue.');
 const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
-const EXPECTED_CANDIDATE_INDEX_BLOB = '21b8f2704d00bd7976ca3ceee81be359d917c3cc';
+const EXPECTED_CANDIDATE_INDEX_BLOB = '38645340e1fc461753e6f8f213fd5593b4b52708';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html is not the explicitly restored source blob.');
 

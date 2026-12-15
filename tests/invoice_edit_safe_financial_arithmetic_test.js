@@ -11,18 +11,22 @@ const auditHelperStart = html.indexOf('function anasAppendAuditTrailEvent(event)
 const auditHelperEnd = html.indexOf('function anasEnsurePosCartZeroPriceApproved', auditHelperStart);
 assert.ok(auditHelperStart >= 0 && auditHelperEnd > auditHelperStart, 'audit writer must be isolatable');
 const auditHelperSource = html.slice(auditHelperStart, auditHelperEnd);
+const permissionStart = html.indexOf('const USER_TASKS = [');
+const permissionEnd = html.indexOf('function renderUsers()', permissionStart);
+assert.ok(permissionStart >= 0 && permissionEnd > permissionStart, 'user permission policy must be isolatable');
+const permissionSource = html.slice(permissionStart, permissionEnd);
 const start = html.indexOf('async function editSalesInvoice(invoiceId) {');
 const end = html.indexOf('// ================= إدارة المخزون وحساب الأرباح =================', start);
 assert.ok(start >= 0 && end > start, 'editSalesInvoice must be present and isolatable');
-const source = helperSource + auditHelperSource + html.slice(start, end);
+const source = helperSource + auditHelperSource + permissionSource + html.slice(start, end);
 
-async function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, customerDebt = 0, invoiceLedgerVersion = null, invoiceStatus = null, invoiceFlags = {}, settlementAllocations = [], clientMovements = [], returns = [], durableResult = true} = {}) {
-  const invoice = {id:'INV-SAFE-1', items:[{id:'P1', name:'Test', qty:1, price:10}], total, paid, remaining, customer:'Customer', ...invoiceFlags};
+async function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, customerDebt = 0, invoiceLedgerVersion = null, invoiceStatus = null, invoiceFlags = {}, settlementAllocations = [], clientMovements = [], returns = [], durableResult = true, currentUser = {id:'U1',name:'Manager',role:'مدير عام'}} = {}) {
+  const invoice = {id:'INV-SAFE-1', items:[{id:'P1', name:'Test', qty:1, price:10}], subtotal:total, total, paid, remaining, customer:'Customer', ...invoiceFlags};
   if (invoiceLedgerVersion !== null) invoice.invoiceLedgerVersion = invoiceLedgerVersion;
   if (invoiceStatus !== null) invoice.status = invoiceStatus;
   const product = {id:'P1', name:'Test', stock:10, warehouseStock:{}};
   const customer = {id:'C1', name:'Customer', debt:customerDebt};
-  const data = {invoices:[invoice], products:[product], customers:[customer], stockMovements:[], settlementAllocations, clientMovements, returns};
+  const data = {invoices:[invoice], products:[product], customers:[customer], stockMovements:[], settlementAllocations, clientMovements, returns, currentUser, users:[currentUser]};
   const answers = [qty, price];
   const alerts = [];
   let saves = 0, confirmations = 0, prompts = 0, durableSaves = 0;
@@ -41,6 +45,40 @@ async function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 1
 
 
 async function main() {
+
+{
+  const r = await run({currentUser:{id:'SELLER-1',name:'Seller',role:'بائع',permissions:['dashboard','sales']}});
+  assert.equal(r.prompts,0,'sales access alone must not authorize historical invoice price edits');
+  assert.equal(r.saves,0);
+  assert.equal(r.durableSaves,0);
+  assert.equal(r.invoice.total,10);
+  assert.equal(r.product.stock,10);
+  assert.ok(r.alerts.some(x=>x.includes('ليس لديك صلاحية')));
+}
+{
+  const r = await run({currentUser:{id:'CUSTOM-1',name:'Custom',role:'مخصص',permissions:['dashboard','sales']}});
+  assert.equal(r.prompts,0,'custom users require the dedicated invoice-edit permission');
+  assert.equal(r.saves,0);
+  assert.ok(r.alerts.some(x=>x.includes('ليس لديك صلاحية')));
+}
+{
+  const r = await run({invoiceFlags:{discount:5}});
+  assert.equal(r.prompts,0,'discounted invoices must not be edited by a subtotal-only legacy editor');
+  assert.equal(r.saves,0);
+  assert.equal(r.invoice.total,10);
+  assert.equal(r.invoice.subtotal,10);
+}
+{
+  const r = await run({invoiceFlags:{taxAmount:2}});
+  assert.equal(r.prompts,0,'taxed invoices must not be edited without tax-aware recalculation');
+  assert.equal(r.saves,0);
+}
+{
+  const r = await run({invoiceFlags:{items:[{id:'P1',name:'Free',qty:1,price:0,isFreeItem:true}]}});
+  assert.equal(r.prompts,0,'free/non-inventory lines must not pass through the legacy price editor');
+  assert.equal(r.saves,0);
+}
+
 {
   const r = await run({invoiceLedgerVersion:2, qty:'1', price:'10', total:10, remaining:10});
   assert.equal(r.prompts,0,'version-2 posted invoices must be locked before any edit prompt');
@@ -91,6 +129,7 @@ async function main() {
   assert.equal(r.saves,1);
   assert.equal(r.durableSaves,1,'successful invoice edits must wait for one durable acknowledgement');
   assert.equal(r.invoice.total,0.7,'invoice edit must store the exact 0.70 total for 7 x 0.10');
+  assert.equal(r.invoice.subtotal,0.7,'invoice subtotal must stay aligned with edited line totals when no adjustments exist');
   assert.equal(r.invoice.paid,0.3);
   assert.equal(r.invoice.remaining,0.4,'invoice remaining must remain exact to the centime');
   assert.equal(r.customer.debt,0.4,'customer debt must remain aligned with invoice remaining');
@@ -109,6 +148,7 @@ async function main() {
   assert.equal(r.saves,1,'legacy snapshot staging must be attempted before durable acknowledgement');
   assert.equal(r.durableSaves,1,'the edit must await durable storage');
   assert.equal(r.invoice.total,10,'failed durable write must restore the original invoice total');
+  assert.equal(r.invoice.subtotal,10,'failed durable write must restore the original invoice subtotal');
   assert.equal(r.invoice.items[0].qty,1,'failed durable write must restore original invoice lines');
   assert.equal(r.product.stock,10,'failed durable write must restore stock');
   assert.equal(r.customer.debt,10,'failed durable write must restore customer debt');
@@ -122,7 +162,8 @@ async function main() {
   const invoice = {id:'INV-SAFE-1', customerId:'C1', items:[{id:'P1', name:'Test', qty:1, price:10, total:10}], total:10, paid:0, remaining:10, customer:'Customer', warehouse:'المخزن الرئيسي'};
   const product = {id:'P1', name:'Test', stock:10, warehouseStock:{}};
   const customer = {id:'C1', name:'Customer', debt:10};
-  const data = {invoices:[invoice], products:[product], customers:[customer], stockMovements:[], settlementAllocations:[], clientMovements:[], returns:[]};
+  const currentUser = {id:'U1',name:'Manager',role:'مدير عام'};
+  const data = {invoices:[invoice], products:[product], customers:[customer], stockMovements:[], settlementAllocations:[], clientMovements:[], returns:[], currentUser, users:[currentUser]};
   const answers = ['2','10'];
   const alerts = [];
   let prompts = 0, saves = 0, durableSaves = 0, releaseDurable;
@@ -150,6 +191,16 @@ async function main() {
   assert.equal(product.stock,9);
   assert.equal(customer.debt,20);
   assert.ok(alerts.some(x=>x.includes('قيد الحفظ بالفعل')));
+}
+
+
+{
+  assert.match(html, /if \(anasHasUserPermission\('sales\.edit_invoice'\)\) actions\.append\(edit\)/,
+    'invoice edit control must be hidden when the dedicated permission is absent');
+  assert.match(html, /!anasHasUserPermission\('sales\.edit_invoice'\)/,
+    'the invoice edit operation itself must enforce permission independent of button visibility');
+  assert.match(html, /\['sales\.edit_invoice','تعديل الفواتير والأسعار'\]/,
+    'invoice edit permission must be configurable per user');
 }
 
 {

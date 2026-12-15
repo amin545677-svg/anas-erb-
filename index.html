@@ -3398,6 +3398,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 <div id="userPermissionsBox" style="display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:10px;border:1px solid var(--mp-border);border-radius:10px;background:#f8fafc;">
                     <label><input type="checkbox" class="user-permission" value="dashboard"> الرئيسية</label>
                     <label><input type="checkbox" class="user-permission" value="sales"> المبيعات والبيع السريع</label>
+                    <label><input type="checkbox" class="user-permission" value="sales.edit_invoice"> تعديل الفواتير والأسعار</label>
                     <label><input type="checkbox" class="user-permission" value="purchases"> المشتريات</label>
                     <label><input type="checkbox" class="user-permission" value="customers"> العملاء والديون</label>
                     <label><input type="checkbox" class="user-permission" value="suppliers"> الموردون</label>
@@ -8688,7 +8689,7 @@ function renderPurchasesTable() {
                 preview.addEventListener('click', () => previewSalesInvoice(inv.id));
                 const a4 = document.createElement('button'); a4.className='btn-pos-hasib'; a4.style.cssText='background:#1e3a8a;padding:4px 10px;font-size:.78rem'; a4.textContent='🧾 فاتورة قانونية';
                 a4.addEventListener('click', () => previewSalesInvoice(inv.id));
-                actions.append(edit, thermal, preview, a4); card.append(info, actions); cont.appendChild(card);
+                if (anasHasUserPermission('sales.edit_invoice')) actions.append(edit); actions.append(thermal, preview, a4); card.append(info, actions); cont.appendChild(card);
             });
         }
 
@@ -8703,6 +8704,10 @@ function renderPurchasesTable() {
             }
             editLocks.add(lockKey);
             try {
+                if (typeof anasHasUserPermission !== 'function' || !anasHasUserPermission('sales.edit_invoice')) {
+                    alert('ليس لديك صلاحية تعديل الفواتير أو أسعارها. اطلب منح صلاحية «تعديل الفواتير والأسعار» من المسؤول.');
+                    return false;
+                }
                 if (typeof saveDBDurably !== 'function') {
                     alert('واجهة التخزين الدائم غير متاحة؛ لم يتم بدء تعديل الفاتورة.');
                     return false;
@@ -8741,6 +8746,35 @@ function renderPurchasesTable() {
             }
 
             if (!Array.isArray(inv.items) || !inv.items.length) { alert('هذه الفاتورة لا تحتوي على تفاصيل أصناف قابلة للتعديل.'); return; }
+            const adjustmentKeys = [
+                'discount','discountAmount','discount_amount','discountCents','discountCentimes','discountPercent','discount_percent',
+                'tax','taxAmount','tax_amount','taxCents','taxCentimes','taxAmountCentimes','taxRate','tax_rate',
+                'vatAmount','vat_amount','vatRate','fee','feeAmount','fee_amount','feeCents','feeCentimes',
+                'shipping','shippingAmount','serviceCharge','surcharge','stampDuty','timbre'
+            ];
+            const hasFinancialAdjustment = record => {
+                if (!record || typeof record !== 'object' || Array.isArray(record)) return true;
+                for (const key of adjustmentKeys) {
+                    if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+                    const raw = record[key];
+                    if (raw === null || raw === undefined || raw === '') continue;
+                    const cents = anasToCents(raw);
+                    if (!Number.isSafeInteger(cents) || cents !== 0) return true;
+                }
+                for (const key of ['fees','taxes','charges','adjustments']) {
+                    const value = record[key];
+                    if (Array.isArray(value) && value.length) return true;
+                    if (value && typeof value === 'object' && Object.keys(value).length) return true;
+                }
+                return false;
+            };
+            const hasFreeOrNonInventoryLines = inv.items.some(item => item &&
+                (item.isFreeItem === true || item.isFreeProduct === true || item.freeProduct === true ||
+                 item.isFree === true || item.free === true || item.nonInventory === true));
+            if (hasFinancialAdjustment(inv) || inv.items.some(hasFinancialAdjustment) || hasFreeOrNonInventoryLines) {
+                alert('تعذر تعديل هذه الفاتورة بهذه الأداة: تحتوي على خصم أو ضريبة أو رسوم أو بند مجاني/غير مخزني. استخدم مسار تسوية معتمد يحافظ على جميع عناصر الإجمالي.');
+                return false;
+            }
             // Validate historical invoice lines before asking the user to edit them.
             const productCatalog = Array.isArray(AppData.products) ? AppData.products : [];
             const seenInvoiceProductIds = new Set();
@@ -8781,7 +8815,7 @@ function renderPurchasesTable() {
                 const priceText = prompt('تعديل سعر الوحدة: ' + (oldItem.name || product.name) + '\nالسعر الحالي: ' + oldItem.price, String(oldItem.price));
                 if (priceText === null) return;
                 const priceCents = anasToCents(priceText);
-                if (!Number.isSafeInteger(priceCents) || priceCents < 0) { alert('السعر غير صحيح أو يتجاوز دقة السنتيمات المعتمدة.'); return; }
+                if (!Number.isSafeInteger(priceCents) || priceCents <= 0) { alert('سعر الوحدة يجب أن يكون موجباً؛ البنود المجانية تحتاج مسار اعتماد مستقل.'); return; }
                 const lineCents = anasLineTotalCents(qtyUnits, priceCents);
                 if (!Number.isSafeInteger(lineCents)) { alert('تعذر حساب قيمة سطر الفاتورة ضمن المجال المالي الآمن.'); return; }
                 editedItems.push({...oldItem, qty:anasQtyFromUnits(qtyUnits), price:anasCentsToCurrency(priceCents), total:anasCentsToCurrency(lineCents), name:oldItem.name || product.name});
@@ -8935,7 +8969,7 @@ function renderPurchasesTable() {
                 return;
             }
             if (!confirm('سيتم تحديث أصناف الفاتورة وإعادة تسوية المخزون والحسابات. هل تريد المتابعة؟')) return;
-            const invoiceFields = ['items','total','paid','remaining','paymentMethod','editedAt'];
+            const invoiceFields = ['items','subtotal','total','paid','remaining','paymentMethod','editedAt'];
             const snapshot = {
                 invoiceFields: Object.fromEntries(invoiceFields.map(key => [key, {hadOwn: Object.prototype.hasOwnProperty.call(inv, key), value: inv[key]}])),
                 stocks: new Map(),
@@ -8984,6 +9018,7 @@ function renderPurchasesTable() {
                 if (newPaid !== oldPaid) AppData.caisseBalance = (Number(AppData.caisseBalance) || 0) + (newPaid - oldPaid);
                 if (customer) customer.debt = anasCentsToCurrency(projectedCustomerDebtCents);
                 inv.items = editedItems;
+                inv.subtotal = newTotal;
                 inv.total = newTotal;
                 inv.paid = newPaid;
                 inv.remaining = newRemaining;
@@ -10805,15 +10840,28 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
 
         // ================= إدارة المستخدمين =================
         const USER_TASKS = [
-            ['dashboard','الرئيسية'],['sales','المبيعات والبيع السريع'],['purchases','المشتريات'],
+            ['dashboard','الرئيسية'],['sales','المبيعات والبيع السريع'],['sales.edit_invoice','تعديل الفواتير والأسعار'],['purchases','المشتريات'],
             ['customers','العملاء والديون'],['suppliers','الموردون'],['products','المنتجات والمخزون'],
             ['returns','المرتجعات'],['cashbox','الصندوق والمصاريف'],['reports','الاستعلامات والإحصائيات'],
             ['users','إدارة المستخدمين'],['settings','الإعدادات'],['backup','النسخ الاحتياطي']
         ];
         function defaultUserPermissions(role) {
             if(role === 'مدير عام') return USER_TASKS.map(x=>x[0]);
-            if(role === 'مدير') return ['dashboard','sales','purchases','customers','suppliers','products','returns','cashbox','reports'];
+            if(role === 'مدير') return ['dashboard','sales','sales.edit_invoice','purchases','customers','suppliers','products','returns','cashbox','reports'];
             return ['dashboard','sales','customers'];
+        }
+        function anasHasUserPermission(action) {
+            const current = AppData && AppData.currentUser;
+            if (!current || current.id === undefined || current.id === null || !String(current.id).trim()) return false;
+            const users = Array.isArray(AppData.users) ? AppData.users : [];
+            const matches = users.filter(user => user && String(user.id) === String(current.id));
+            if (matches.length > 1) return false;
+            const user = matches.length === 1 ? matches[0] : current;
+            const permissions = Array.isArray(user.permissions) ? user.permissions :
+                Array.isArray(current.permissions) ? current.permissions : defaultUserPermissions(user.role || current.role);
+            if (!Array.isArray(permissions) || !permissions.includes(action)) return false;
+            if (action === 'sales.edit_invoice' && !permissions.includes('sales')) return false;
+            return true;
         }
         function renderUsers() {
             const uc = document.getElementById('usersViewContainer');
