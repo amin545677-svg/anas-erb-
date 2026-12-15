@@ -8703,6 +8703,30 @@ function renderPurchasesTable() {
                 return;
             }
             const inv = matchingInvoices[0];
+            const invoiceIdText = String(inv.id);
+            const invoiceStatus = String(inv.status || '').trim().toLowerCase();
+            const invoiceIsInactive = inv.approved === false || inv.isApproved === false || inv.posted === false ||
+                inv.financiallyPosted === false || inv.cancelled || inv.isCancelled || inv.reversed ||
+                ['cancelled', 'canceled', 'void', 'voided', 'draft', 'pending', 'awaiting_approval', 'unconfirmed'].includes(invoiceStatus);
+            const settlementRows = Array.isArray(AppData.settlementAllocations) ? AppData.settlementAllocations : [];
+            const clientMovementRows = Array.isArray(AppData.clientMovements) ? AppData.clientMovements : [];
+            const returnRows = Array.isArray(AppData.returns) ? AppData.returns : [];
+            const ledgerCollectionsMalformed =
+                (Object.prototype.hasOwnProperty.call(AppData, 'settlementAllocations') && !Array.isArray(AppData.settlementAllocations)) ||
+                (Object.prototype.hasOwnProperty.call(AppData, 'clientMovements') && !Array.isArray(AppData.clientMovements)) ||
+                (Object.prototype.hasOwnProperty.call(AppData, 'returns') && !Array.isArray(AppData.returns));
+            const hasSettlementLinks = settlementRows.some(row => row && row.partyType === 'customer' &&
+                row.invoiceType === 'sales_invoice' && String(row.invoiceId) === invoiceIdText);
+            const hasInvoiceDebitLinks = clientMovementRows.some(row => row && row.type === 'invoice_debit' &&
+                row.referenceType === 'sales_invoice' && String(row.referenceId) === invoiceIdText);
+            const hasPostedReturns = returnRows.some(row => row && row.originalInvoiceType === 'sales_invoice' &&
+                String(row.originalInvoiceId) === invoiceIdText && row.status === 'POSTED');
+            if (ledgerCollectionsMalformed || invoiceIsInactive || Number(inv.invoiceLedgerVersion) === 2 ||
+                hasSettlementLinks || hasInvoiceDebitLinks || hasPostedReturns) {
+                alert('تعذر تعديل الفاتورة: هذه الفاتورة غير نشطة أو مرتبطة بدفتر مالي معتمد. لا يجوز تغيير أصلها التاريخي؛ استخدم تسوية عكسية موثقة أو مسار تصحيح معتمد.');
+                return;
+            }
+
             if (!Array.isArray(inv.items) || !inv.items.length) { alert('هذه الفاتورة لا تحتوي على تفاصيل أصناف قابلة للتعديل.'); return; }
             // Validate historical invoice lines before asking the user to edit them.
             const productCatalog = Array.isArray(AppData.products) ? AppData.products : [];

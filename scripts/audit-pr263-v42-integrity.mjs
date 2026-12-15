@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
-// PR #263 was already merged before this repair; freeze the actual merged mainline blob, not the former raw V42 shell.
+// PR #263 is already merged. Keep main frozen at its merged blob; pin this separately reviewed staging-only candidate shell.
 const EXPECTED_MAIN_INDEX_BLOB = '52eafcb842959312b1ef7e7850d2be89f0197b49';
 const run = (args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -14,7 +14,7 @@ run(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
 const mainBlob = run(['rev-parse', 'origin/main:index.html']).trim();
 assert.equal(mainBlob, EXPECTED_MAIN_INDEX_BLOB, 'Production V42 index.html blob changed; audit refuses to continue.');
 const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
-const EXPECTED_CANDIDATE_INDEX_BLOB = '52eafcb842959312b1ef7e7850d2be89f0197b49';
+const EXPECTED_CANDIDATE_INDEX_BLOB = 'c631c93f54ffce4f7c7b6086f8beeac9309cae73';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html is not the explicitly restored source blob.');
 

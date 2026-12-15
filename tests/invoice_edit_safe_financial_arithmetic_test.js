@@ -16,16 +16,18 @@ const end = html.indexOf('// ================= إدارة المخزون وحس�
 assert.ok(start >= 0 && end > start, 'editSalesInvoice must be present and isolatable');
 const source = helperSource + auditHelperSource + html.slice(start, end);
 
-function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, customerDebt = 0} = {}) {
-  const invoice = {id:'INV-SAFE-1', items:[{id:'P1', name:'Test', qty:1, price:10}], total, paid, remaining, customer:'Customer'};
+function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, customerDebt = 0, invoiceLedgerVersion = null, invoiceStatus = null, invoiceFlags = {}, settlementAllocations = [], clientMovements = [], returns = []} = {}) {
+  const invoice = {id:'INV-SAFE-1', items:[{id:'P1', name:'Test', qty:1, price:10}], total, paid, remaining, customer:'Customer', ...invoiceFlags};
+  if (invoiceLedgerVersion !== null) invoice.invoiceLedgerVersion = invoiceLedgerVersion;
+  if (invoiceStatus !== null) invoice.status = invoiceStatus;
   const product = {id:'P1', name:'Test', stock:10, warehouseStock:{}};
   const customer = {id:'C1', name:'Customer', debt:customerDebt};
-  const data = {invoices:[invoice], products:[product], customers:[customer], stockMovements:[]};
+  const data = {invoices:[invoice], products:[product], customers:[customer], stockMovements:[], settlementAllocations, clientMovements, returns};
   const answers = [qty, price];
   const alerts = [];
-  let saves = 0, confirmations = 0;
+  let saves = 0, confirmations = 0, prompts = 0;
   const ctx = {
-    AppData:data, prompt:()=>answers.shift(), confirm:()=>{confirmations++;return true;},
+    AppData:data, prompt:()=>{prompts++;return answers.shift();}, confirm:()=>{confirmations++;return true;},
     alert:m=>alerts.push(String(m)), saveDB:()=>{saves++;return true;},
     renderInvoicesList(){}, renderInventoryList(){},
     wtAvailableStock:(p, warehouse)=>warehouse==='المخزن الرئيسي'?p.stock:(p.warehouseStock?.[warehouse]??0),
@@ -33,7 +35,30 @@ function run({qty = '2', price = '10', total = 10, paid = 0, remaining = 10, cus
   };
   vm.createContext(ctx);
   vm.runInContext(source + '\neditSalesInvoice("INV-SAFE-1");', ctx);
-  return {data,invoice,product,customer,alerts,saves,confirmations};
+  return {data,invoice,product,customer,alerts,saves,confirmations,prompts};
+}
+
+
+{
+  const r = run({invoiceLedgerVersion:2, qty:'1', price:'10', total:10, remaining:10});
+  assert.equal(r.prompts,0,'version-2 posted invoices must be locked before any edit prompt');
+  assert.equal(r.saves,0,'version-2 posted invoices must not be rewritten by the legacy editor');
+  assert.equal(r.product.stock,10,'locked version-2 invoice must not mutate stock');
+  assert.equal(r.invoice.total,10,'locked version-2 invoice total must remain immutable');
+  assert.ok(r.alerts.some(x=>x.includes('دفتر مالي معتمد')));
+}
+{
+  const r = run({settlementAllocations:[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SAFE-1',sourceMovementType:'customer_debt',amountCentimes:100}]});
+  assert.equal(r.prompts,0,'invoice-linked settlement history must lock the original invoice');
+  assert.equal(r.saves,0);
+  assert.equal(r.product.stock,10);
+  assert.equal(r.invoice.total,10);
+}
+{
+  const r = run({invoiceStatus:'CANCELLED', qty:'1', price:'10', total:10, remaining:10});
+  assert.equal(r.prompts,0,'cancelled invoices must not be editable');
+  assert.equal(r.saves,0);
+  assert.equal(r.product.stock,10);
 }
 
 {
