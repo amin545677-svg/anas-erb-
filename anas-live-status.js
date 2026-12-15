@@ -792,7 +792,14 @@
     content.innerHTML='<div class="anas-store-movement-report"><div class="anas-store-movement-kpis">'+metrics.map(m=>'<div class="anas-store-kpi"><span>'+m[0]+'</span><strong>'+fmt(m[1])+'</strong></div>').join('')+'</div>'+chart+table+'<div class="anas-store-report-actions"><button type="button" data-store-print>طباعة التقرير</button><button type="button" data-store-csv>تصدير CSV</button></div></div>';
     modal.classList.add('active');
     content.querySelector('[data-store-print]').addEventListener('click',()=>{const w=g.open('','_blank');if(!w)return;w.document.write('<!doctype html><html dir="rtl"><meta charset="utf-8"><body>'+content.innerHTML+'</body></html>');w.document.close();w.print();});
-    content.querySelector('[data-store-csv]').addEventListener('click',()=>{const csv=[['رقم الفاتورة','التاريخ','الإجمالي','المدفوع عند البيع','المتبقي'],...invoices].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=g.document.createElement('a');a.href=url;a.download='store-movement-report.csv';a.click();URL.revokeObjectURL(url);});
+    const storeCsvHeaders=['رقم الفاتورة','التاريخ','الإجمالي','المدفوع عند البيع','المتبقي'];
+    content.querySelector('[data-store-csv]').addEventListener('click',()=>{
+      if(typeof g.Blob!=='function'||!g.URL||typeof g.URL.createObjectURL!=='function')return;
+      const csv=buildReportExportCsv(storeCsvHeaders,invoices);
+      const url=g.URL.createObjectURL(new g.Blob([csv],{type:'text/csv;charset=utf-8'}));
+      const a=g.document.createElement('a');a.href=url;a.download='store-movement-report.csv';a.click();
+      const revoke=()=>g.URL.revokeObjectURL(url);if(typeof g.setTimeout==='function')g.setTimeout(revoke,1000);else revoke();
+    });
     return true;
   }
 

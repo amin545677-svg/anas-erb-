@@ -218,6 +218,15 @@ test('report CSV export quotes delimiters, quotes and newlines and preserves UTF
  assert.ok(csv.includes('"سطر\nثان"'));
  assert.ok(csv.includes('"25.50"'));
 });
+test('store movement CSV uses the shared UTF-8 BOM and CRLF export encoder',()=>{
+ const start=runtime.indexOf('function renderStoreMovementReport(');
+ const end=runtime.indexOf('function reportQuantityMicroUnits(',start);
+ assert.ok(start>=0&&end>start,'store movement renderer must exist');
+ const source=runtime.slice(start,end);
+ assert.match(source,/buildReportExportCsv\(storeCsvHeaders,invoices\)/);
+ const csv=reportWindow.anasBuildReportExportCsv(['رقم الفاتورة','التاريخ'],[['INV-1','2026-01-01'],['INV-2','2026-01-02']]);
+ assert.equal(csv,'\uFEFF"INV-1","2026-01-01"\r\n"INV-2","2026-01-02"');
+});
 test('customer, supplier and kardex reports expose print and CSV export actions',()=>{
  assert.match(runtime,/function installReportExportActions\(/);
  assert.match(runtime,/installReportExportActions\(content,title,headers,rows\.map\(row=>row\.cells\)/);
