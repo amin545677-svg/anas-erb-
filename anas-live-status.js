@@ -1196,7 +1196,9 @@
     let stockCents=0n,invalidStock=0;
     for(const p of products){
       const qty=quantityMicro(p&&p.stock),cost=moneyCents(p&&(p.buyPrice??p.purchasePrice??p.costPrice));
-      if(qty===null||qty<0n||cost===null||cost<0n){invalidStock++;continue;}
+      if(qty===null||qty<0n){invalidStock++;continue;}
+      if(qty===0n)continue;
+      if(cost===null||cost<0n){invalidStock++;continue;}
       const value=qty*cost;
       stockCents+=(value+500000n)/1000000n;
     }
