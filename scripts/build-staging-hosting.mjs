@@ -233,7 +233,7 @@ export async function buildStagingHosting(options = {}) {
   stagedHtml = replaceStagingOnce(stagedHtml, aiAskUserAppend, "            input.value='';\n", 'AI cloud user-message placement');
 
   const aiTurnScopeAnchor = "            let firebaseIdToken=\"\";\n";
-  stagedHtml = replaceStagingOnce(stagedHtml, aiTurnScopeAnchor, aiTurnScopeAnchor + "            let aiConversationTurn=null;\n", 'AI conversation request-scoped turn token');
+  stagedHtml = replaceStagingOnce(stagedHtml, aiTurnScopeAnchor, aiTurnScopeAnchor + "            let aiConversationTurn=null;\n            const aiConversationTurnIsCurrent=()=>!aiConversationTurn||!!(window.ANASAIConversations&&window.ANASAIConversations.isCurrentTurn(aiConversationTurn));\n            const aiConversationTurnIsSameAccount=()=>!aiConversationTurn||!!(window.ANASAIConversations&&window.ANASAIConversations.isCurrentAccountTurn(aiConversationTurn));\n", 'AI conversation request-scoped turn token and account/view guards');
   const aiTokenReadyAnchor = "                if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');\n";
   const aiTokenReadyReplacement = aiTokenReadyAnchor +
     "                const aiConversationStore=window.ANASAIConversations;\n" +
@@ -248,6 +248,14 @@ export async function buildStagingHosting(options = {}) {
   stagedHtml = replaceStagingOnce(stagedHtml, aiTokenReadyAnchor, aiTokenReadyReplacement, 'AI conversation history request');
 
 
+  const aiStreamCreateAnchor = "                    const streamMessage=anasAiCreateStreamingMessage();\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiStreamCreateAnchor,
+    "                    if(!aiConversationTurnIsCurrent()){if(fallback){fallback.style.display='block';fallback.textContent='تم تجاهل الإجابة لأن الحساب أو المحادثة تغيّرا أثناء الطلب.';}return;}\n" + aiStreamCreateAnchor,
+    'AI stream account and conversation guard before rendering');
+  const aiStreamUpdateAnchor = "                        if(streamMessage){streamMessage.content.textContent=current;streamMessage.log.scrollTop=streamMessage.log.scrollHeight;}\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiStreamUpdateAnchor,
+    "                        if(streamMessage&&aiConversationTurnIsCurrent()){streamMessage.content.textContent=current;streamMessage.log.scrollTop=streamMessage.log.scrollHeight;}\n",
+    'AI stream chunk account and conversation guard');
   const aiLocalHandledAnchor = "                anasAiAppendMessage('ai',localResult.text);\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiLocalHandledAnchor,
     aiLocalHandledAnchor + "                if(window.ANASAIConversations?.uid)void window.ANASAIConversations.record(question,localResult.text);\n",
@@ -273,11 +281,27 @@ export async function buildStagingHosting(options = {}) {
     aiCachedAnswerAnchor + "                if(window.ANASAIConversations?.uid)void window.ANASAIConversations.record(question,anasAiAnswerCache.get(cacheKey));\n",
     'AI cached conversation turn');
 
+  const aiNonStreamReadAnchor = "                }else{\n                    const raw=await resp.text();let data;try{data=JSON.parse(raw)}catch(_){data={text:raw}};\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiNonStreamReadAnchor,
+    aiNonStreamReadAnchor + "                    if(!aiConversationTurnIsCurrent()){const staleAnswer=String(data.text||data.answer||'');if(staleAnswer&&aiConversationTurnIsSameAccount())await window.ANASAIConversations.complete(staleAnswer,aiConversationTurn);if(fallback){fallback.style.display='block';fallback.textContent='تم تجاهل الإجابة لأن الحساب أو المحادثة تغيّرا أثناء الطلب.';}return;}\n",
+    'AI non-stream response account and conversation guard');
+  const aiWorkbookAwaitAnchor = "                        const download=await anasDownloadAiWorkbook(data.workbook);\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiWorkbookAwaitAnchor,
+    "                        answer=String(data.text||'تم تجهيز ملف Excel.');\n" + aiWorkbookAwaitAnchor + "                        if(!aiConversationTurnIsCurrent()){if(answer&&aiConversationTurnIsSameAccount())await window.ANASAIConversations.complete(answer,aiConversationTurn);if(fallback){fallback.style.display='block';fallback.textContent='تم تجاهل الملف لأن الحساب أو المحادثة تغيّرا أثناء إنشائه.';}return;}\n",
+    'AI workbook account and conversation guard after generation');
+  const aiResponseFinalGuardAnchor = "                if(!webSearch&&outputFormat==='text'){\n                    anasAiAnswerCache.set(cacheKey,answer);";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiResponseFinalGuardAnchor,
+    "                if(!aiConversationTurnIsCurrent()){if(answer&&aiConversationTurnIsSameAccount())await window.ANASAIConversations.complete(answer,aiConversationTurn);if(fallback){fallback.style.display='block';fallback.textContent='تم تجاهل الإجابة لأن الحساب أو المحادثة تغيّرا أثناء الطلب.';}return;}\n" + aiResponseFinalGuardAnchor,
+    'AI final response account and conversation guard');
   const aiResponseCompleteAnchor = "                if(!webSearch&&outputFormat==='text'){\n                    anasAiAnswerCache.set(cacheKey,answer);";
   stagedHtml = replaceStagingOnce(stagedHtml, aiResponseCompleteAnchor,
     "                if(answer&&window.ANASAIConversations)await window.ANASAIConversations.complete(answer,aiConversationTurn);\n" + aiResponseCompleteAnchor,
     'AI persisted conversation answer');
 
+  const aiResponseCatchGuardAnchor = "            }catch(err){\n                const rawMessage=String(err&&err.message||err||'');";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiResponseCatchGuardAnchor,
+    "            }catch(err){\n                if(!aiConversationTurnIsCurrent()){if(fallback){fallback.style.display='block';fallback.textContent='تم تجاهل خطأ الطلب لأن الحساب أو المحادثة تغيّرا.';}return;}\n                const rawMessage=String(err&&err.message||err||'');",
+    'AI failure fallback account and conversation guard');
   const aiResponseFailureAnchor = "                anasAiAppendMessage('ai','تعذر الحصول على إجابة سحابية: '+message+'\\n'+local+'\\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.');\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiResponseFailureAnchor,
     aiResponseFailureAnchor + "                if(window.ANASAIConversations?.uid)await window.ANASAIConversations.complete('تعذر الحصول على إجابة سحابية: '+message+'\\n'+local+'\\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.',aiConversationTurn);\n",
@@ -292,7 +316,10 @@ export async function buildStagingHosting(options = {}) {
       !stagedHtml.includes('id="anasAiConversationToolbar"') ||
       !stagedHtml.includes('payload.history=aiConversationStore.history()') ||
       !stagedHtml.includes('aiConversationTurn=await aiConversationStore.begin(question)') ||
-      !stagedHtml.includes('window.ANASAIConversations.complete(answer,aiConversationTurn)')) {
+      !stagedHtml.includes('window.ANASAIConversations.complete(answer,aiConversationTurn)') ||
+      !stagedHtml.includes('aiConversationTurnIsCurrent()') ||
+      !stagedHtml.includes('isCurrentTurn(aiConversationTurn)') ||
+      !stagedHtml.includes('isCurrentAccountTurn(aiConversationTurn)')) {
     throw new Error('Staging AI conversation injection is incomplete or duplicated');
   }
   const customerDebtRendererBridgeAnchor = "            if (typeof updateDashboardStats === 'function') window.updateDashboardStats = updateDashboardStats;\n";

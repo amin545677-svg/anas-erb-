@@ -59,6 +59,8 @@ async function remove(uidValue,id){
  });
 }
 function current(){return items.find(item=>item.id===currentId)||null;}
+function isCurrentAccountTurn(turn){return !!(turn&&turn.uid===uid&&turn.generation===loadGeneration&&items.some(item=>item&&item.uid===turn.uid&&item.id===turn.conversationId));}
+function isCurrentTurn(turn){return isCurrentAccountTurn(turn)&&currentId===turn.conversationId;}
 function status(message){
  const node=root.document?.getElementById('anasAiOfflineFallback');
  if(node){node.hidden=false;node.textContent=String(message||'');}
@@ -195,7 +197,7 @@ async function removeCurrent(){
   if(!current())await createInternal();renderControls();renderMessages();
  }catch(error){status('تعذر حذف المحادثة: '+String(error?.message||error));}
 }
-const api=Object.freeze({uidFromToken,ensure,history,record,begin,complete,restore,create,select,removeCurrent,rename,renameCurrent,clear,renderMessages,get uid(){return uid;},get currentId(){return currentId;}});
+const api=Object.freeze({uidFromToken,ensure,history,record,begin,complete,restore,create,select,removeCurrent,rename,renameCurrent,clear,renderMessages,isCurrentAccountTurn,isCurrentTurn,get uid(){return uid;},get currentId(){return currentId;}});
 root.ANASAIConversations=api;
 function bind(){
  const doc=root.document;

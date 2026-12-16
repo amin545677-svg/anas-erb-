@@ -78,3 +78,10 @@ test("an answer from an earlier login generation is rejected even if the same UI
   assert.match(begin, /generation:loadGeneration/);
   assert.match(complete, /turn&&turn\.uid===uid&&turn\.generation===loadGeneration/);
 });
+
+
+test("a pending AI turn is current only for the same UID, login generation and selected conversation", () => {
+  assert.ok(source.includes("function isCurrentAccountTurn(turn){return !!(turn&&turn.uid===uid&&turn.generation===loadGeneration&&items.some(item=>item&&item.uid===turn.uid&&item.id===turn.conversationId));}"));
+  assert.ok(source.includes("function isCurrentTurn(turn){return isCurrentAccountTurn(turn)&&currentId===turn.conversationId;}"));
+  assert.ok(source.includes("renderMessages,isCurrentAccountTurn,isCurrentTurn,get uid"));
+});

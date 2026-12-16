@@ -430,6 +430,10 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   // Real browser persistence: threads are partitioned by Firebase UID, and only
   // the selected thread's previous user/assistant turns are sent to the AI gateway.
   const aiRequests = [];
+  let signalDelayedRequestStarted;
+  const delayedRequestStarted = new Promise(resolve => { signalDelayedRequestStarted = resolve; });
+  let releaseDelayedResponse;
+  const delayedResponseGate = new Promise(resolve => { releaseDelayedResponse = resolve; });
   await page.route('https://anas-erp-openai-ai.amin545677.workers.dev/**', async route => {
     if (route.request().method() === 'OPTIONS') {
       await route.fulfill({ status: 204, headers: {
@@ -441,6 +445,12 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
     }
     const body = route.request().postDataJSON();
     aiRequests.push(body);
+    if (String(body.message || '').includes('تأخر استجابة الحساب')) {
+      signalDelayedRequestStarted();
+      await delayedResponseGate;
+      await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ text: 'PRIVATE_ACCOUNT_A_RESPONSE' }) });
+      return;
+    }
     await route.fulfill({
       status: 200,
       headers: { 'access-control-allow-origin': '*' },
@@ -548,6 +558,32 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   }, firstConversationId);
   console.log('[ai-conversation-switch-diagnostics]', JSON.stringify(accountSwitchDiagnostics));
   await page.waitForFunction(() => /معدل الدوران/.test(document.querySelector('#anasAiChatLog')?.textContent || ''), null, { timeout: 10000 });
+
+  // A delayed response from account A must not render or persist after account B is restored.
+  await page.locator('#anasAiQuestion').fill('اختبار تأخر استجابة الحساب أثناء تبديل الحساب');
+  await page.locator('#anasAiAskBtn').click();
+  await delayedRequestStarted;
+  await page.evaluate(token => {
+    window.__aiConversationToken = token;
+    window.anasGetAuthenticatedAiIdToken = async () => window.__aiConversationToken;
+  }, tokenFor('ai-conversation-user-b'));
+  await page.locator('#anasAiRestoreConversationsBtn').click();
+  await page.waitForFunction(() => window.ANASAIConversations?.uid === 'ai-conversation-user-b', null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector('#anasAiChatLog')?.textContent.includes('ابدأ بسؤال'), null, { timeout: 10000 });
+  releaseDelayedResponse();
+  await page.waitForFunction(() => document.querySelector('#anasAiAskBtn')?.disabled === false, null, { timeout: 10000 });
+  await page.waitForTimeout(100);
+  assert.doesNotMatch(await page.locator('#anasAiChatLog').innerText(), /PRIVATE_ACCOUNT_A_RESPONSE|تأخر استجابة الحساب/,
+    'a stale response from account A must not appear in account B chat UI');
+  const accountBHistory = await page.evaluate(() => window.ANASAIConversations.history());
+  assert.deepEqual(accountBHistory, [], 'account B must not inherit the stale response or question');
+  const accountARecords = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => { const request = indexedDB.open('anas_erp_ai_conversations_v1', 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+    return await new Promise((resolve, reject) => { const tx = db.transaction('conversations', 'readonly'); const request = tx.objectStore('conversations').index('uid').getAll('ai-conversation-user-a'); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+  });
+  const delayedConversationMessages = accountARecords.flatMap(row => row.messages || []);
+  assert.ok(delayedConversationMessages.some(message => message.role === 'user' && /تأخر استجابة الحساب/.test(message.content)), 'the original question must remain attached to account A');
+  assert.ok(!delayedConversationMessages.some(message => message.role === 'assistant' && /PRIVATE_ACCOUNT_A_RESPONSE/.test(message.content)), 'the late response must not be committed after account switch');
 });
 
 
