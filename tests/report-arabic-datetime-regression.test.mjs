@@ -219,7 +219,7 @@ test('store movement invoice table uses the same cash-paid precedence and centim
   const html=nodes.content.innerHTML,idIndex=html.indexOf('INV-CASH-MISMATCH'),rowStart=html.lastIndexOf('<tr',idIndex),rowEnd=html.indexOf('</tr>',idIndex);
   const rowHtml=rowStart>=0&&rowEnd>=0?html.slice(rowStart,rowEnd+5):'';
   const cells=rowHtml.split('<td').slice(1).map(cell=>cell.slice(cell.indexOf('>')+1,cell.indexOf('</td>')).trim());
-  assert.deepEqual(cells,['INV-CASH-MISMATCH','2026-02-01','100','50','50'],
+  assert.deepEqual(cells,['INV-CASH-MISMATCH','2026-02-01','100,00 د.ج','50,00 د.ج','50,00 د.ج'],
    'invoice detail must display the same cashPaid field used by the KPI, not the later paid snapshot');
   assert.ok(html.includes('<span>المدفوع عند البيع</span><strong>50,00 د.ج</strong>'));
   g.AppData.caisseBalance=undefined;
