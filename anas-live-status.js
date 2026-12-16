@@ -613,7 +613,7 @@
       ...expenses.map(row=>makeMovement(row,'مصروفات','خارج',['amt','amount','total','value'],['id','expenseId','movementId'],['desc','description','account','accountName'])),
       ...returns.map(row=>makeMovement(row,'مرتجعات مبيعات','خارج',['total','returnTotal','refundAmount','amount'],['returnId','id','referenceId'],['customerName','customer','reason','description']))
     ].sort((a,b)=>a.date&&b.date?a.date.localeCompare(b.date):a.date?-1:b.date?1:0);
-    return{sales,purchases,expenses,returns,movements,metrics:[
+    return{sales,purchases,expenses,returns,movements,amountCents,currency,metrics:[
       ['صافي المبيعات',currency(netSalesCents)],['المدفوع عند البيع',currency(cashCents)],['المتبقي حالياً على فواتير الفترة',currency(creditCents)],
       ['المشتريات',currency(purchaseCents)],['المصروفات',currency(expenseCents)],['الرصيد الحالي للصندوق',currency(balanceCents)]
     ]};
@@ -800,7 +800,7 @@
     if(typeof g.applyReportDateRange==='function'&&!g.applyReportDateRange())return false;
     const data=g.AppData||{},range=typeof g.getReportRange==='function'?g.getReportRange():{from:'',to:''};
     const summary=buildStoreMovementMetrics(data,range);
-    const {sales,metrics,movements}=summary;
+    const {sales,metrics,movements,amountCents,currency}=summary;
     const valueOf=(row,keys)=>{const cents=amountCents(row,keys);return cents===undefined||cents===null?null:currency(cents);};
     const fmt=n=>Number.isFinite(n)?n.toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' د.ج':'غير صالح';
     const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
