@@ -1308,13 +1308,15 @@
     titleNode.textContent=title;
     const headers=['المؤشر المالي','القيمة','مصدر الاحتساب / حدود البيانات'];
     const detailHeaders=['التاريخ','المصدر','نوع الحركة','المرجع','المبلغ'];
+    const scopeNote='نطاق الأرقام: أرصدة الصندوق والمخزون والعملاء والموردين أرصدة حالية/ختامية تراكمية، وليست حركات الفترة المحددة؛ حركات رأس المال وحدها تُصفّى حسب الفترة المختارة.';
     content.innerHTML='<div class="anas-capital-report"><p class="anas-report-period" role="note">'+escape(reportPeriodCaption(range))+'</p>'+
+      '<p class="anas-report-scope-note" role="note">'+escape(scopeNote)+'</p>'+
       '<p role="status" style="padding:10px;border:1px solid var(--mp-border,#cbd5e1);border-radius:9px;color:var(--mp-text,#172033)"><strong>تنبيه محاسبي:</strong> هذا ملخص للأصول والالتزامات التشغيلية المثبتة، وليس ميزانية عمومية مكتملة ولا رأس المال القانوني ولا حقوق الملكية النهائية. لا تُحتسب الأرصدة غير المطابقة ضمن المجاميع.</p>'+
       '<p style="padding:9px;border:1px solid var(--mp-border,#cbd5e1);border-radius:8px;color:var(--mp-text,#172033)"><strong>حالة اكتمال البيانات:</strong> '+(issues.length?'<span style="color:#b45309">غير مكتمل — '+escape(issues.join('؛ '))+'</span>':'المصادر المتاحة اجتازت الفحوص الأساسية؛ ما زالت حدود الأصول والبنوك موضحة أعلاه.')+'</p>'+
       '<div class="anas-report-summary" aria-label="ملخص رأس المال"><span>الموردون المطابقون: <strong>'+verifiedSuppliers+'</strong></span><span>الموردون غير المطابقين: <strong>'+unverifiedSuppliers+'</strong></span><span>العملاء غير المطابقين/غير المكتملين: <strong>'+invalidCustomers+'</strong></span></div>'+
       '<div style="overflow:auto"><table><thead><tr>'+headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
       '<h4>حركات رأس المال الصريحة ضمن الفترة</h4><div style="overflow:auto"><table><thead><tr>'+detailHeaders.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+(movementRows.length?movementRows.map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5">لا توجد حركات رأس مال موثقة صراحة ضمن الفترة.</td></tr>')+'</tbody></table></div></div>';
-    const exportRows=[...rows,...movementRows.map(row=>['حركة رأس مال',row[4],row.slice(0,4).join(' | ')])];
+    const exportRows=[['نطاق الأرقام',scopeNote,''],...rows,...movementRows.map(row=>['حركة رأس مال',row[4],row.slice(0,4).join(' | ')])];
     installReportExportActions(content,title,headers,exportRows,'capital-report.csv');
     modal.classList.add('active');
     const search=g.document.getElementById('anasReportSearch');if(search)search.value='';
