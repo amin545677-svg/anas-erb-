@@ -1173,12 +1173,134 @@
     return true;
   }
 
+  function renderCapitalReport(title){
+    if(typeof g.applyReportDateRange==='function'&&!g.applyReportDateRange())return false;
+    const data=g.AppData&&typeof g.AppData==='object'?g.AppData:{};
+    const range=typeof g.getReportRange==='function'?g.getReportRange():{from:'',to:''};
+    const escape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    const moneyCents=value=>{
+      if(typeof value==='bigint')return value;
+      const raw=String(value??'').trim().replace(',','.');
+      const m=/^([+-]?)(\d+)(?:\.(\d{1,2}))?$/.exec(raw);if(!m)return null;
+      const n=BigInt(m[2])*100n+BigInt((m[3]||'').padEnd(2,'0'));
+      return m[1]==='-'?-n:n;
+    };
+    const quantityMicro=value=>{
+      const raw=String(value??'').trim().replace(',','.');
+      const m=/^([+-]?)(\d+)(?:\.(\d{1,6}))?$/.exec(raw);if(!m)return null;
+      const n=BigInt(m[2])*1000000n+BigInt((m[3]||'').padEnd(6,'0'));
+      return m[1]==='-'?-n:n;
+    };
+    const fmt=n=>{if(n===null||n===undefined)return'غير متاح';const a=n<0n?-n:n;return(n<0n?'−':'')+(a/100n).toLocaleString('fr-DZ')+','+(a%100n).toString().padStart(2,'0')+' د.ج';};
+    const products=Array.isArray(data.products)?data.products:[];
+    let stockCents=0n,invalidStock=0;
+    for(const p of products){
+      const qty=quantityMicro(p&&p.stock),cost=moneyCents(p&&(p.buyPrice??p.purchasePrice??p.costPrice));
+      if(qty===null||qty<0n||cost===null||cost<0n){invalidStock++;continue;}
+      const value=qty*cost;
+      stockCents+=(value+500000n)/1000000n;
+    }
+    const cash=moneyCents(data.caisseBalance);
+    const customerRows=typeof g.anasBuildCustomerReconciliationRows==='function'
+      ?g.anasBuildCustomerReconciliationRows(data,{from:'',to:''}):null;
+    let receivables=0n,customerAdvances=0n,invalidCustomers=0,unverifiedLegacyCustomers=0;
+    if(Array.isArray(customerRows)){
+      for(const row of customerRows){
+        if(row.invalidRows||row.missingDateRows)invalidCustomers+=(row.invalidRows||0)+(row.missingDateRows||0);
+        const balance=row.closingBalanceCents;
+        if(typeof balance!=='bigint'){invalidCustomers++;continue;}
+        if(balance>0n)receivables+=balance;else if(balance<0n)customerAdvances+=-balance;
+      }
+    }else invalidCustomers++;
+    const customerMovements=Array.isArray(data.clientMovements)?data.clientMovements:[];
+    const customerInvoices=Array.isArray(data.invoices)?data.invoices:[];
+    for(const c of (Array.isArray(data.customers)?data.customers:[])){
+      const id=String(c&&c.id??'');
+      const hasLedger=customerMovements.some(m=>String(m&&m.clientId??'')===id);
+      const hasInvoice=customerInvoices.some(inv=>String(inv&&(inv.customerId??inv.clientId??inv.customer?.id??inv.client?.id)??'')===id);
+      const debt=moneyCents(c&&c.debt);
+      if(debt!==null&&debt>0n&&!hasLedger&&!hasInvoice)unverifiedLegacyCustomers++;
+    }
+    const suppliers=Array.isArray(data.suppliers)?data.suppliers:[];
+    let payables=0n,verifiedSuppliers=0,unverifiedSuppliers=0;
+    if(typeof g.anasBuildSupplierStatement==='function'){
+      for(const supplier of suppliers){
+        try{
+          const result=g.anasBuildSupplierStatement(supplier.id,suppliers,Array.isArray(data.supplierMovements)?data.supplierMovements:[]);
+          if(result&&result.valid&&result.valid.reconciliation===true&&typeof result.balanceCentimes==='number'&&Number.isSafeInteger(result.balanceCentimes)){
+            payables+=BigInt(result.balanceCentimes);verifiedSuppliers++;
+          }else unverifiedSuppliers++;
+        }catch(_){unverifiedSuppliers++;}
+      }
+    }else unverifiedSuppliers=suppliers.length||1;
+    const capitalPattern=/capital|owner_contribution|owner_withdrawal|رأس المال|رأس مال|مساهمة المالك|مسحوبات المالك/i;
+    const capitalMoves=[
+      ...(Array.isArray(data.cashMovements)?data.cashMovements:[]).map(m=>({...m,__source:'الصندوق'})),
+      ...(Array.isArray(data.bankMovements)?data.bankMovements:[]).map(m=>({...m,__source:'البنك'}))
+    ].filter(m=>capitalPattern.test(String(m.referenceType||m.type||m.description||m.note||'')));
+    const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to);
+    const inPeriod=capitalMoves.filter(m=>{const day=reportRecordDate(m);return day&&(!from||day>=from)&&(!to||day<=to);});
+    let contributions=0n,withdrawals=0n,invalidCapital=0;
+    const movementRows=inPeriod.map(m=>{
+      const amount=moneyCents(m.amountCentimes??m.amount_cents??m.amount);
+      if(amount===null||amount<0n){invalidCapital++;return[reportRecordDate(m),m.__source,m.type||m.referenceType||'—',m.referenceId||m.id||'—','مبلغ غير صالح'];}
+      const kind=String(m.direction||m.type||m.referenceType||'').toLowerCase();
+      if(/withdraw|سحب|مسحوب|debit/.test(kind))withdrawals+=amount;else contributions+=amount;
+      return[reportRecordDate(m),m.__source,m.type||m.referenceType||'—',m.referenceId||m.id||'—',fmt(amount)];
+    });
+    const validCash=cash!==null&&cash>=0n;
+    const knownAssets=(validCash?cash:0n)+stockCents+receivables;
+    const knownLiabilities=payables+customerAdvances;
+    const knownNet=knownAssets-knownLiabilities;
+    const issues=[];
+    if(!validCash)issues.push('رصيد الصندوق غير صالح أو غير مسجل');
+    if(invalidStock)issues.push('تكلفة/كمية '+invalidStock+' صنف غير صالحة');
+    if(invalidCustomers)issues.push('توجد '+invalidCustomers+' سجلات أو حركات عملاء تحتاج مراجعة');
+    if(unverifiedLegacyCustomers)issues.push('ديون '+unverifiedLegacyCustomers+' عميل قديم غير مرتبطة بدفتر أو فاتورة موثقة');
+    if(unverifiedSuppliers)issues.push('أرصدة '+unverifiedSuppliers+' مورد غير مطابقة لدفتر المورد');
+    if(!Array.isArray(data.bankMovements))issues.push('دفتر حركات البنك غير متاح');
+    if(!Array.isArray(data.bankAccounts))issues.push('أرصدة الحسابات البنكية الافتتاحية غير مثبتة');
+    if(!Array.isArray(data.fixedAssets))issues.push('سجل الأصول الثابتة غير متاح');
+    if(!Array.isArray(data.truckTrips)&&!data.anasFleetState)issues.push('قيمة الشاحنات والعهد غير مثبتة محاسبياً');
+    if(invalidCapital)issues.push(invalidCapital+' حركة رأس مال ذات مبلغ غير صالح');
+    const rows=[
+      ['النقدية بالصندوق',validCash?fmt(cash):'غير متاح','AppData.caisseBalance'],
+      ['المخزون بسعر الشراء',fmt(stockCents),invalidStock?'قيمة جزئية؛ توجد أصناف مستبعدة':'كمية المخزون × تكلفة الشراء'],
+      ['ذمم العملاء المدينة المطابقة',fmt(receivables),'دفتر العملاء: الأرصدة الختامية بعد الفواتير والقبوض والمرتجعات'],
+      ['سلف/أرصدة دائنة للعملاء',fmt(customerAdvances),'مفصولة عن الذمم المدينة وتُعامل كالتزام محتمل'],
+      ['إجمالي الأصول التشغيلية المعروفة',fmt(knownAssets),'الصندوق + المخزون + الذمم المدينة المطابقة فقط'],
+      ['مستحقات الموردين المطابقة',fmt(payables),'فقط الموردون الذين اجتازوا مطابقة دفتر المورد'],
+      ['صافي الالتزامات المعروفة',fmt(knownLiabilities),'مستحقات الموردين المطابقة + أرصدة العملاء الدائنة'],
+      ['صافي الأصول التشغيلية المعروفة',fmt(knownNet),'الأصول التشغيلية المعروفة − الالتزامات المعروفة؛ ليس حقوق الملكية النهائية'],
+      ['إضافات رأس المال الصريحة ضمن الفترة',fmt(contributions),'حركات موسومة صراحة كرأس مال/مساهمة مالك فقط'],
+      ['مسحوبات رأس المال الصريحة ضمن الفترة',fmt(withdrawals),'حركات موسومة صراحة كسحب مالك فقط']
+    ];
+    const titleNode=g.document&&g.document.getElementById('customReportTitle'),content=g.document&&g.document.getElementById('customReportContent'),modal=g.document&&g.document.getElementById('customReportModal');
+    if(!titleNode||!content||!modal)return false;
+    titleNode.textContent=title;
+    const headers=['المؤشر المالي','القيمة','مصدر الاحتساب / حدود البيانات'];
+    const detailHeaders=['التاريخ','المصدر','نوع الحركة','المرجع','المبلغ'];
+    content.innerHTML='<div class="anas-capital-report"><p class="anas-report-period" role="note">'+escape(reportPeriodCaption(range))+'</p>'+
+      '<p role="status" style="padding:10px;border:1px solid var(--mp-border,#cbd5e1);border-radius:9px;color:var(--mp-text,#172033)"><strong>تنبيه محاسبي:</strong> هذا ملخص للأصول والالتزامات التشغيلية المثبتة، وليس ميزانية عمومية مكتملة ولا رأس المال القانوني ولا حقوق الملكية النهائية. لا تُحتسب الأرصدة غير المطابقة ضمن المجاميع.</p>'+
+      '<p style="padding:9px;border:1px solid var(--mp-border,#cbd5e1);border-radius:8px;color:var(--mp-text,#172033)"><strong>حالة اكتمال البيانات:</strong> '+(issues.length?'<span style="color:#b45309">غير مكتمل — '+escape(issues.join('؛ '))+'</span>':'المصادر المتاحة اجتازت الفحوص الأساسية؛ ما زالت حدود الأصول والبنوك موضحة أعلاه.')+'</p>'+
+      '<div class="anas-report-summary" aria-label="ملخص رأس المال"><span>الموردون المطابقون: <strong>'+verifiedSuppliers+'</strong></span><span>الموردون غير المطابقين: <strong>'+unverifiedSuppliers+'</strong></span><span>العملاء غير المطابقين/غير المكتملين: <strong>'+invalidCustomers+'</strong></span></div>'+
+      '<div style="overflow:auto"><table><thead><tr>'+headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
+      '<h4>حركات رأس المال الصريحة ضمن الفترة</h4><div style="overflow:auto"><table><thead><tr>'+detailHeaders.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+(movementRows.length?movementRows.map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5">لا توجد حركات رأس مال موثقة صراحة ضمن الفترة.</td></tr>')+'</tbody></table></div></div>';
+    const exportRows=[...rows,...movementRows.map(row=>['حركة رأس مال',row[4],row.slice(0,4).join(' | ')])];
+    installReportExportActions(content,title,headers,exportRows,'capital-report.csv');
+    modal.classList.add('active');
+    const search=g.document.getElementById('anasReportSearch');if(search)search.value='';
+    if(typeof g.anasFilterCurrentReport==='function')g.anasFilterCurrentReport('');
+    return {rows,movementRows,issues,knownAssets,knownLiabilities,knownNet};
+  }
+
   function hookShowReportDetails(){
     const current=g.showReportDetails;
     if(typeof current!=='function'||current.__anasHooked)return false;
     const original=current;
     const wrapped=function(title){
       scheduleDomRepairs();
+      if(title==='تقرير رأس المال')return renderCapitalReport(title);
       if(title==='تقرير مصادقة حساب العميل'||title==='مصادقة حساب العميل')return renderCustomerReconciliationReport(title);
       if(title==='تقرير بحركة منتج'||title==='حركة منتج')return renderProductKardexReport(title);
       if(title==='كشف حساب المورد'||title==='كشف حساب مورد')return renderSupplierStatementReport(title);
