@@ -1259,7 +1259,7 @@
     const centsField=value=>{
       if(typeof value==='bigint')return value;
       const raw=String(value??'').trim();
-      if(!/^[+-]?\\d+$/.test(raw))return null;
+      if(!/^[+-]?\d+$/.test(raw))return null;
       try{return BigInt(raw);}catch(_){return null;}
     };
     let contributions=0n,withdrawals=0n,invalidCapital=0;
