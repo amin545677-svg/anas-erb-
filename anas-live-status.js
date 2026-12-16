@@ -1319,7 +1319,7 @@
     modal.classList.add('active');
     const search=g.document.getElementById('anasReportSearch');if(search)search.value='';
     if(typeof g.anasFilterCurrentReport==='function')g.anasFilterCurrentReport('');
-    return {rows,movementRows,issues,knownAssets,knownLiabilities,knownNet};
+    return {rows,movementRows,issues,knownAssets,knownLiabilities,knownNet,receivables,customerAdvances,unverifiedLegacyReceivables,unverifiedLegacyCredits,payables,unverifiedSupplierPayables,unverifiedSupplierAdvances,contributions,withdrawals,invalidStock,invalidCustomers,unverifiedLegacyCustomers,verifiedSuppliers,unverifiedSuppliers};
   }
 
   function hookShowReportDetails(){
