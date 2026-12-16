@@ -267,7 +267,7 @@ test('capital report uses canonical customer and supplier reconciliation without
   assert.ok(start>=0&&end>start,'capital report renderer is installed in the live-status extension');
   const report=live.slice(start,end);
   for(const token of ['anasBuildCustomerReconciliationRows','anasBuildSupplierStatement','valid.reconciliation',
-    'clientMovements','supplierMovements','customerAdvances','صافي الأصول التشغيلية المعروفة',
+    'ledgerVersion','supplierMovements','customerAdvances','صافي الأصول التشغيلية المعروفة',
     'مستحقات الموردين المطابقة','إضافات رأس المال الصريحة','مسحوبات رأس المال الصريحة',
     'حالة اكتمال البيانات','ليس ميزانية عمومية مكتملة']) {
     assert.ok(report.includes(token),'capital report missing '+token);
