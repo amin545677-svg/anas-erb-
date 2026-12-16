@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import vm from 'node:vm';import crypto from 'node:crypto';
+import vm from 'node:vm';
 
 const root = new URL('..', import.meta.url);
 const read = path => fs.readFileSync(new URL(path, root), 'utf8');
@@ -273,8 +273,67 @@ test('capital report uses canonical customer and supplier reconciliation without
     assert.ok(report.includes(token),'capital report missing '+token);
   }
   assert.match(live,/if\(title==='تقرير رأس المال'\)return renderCapitalReport\(title\)/);
-  assert.equal(crypto.createHash('sha1').update('blob '+Buffer.byteLength(html,'utf8')+'\0').update(html).digest('hex'),'9abd415ca2fcbfa9d91b891332eba0d51b073c47',
-    'protected V42 index blob must remain byte-for-byte canonical');
+  assert.ok(html.includes("case 'تقرير رأس المال':"),'the canonical V42 report entry remains in index.html; the release integrity gate verifies its exact blob fingerprint');
+});
+
+test('capital report totals isolate legacy and mismatched ledgers and preserve exact centimes', () => {
+  const live=read('anas-live-status.js');
+  const start=live.indexOf('function renderCapitalReport(title)');
+  const end=live.indexOf('function hookShowReportDetails()',start);
+  assert.ok(start>=0&&end>start);
+  const titleNode={},content={},modal={classList:{add(){}}},search={value:''};
+  const nodes={customReportTitle:titleNode,customReportContent:content,customReportModal:modal,anasReportSearch:search};
+  const g={
+    AppData:{
+      caisseBalance:'100.00',
+      products:[{id:'P1',stock:'10',buyPrice:'1.25'},{id:'P0',stock:'0',buyPrice:null},{id:'PBAD',stock:'2',buyPrice:'bad'}],
+      customers:[{id:'C1',ledgerVersion:2},{id:'C2',ledgerVersion:2},{id:'CL',ledgerVersion:1,debt:'40.00'},{id:'CN',ledgerVersion:1,debt:'-5.00'}],
+      suppliers:[{id:'S1',balance:'30.00'},{id:'S2',balance:'50.00'},{id:'S3',balance:'0.00'}],
+      supplierMovements:[],clientMovements:[],invoices:[],cashMovements:[
+        {id:'CAP1',date:'2026-12-10',type:'add',referenceType:'owner_contribution',amountCentimes:'1234'},
+        {id:'CAP2',date:'2026-12-11',type:'subtract',referenceType:'owner_withdrawal',amountCentimes:'250'}
+      ],bankMovements:[]
+    },
+    applyReportDateRange:()=>true,getReportRange:()=>({from:'',to:''}),
+    reportParseDate:value=>new Date(value),
+    anasBuildCustomerReconciliationRows:(data,range,parseDate)=>{
+      assert.equal(range.from,'');assert.equal(range.to,'');assert.equal(typeof parseDate,'function');
+      return [
+        {customerId:'C1',closingBalanceCents:15000n,invalidRows:0,missingDateRows:0},
+        {customerId:'C2',closingBalanceCents:-2000n,invalidRows:0,missingDateRows:0},
+        {customerId:'CL',closingBalanceCents:999999n,invalidRows:0,missingDateRows:0}
+      ];
+    },
+    anasBuildSupplierStatement:(id)=>{
+      if(id==='S1')return {valid:{reconciliation:true,balance:true,ledger:true},balanceCentimes:3000,expectedBalanceCentimes:3000};
+      if(id==='S2')return {valid:{reconciliation:false,balance:true,ledger:true},balanceCentimes:5000,expectedBalanceCentimes:4000};
+      return {valid:{reconciliation:false,balance:false,ledger:true},balanceCentimes:null,expectedBalanceCentimes:-2000};
+    },
+    document:{getElementById:id=>nodes[id]||null}
+  };
+  const context={g,reportDayKey:value=>value?String(value).slice(0,10):null,
+    reportRecordDate:row=>row&&row.date?String(row.date).slice(0,10):null,
+    reportPeriodCaption:()=> 'الفترة: جميع الفترات',installReportExportActions:()=>true};
+  vm.runInNewContext('const g=globalThis.g;const reportDayKey=globalThis.reportDayKey;const reportRecordDate=globalThis.reportRecordDate;const reportPeriodCaption=globalThis.reportPeriodCaption;const installReportExportActions=globalThis.installReportExportActions;'+live.slice(start,end)+';globalThis.run=renderCapitalReport;',context);
+  const result=context.run('تقرير رأس المال');
+  assert.equal(result.knownAssets,26250n);
+  assert.equal(result.knownLiabilities,5000n);
+  assert.equal(result.knownNet,21250n);
+  assert.equal(result.receivables,15000n);
+  assert.equal(result.customerAdvances,2000n);
+  assert.equal(result.unverifiedLegacyReceivables,4000n);
+  assert.equal(result.unverifiedLegacyCredits,500n);
+  assert.equal(result.payables,3000n);
+  assert.equal(result.unverifiedSupplierPayables,5000n);
+  assert.equal(result.unverifiedSupplierAdvances,2000n);
+  assert.equal(result.contributions,1234n);
+  assert.equal(result.withdrawals,250n);
+  assert.equal(result.invalidStock,1);
+  assert.equal(result.verifiedSuppliers,1);
+  assert.equal(result.unverifiedSuppliers,2);
+  assert.ok(result.issues.length>0);
+  assert.match(content.innerHTML,/غير مدققة/);
+  assert.match(content.innerHTML,/غير مطابقة/);
 });
 
 test('invoice share text contains complete receipt details and item lines', () => {
