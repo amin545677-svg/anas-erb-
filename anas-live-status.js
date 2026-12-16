@@ -1263,7 +1263,7 @@
     if(!Array.isArray(data.bankMovements))issues.push('دفتر حركات البنك غير متاح');
     if(!Array.isArray(data.bankAccounts))issues.push('أرصدة الحسابات البنكية الافتتاحية غير مثبتة');
     if(!Array.isArray(data.fixedAssets))issues.push('سجل الأصول الثابتة غير متاح');
-    if(!Array.isArray(data.truckTrips)&&!data.anasFleetState)issues.push('قيمة الشاحنات والعهد غير مثبتة محاسبياً');
+    issues.push('قيمة الشاحنات والعهد غير مثبتة محاسبياً؛ سجل الرحلات لا يعادل سجل أصول وتقييم مستقل');
     if(invalidCapital)issues.push(invalidCapital+' حركة رأس مال ذات مبلغ غير صالح');
     const rows=[
       ['النقدية بالصندوق',validCash?fmt(cash):'غير متاح','AppData.caisseBalance'],
