@@ -1215,9 +1215,9 @@
     const customerMovements=Array.isArray(data.clientMovements)?data.clientMovements:[];
     const customerInvoices=Array.isArray(data.invoices)?data.invoices:[];
     for(const c of (Array.isArray(data.customers)?data.customers:[])){
-      const id=String(c&&c.id??'');
-      const hasLedger=customerMovements.some(m=>String(m&&m.clientId??'')===id);
-      const hasInvoice=customerInvoices.some(inv=>String(inv&&(inv.customerId??inv.clientId??inv.customer?.id??inv.client?.id)??'')===id);
+      const id=String((c&&c.id)??'');
+      const hasLedger=customerMovements.some(m=>String((m&&m.clientId)??'')===id);
+      const hasInvoice=customerInvoices.some(inv=>String((inv&&(inv.customerId??inv.clientId??inv.customer?.id??inv.client?.id))??'')===id);
       const debt=moneyCents(c&&c.debt);
       if(debt!==null&&debt>0n&&!hasLedger&&!hasInvoice)unverifiedLegacyCustomers++;
     }
