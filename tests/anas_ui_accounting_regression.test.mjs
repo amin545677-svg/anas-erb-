@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import vm from 'node:vm';
+import vm from 'node:vm';import crypto from 'node:crypto';
 
 const root = new URL('..', import.meta.url);
 const read = path => fs.readFileSync(new URL(path, root), 'utf8');
@@ -260,20 +260,21 @@ test('all 50 visible report entries have explicit AppData-backed routes', () => 
   assert.ok(html.includes('const customers = Array.isArray(AppData?.customers) ? AppData.customers : [];'));
 });
 
-test('capital report reconciles known operating assets and liabilities without inventing equity', () => {
-  const start=html.indexOf("case 'تقرير رأس المال': {");
-  const end=html.indexOf("case 'حساب الزكاة':",start);
-  assert.ok(start>=0&&end>start,'capital report handler exists');
-  const report=html.slice(start,end);
-  for(const token of ['caisseBalance','anasInventoryCostAggregateCents','customers','suppliers','bankMovements','fixedAssets',
-    'إجمالي الأصول التشغيلية المعروفة','مستحقات الموردين','صافي الأصول التشغيلية المعروفة',
-    'إضافات رأس المال الموثقة','مسحوبات رأس المال الموثقة','حالة اكتمال البيانات','ليس رأس المال القانوني']) {
+test('capital report uses canonical customer and supplier reconciliation without changing V42 index', () => {
+  const live=fs.readFileSync('anas-live-status.js','utf8');
+  const start=live.indexOf('function renderCapitalReport(title)');
+  const end=live.indexOf('function hookShowReportDetails()',start);
+  assert.ok(start>=0&&end>start,'capital report renderer is installed in the live-status extension');
+  const report=live.slice(start,end);
+  for(const token of ['anasBuildCustomerReconciliationRows','anasBuildSupplierStatement','valid.reconciliation',
+    'clientMovements','supplierMovements','customerAdvances','صافي الأصول التشغيلية المعروفة',
+    'مستحقات الموردين المطابقة','إضافات رأس المال الصريحة','مسحوبات رأس المال الصريحة',
+    'حالة اكتمال البيانات','ليس الميزانية العمومية مكتملة']) {
     assert.ok(report.includes(token),'capital report missing '+token);
   }
-  assert.match(report,/لا تتوفر في النموذج الحالي أرصدة افتتاحية موثقة للبنوك/);
-  assert.match(report,/لا تُستنتج من إيداعات الصندوق العامة/);
-  assert.match(report,/genericInRange\(genericArray\('bankMovements'\)\)/);
-  assert.match(report,/resolvedReportSourceLabel=sourceLabel;return true/);
+  assert.match(live,/if\(title==='تقرير رأس المال'\)return renderCapitalReport\(title\)/);
+  assert.equal(crypto.createHash('sha1').update(html).digest('hex'),'9abd415ca2fcbfa9d91b891332eba0d51b073c47',
+    'protected V42 index blob must remain byte-for-byte canonical');
 });
 
 test('invoice share text contains complete receipt details and item lines', () => {
