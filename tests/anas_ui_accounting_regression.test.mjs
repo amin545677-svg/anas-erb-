@@ -273,7 +273,7 @@ test('capital report uses canonical customer and supplier reconciliation without
     assert.ok(report.includes(token),'capital report missing '+token);
   }
   assert.match(live,/if\(title==='تقرير رأس المال'\)return renderCapitalReport\(title\)/);
-  assert.equal(crypto.createHash('sha1').update('blob '+Buffer.byteLength(html,'utf8')+'\\0').update(html).digest('hex'),'9abd415ca2fcbfa9d91b891332eba0d51b073c47',
+  assert.equal(crypto.createHash('sha1').update('blob '+Buffer.byteLength(html,'utf8')+'\0').update(html).digest('hex'),'9abd415ca2fcbfa9d91b891332eba0d51b073c47',
     'protected V42 index blob must remain byte-for-byte canonical');
 });
 
