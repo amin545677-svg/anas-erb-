@@ -1204,34 +1204,48 @@
     }
     const cash=moneyCents(data.caisseBalance);
     const customerRows=typeof g.anasBuildCustomerReconciliationRows==='function'
-      ?g.anasBuildCustomerReconciliationRows(data,{from:'',to:''}):null;
-    let receivables=0n,customerAdvances=0n,invalidCustomers=0,unverifiedLegacyCustomers=0;
+      ?g.anasBuildCustomerReconciliationRows(data,{from:'',to:''},g.reportParseDate):null;
+    const customers=Array.isArray(data.customers)?data.customers:[];
+    const customerById=new Map(customers.map(c=>[String((c&&c.id)??''),c]));
+    let receivables=0n,customerAdvances=0n,invalidCustomers=0;
+    let unverifiedLegacyReceivables=0n,unverifiedLegacyCredits=0n,unverifiedLegacyCustomers=0;
+    for(const customer of customers){
+      if(customer&&customer.ledgerVersion===2)continue;
+      const debt=moneyCents(customer&&customer.debt);
+      unverifiedLegacyCustomers++;
+      if(debt===null){invalidCustomers++;continue;}
+      if(debt>0n)unverifiedLegacyReceivables+=debt;
+      else if(debt<0n)unverifiedLegacyCredits+=-debt;
+    }
     if(Array.isArray(customerRows)){
       for(const row of customerRows){
+        const customer=customerById.get(String(row.customerId??''));
+        if(!customer||customer.ledgerVersion!==2)continue;
         if(row.invalidRows||row.missingDateRows)invalidCustomers+=(row.invalidRows||0)+(row.missingDateRows||0);
         const balance=row.closingBalanceCents;
         if(typeof balance!=='bigint'){invalidCustomers++;continue;}
         if(balance>0n)receivables+=balance;else if(balance<0n)customerAdvances+=-balance;
       }
     }else invalidCustomers++;
-    const customerMovements=Array.isArray(data.clientMovements)?data.clientMovements:[];
-    const customerInvoices=Array.isArray(data.invoices)?data.invoices:[];
-    for(const c of (Array.isArray(data.customers)?data.customers:[])){
-      const id=String((c&&c.id)??'');
-      const hasLedger=customerMovements.some(m=>String((m&&m.clientId)??'')===id);
-      const hasInvoice=customerInvoices.some(inv=>String((inv&&(inv.customerId??inv.clientId??inv.customer?.id??inv.client?.id))??'')===id);
-      const debt=moneyCents(c&&c.debt);
-      if(debt!==null&&debt>0n&&!hasLedger&&!hasInvoice)unverifiedLegacyCustomers++;
-    }
     const suppliers=Array.isArray(data.suppliers)?data.suppliers:[];
     let payables=0n,verifiedSuppliers=0,unverifiedSuppliers=0;
+    let unverifiedSupplierPayables=0n,unverifiedSupplierAdvances=0n;
     if(typeof g.anasBuildSupplierStatement==='function'){
       for(const supplier of suppliers){
         try{
           const result=g.anasBuildSupplierStatement(supplier.id,suppliers,Array.isArray(data.supplierMovements)?data.supplierMovements:[]);
           if(result&&result.valid&&result.valid.reconciliation===true&&typeof result.balanceCentimes==='number'&&Number.isSafeInteger(result.balanceCentimes)){
             payables+=BigInt(result.balanceCentimes);verifiedSuppliers++;
-          }else unverifiedSuppliers++;
+          }else{
+            unverifiedSuppliers++;
+            if(result&&result.valid&&result.valid.balance===true&&Number.isSafeInteger(result.balanceCentimes)){
+              const balance=BigInt(result.balanceCentimes);
+              if(balance>0n)unverifiedSupplierPayables+=balance;
+              else if(balance<0n)unverifiedSupplierAdvances+=-balance;
+            }else if(result&&result.valid&&result.valid.ledger===true&&Number.isSafeInteger(result.expectedBalanceCentimes)&&result.expectedBalanceCentimes<0){
+              unverifiedSupplierAdvances+=-BigInt(result.expectedBalanceCentimes);
+            }
+          }
         }catch(_){unverifiedSuppliers++;}
       }
     }else unverifiedSuppliers=suppliers.length||1;
@@ -1239,15 +1253,22 @@
     const capitalMoves=[
       ...(Array.isArray(data.cashMovements)?data.cashMovements:[]).map(m=>({...m,__source:'الصندوق'})),
       ...(Array.isArray(data.bankMovements)?data.bankMovements:[]).map(m=>({...m,__source:'البنك'}))
-    ].filter(m=>capitalPattern.test(String(m.referenceType||m.type||m.description||m.note||'')));
+    ].filter(m=>capitalPattern.test([m.referenceType,m.type,m.direction,m.description,m.note,m.category].filter(Boolean).join(' ')));
     const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to);
     const inPeriod=capitalMoves.filter(m=>{const day=reportRecordDate(m);return day&&(!from||day>=from)&&(!to||day<=to);});
+    const centsField=value=>{
+      if(typeof value==='bigint')return value;
+      const raw=String(value??'').trim();
+      if(!/^[+-]?\\d+$/.test(raw))return null;
+      try{return BigInt(raw);}catch(_){return null;}
+    };
     let contributions=0n,withdrawals=0n,invalidCapital=0;
     const movementRows=inPeriod.map(m=>{
-      const amount=moneyCents(m.amountCentimes??m.amount_cents??m.amount);
+      const amount=m.amountCentimes!==undefined&&m.amountCentimes!==null?centsField(m.amountCentimes):
+        m.amount_cents!==undefined&&m.amount_cents!==null?centsField(m.amount_cents):moneyCents(m.amount);
       if(amount===null||amount<0n){invalidCapital++;return[reportRecordDate(m),m.__source,m.type||m.referenceType||'—',m.referenceId||m.id||'—','مبلغ غير صالح'];}
-      const kind=String(m.direction||m.type||m.referenceType||'').toLowerCase();
-      if(/withdraw|سحب|مسحوب|debit/.test(kind))withdrawals+=amount;else contributions+=amount;
+      const kind=[m.direction,m.type,m.referenceType,m.description,m.note].filter(Boolean).join(' ').toLowerCase();
+      if(/withdraw|سحب|مسحوب|debit|subtract|expense/.test(kind))withdrawals+=amount;else contributions+=amount;
       return[reportRecordDate(m),m.__source,m.type||m.referenceType||'—',m.referenceId||m.id||'—',fmt(amount)];
     });
     const validCash=cash!==null&&cash>=0n;
@@ -1258,7 +1279,8 @@
     if(!validCash)issues.push('رصيد الصندوق غير صالح أو غير مسجل');
     if(invalidStock)issues.push('تكلفة/كمية '+invalidStock+' صنف غير صالحة');
     if(invalidCustomers)issues.push('توجد '+invalidCustomers+' سجلات أو حركات عملاء تحتاج مراجعة');
-    if(unverifiedLegacyCustomers)issues.push('ديون '+unverifiedLegacyCustomers+' عميل قديم غير مرتبطة بدفتر أو فاتورة موثقة');
+    if(unverifiedLegacyCustomers)issues.push('أرصدة '+unverifiedLegacyCustomers+' عميل قديم مأخوذة من الملخص فقط وغير مدققة دفترّياً');
+    if(unverifiedSupplierPayables||unverifiedSupplierAdvances)issues.push('توجد أرصدة موردين غير مطابقة مستبعدة من الإجمالي المعتمد');
     if(unverifiedSuppliers)issues.push('أرصدة '+unverifiedSuppliers+' مورد غير مطابقة لدفتر المورد');
     if(!Array.isArray(data.bankMovements))issues.push('دفتر حركات البنك غير متاح');
     if(!Array.isArray(data.bankAccounts))issues.push('أرصدة الحسابات البنكية الافتتاحية غير مثبتة');
@@ -1269,9 +1291,13 @@
       ['النقدية بالصندوق',validCash?fmt(cash):'غير متاح','AppData.caisseBalance'],
       ['المخزون بسعر الشراء',fmt(stockCents),invalidStock?'قيمة جزئية؛ توجد أصناف مستبعدة':'كمية المخزون × تكلفة الشراء'],
       ['ذمم العملاء المدينة المطابقة',fmt(receivables),'دفتر العملاء: الأرصدة الختامية بعد الفواتير والقبوض والمرتجعات'],
-      ['سلف/أرصدة دائنة للعملاء',fmt(customerAdvances),'مفصولة عن الذمم المدينة وتُعامل كالتزام محتمل'],
+      ['سلف/أرصدة دائنة للعملاء المطابقة',fmt(customerAdvances),'من دفتر العملاء V2 فقط؛ التزام تشغيلي'],
+      ['ديون العملاء القديمة غير المدققة',fmt(unverifiedLegacyReceivables),'من customers.debt فقط؛ لا تدخل في إجمالي الأصول المطابقة'],
+      ['أرصدة العملاء الدائنة القديمة غير المدققة',fmt(unverifiedLegacyCredits),'من customers.debt فقط؛ لا تدخل في إجمالي الالتزامات المطابقة'],
       ['إجمالي الأصول التشغيلية المعروفة',fmt(knownAssets),'الصندوق + المخزون + الذمم المدينة المطابقة فقط'],
       ['مستحقات الموردين المطابقة',fmt(payables),'فقط الموردون الذين اجتازوا مطابقة دفتر المورد'],
+      ['مستحقات موردين غير مطابقة',fmt(unverifiedSupplierPayables),'قيمة الملخص غير المطابق؛ مستبعدة من الإجمالي'],
+      ['سلف موردين غير مطابقة',fmt(unverifiedSupplierAdvances),'قيمة غير مطابقة/متوقعة؛ مستبعدة من إجمالي الأصول'],
       ['صافي الالتزامات المعروفة',fmt(knownLiabilities),'مستحقات الموردين المطابقة + أرصدة العملاء الدائنة'],
       ['صافي الأصول التشغيلية المعروفة',fmt(knownNet),'الأصول التشغيلية المعروفة − الالتزامات المعروفة؛ ليس حقوق الملكية النهائية'],
       ['إضافات رأس المال الصريحة ضمن الفترة',fmt(contributions),'حركات موسومة صراحة كرأس مال/مساهمة مالك فقط'],
