@@ -269,7 +269,7 @@ test('capital report uses canonical customer and supplier reconciliation without
   for(const token of ['anasBuildCustomerReconciliationRows','anasBuildSupplierStatement','valid.reconciliation',
     'clientMovements','supplierMovements','customerAdvances','صافي الأصول التشغيلية المعروفة',
     'مستحقات الموردين المطابقة','إضافات رأس المال الصريحة','مسحوبات رأس المال الصريحة',
-    'حالة اكتمال البيانات','ليس الميزانية العمومية مكتملة']) {
+    'حالة اكتمال البيانات','ليس ميزانية عمومية مكتملة']) {
     assert.ok(report.includes(token),'capital report missing '+token);
   }
   assert.match(live,/if\(title==='تقرير رأس المال'\)return renderCapitalReport\(title\)/);
