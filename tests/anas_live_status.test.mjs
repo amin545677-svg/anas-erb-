@@ -177,6 +177,31 @@ test('store movement KPIs use the saved invoice and canonical caisseBalance fiel
   assert.equal(result.metrics[0][1], 1550); assert.equal(result.metrics[1][1], 1550); assert.equal(result.metrics[5][1], 206090);
 });
 
+test('store movement report includes dated sales, purchases, expenses and posted sales returns once', () => {
+  const h = harness({ value: {} }, {});
+  const result = h.window.anasBuildStoreMovementMetrics({
+    invoices: [
+      { id: 'INV-1', date: '2026-11-24', total: '100.00', paid: '40.00', remaining: '60.00' },
+      { id: 'INV-DRAFT', date: '2026-11-24', total: '900.00', status: 'DRAFT' },
+      { id: 'INV-OLD', date: '2026-11-23', total: '500.00' }
+    ],
+    purchases: [{ id: 'PUR-1', date: '2026-11-24', total: '25.50', supplierName: 'Supplier A' }],
+    expenses: [{ id: 'EXP-1', date: '2026-11-24', amt: '5.25', desc: 'Delivery' }],
+    returns: [
+      { returnId: 'RET-1', date: '2026-11-24', total: '10.00', status: 'POSTED', returnType: 'SALE_RETURN', originalInvoiceType: 'sales_invoice' },
+      { returnId: 'RET-DRAFT', date: '2026-11-24', total: '99.00', status: 'DRAFT', returnType: 'SALE_RETURN', originalInvoiceType: 'sales_invoice' },
+      { returnId: 'RET-PUR', date: '2026-11-24', total: '88.00', status: 'POSTED', returnType: 'PURCHASE_RETURN', originalInvoiceType: 'purchase_invoice' }
+    ]
+  }, { from: '2026-11-24', to: '2026-11-24' });
+  assert.deepEqual(result.movements.map(row => row.type), ['مبيعات', 'مشتريات', 'مصروفات', 'مرتجعات مبيعات']);
+  assert.deepEqual(result.movements.map(row => row.reference), ['INV-1', 'PUR-1', 'EXP-1', 'RET-1']);
+  assert.deepEqual(result.movements.map(row => row.amount), [100, 25.5, 5.25, 10]);
+  assert.deepEqual(result.movements.map(row => row.flow), ['داخل', 'خارج', 'خارج', 'خارج']);
+  assert.ok(result.movements.every(row => row.date === '2026-11-24'));
+  assert.match(source, /buildReportExportCsv\(movementHeaders,movementExportRows\)/);
+  assert.match(source, /لا توجد حركات مطابقة للفترة المحددة/);
+});
+
 test('report range hook restores invoices on an inclusive last-seven-days boundary', () => {
   const h = harness({ value: {} }, {});
   h.window.getReportRange = () => ({ from: '2026-11-18', to: '2026-11-24' });

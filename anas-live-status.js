@@ -591,7 +591,19 @@
     const balanceCents=explicitBalance!==undefined
       ? amountCents({value:explicitBalance},['value'])
       : null;
-    return{sales,purchases,expenses,metrics:[
+    const makeMovement=(row,type,flow,amountKeys,referenceKeys,descriptionKeys)=>{
+      const cents=amountCents(row,amountKeys);
+      const reference=referenceKeys.map(key=>row&&row[key]).find(value=>value!==undefined&&value!==null&&String(value).trim()!=='');
+      const description=descriptionKeys.map(key=>row&&row[key]).find(value=>value!==undefined&&value!==null&&String(value).trim()!=='');
+      return{date:reportRecordDate(row)||'',type,flow,reference:reference==null?'':String(reference),description:description==null?'':String(description),amount:cents===undefined||cents===null?null:currency(cents)};
+    };
+    const movements=[
+      ...sales.map(row=>makeMovement(row,'مبيعات','داخل',['total','grandTotal','amount'],['id','invoiceId','number'],['customerName','customer','clientName'])),
+      ...purchases.map(row=>makeMovement(row,'مشتريات','خارج',['total','grandTotal','amount'],['id','invoiceId','number'],['supplierName','supplier','vendorName'])),
+      ...expenses.map(row=>makeMovement(row,'مصروفات','خارج',['amt','amount','total','value'],['id','expenseId','movementId'],['desc','description','account','accountName'])),
+      ...returns.map(row=>makeMovement(row,'مرتجعات مبيعات','خارج',['total','returnTotal','refundAmount','amount'],['returnId','id','referenceId'],['customerName','customer','reason','description']))
+    ].sort((a,b)=>a.date&&b.date?a.date.localeCompare(b.date):a.date?-1:b.date?1:0);
+    return{sales,purchases,expenses,returns,movements,metrics:[
       ['صافي المبيعات',currency(netSalesCents)],['المدفوع عند البيع',currency(cashCents)],['المتبقي حالياً على فواتير الفترة',currency(creditCents)],
       ['المشتريات',currency(purchaseCents)],['المصروفات',currency(expenseCents)],['الرصيد الحالي للصندوق',currency(balanceCents)]
     ]};
@@ -778,24 +790,23 @@
     if(typeof g.applyReportDateRange==='function'&&!g.applyReportDateRange())return false;
     const data=g.AppData||{},range=typeof g.getReportRange==='function'?g.getReportRange():{from:'',to:''};
     const summary=buildStoreMovementMetrics(data,range);
-    const {sales,purchases,expenses,metrics}=summary;
-    const val=(r,keys)=>{for(const k of keys){if(!r||!Object.prototype.hasOwnProperty.call(r,k)||r[k]===undefined||r[k]===null||r[k]==='')continue;const cents=typeof g.anasProfitMoneyToCents==='function'?g.anasProfitMoneyToCents(r[k]):null;if(typeof cents==='bigint')return Number(cents)/100;if(typeof cents==='number'&&Number.isSafeInteger(cents))return cents/100;return null;}return null;};
+    const {metrics,movements}=summary;
     const fmt=n=>Number.isFinite(n)?n.toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' د.ج':'غير صالح';
     const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     const title=g.document.getElementById('customReportTitle'),content=g.document.getElementById('customReportContent'),modal=g.document.getElementById('customReportModal');
     if(!title||!content||!modal)return false;
     const max=Math.max(1,...metrics.filter(m=>Number.isFinite(m[1])).map(m=>Math.abs(m[1])));
     const chart=chartMode?'<svg viewBox="0 0 640 220" role="img" aria-label="مخطط حركة المتجر" style="width:100%;height:auto"><line x1="18" y1="178" x2="622" y2="178" stroke="#94a3b8"/>'+metrics.map((m,i)=>{const valid=Number.isFinite(m[1]),h=valid?Math.max(3,Math.abs(m[1])/max*132):3,x=32+i*99;return '<rect x="'+x+'" y="'+(176-h)+'" width="54" height="'+h+'" rx="5" fill="'+(valid?'#1d4ed8':'#dc2626')+'"/><text x="'+(x+27)+'" y="202" text-anchor="middle" font-size="10" fill="currentColor">'+esc(valid?m[0]:m[0]+' (غير صالح)')+'</text>';}).join('')+'</svg>':'';
-    const invoices=sales.map(r=>{const total=val(r,['total','grandTotal','amount']),paid=val(r,['cashPaid','cash','paid','paidAmount']),due=val(r,['debt','remaining','remainingAmount','due']);return[r.id||r.invoiceId||'',reportRecordDate(r)||'',total===null?'غير صالح':total,paid===null?'غير صالح':paid,due===null?'غير صالح':Math.max(0,due)];});
-    const table='<div style="overflow:auto"><table style="width:100%;min-width:520px;border-collapse:collapse"><thead><tr>'+['رقم الفاتورة','التاريخ','الإجمالي','المدفوع عند البيع','المتبقي'].map(x=>'<th style="padding:8px;background:#e2e8f0;color:#0f172a">'+x+'</th>').join('')+'</tr></thead><tbody>'+invoices.map(row=>'<tr>'+row.map(x=>'<td style="padding:7px;border-bottom:1px solid #cbd5e1">'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+    const movementHeaders=['التاريخ','نوع الحركة','المرجع','الطرف / البيان','اتجاه الحركة','المبلغ'];
+    const movementExportRows=movements.map(row=>[row.date,row.type,row.reference,row.description,row.flow,row.amount===null?'غير صالح':row.amount]);
+    const table='<div style="overflow:auto"><table style="width:100%;min-width:680px;border-collapse:collapse"><thead><tr>'+movementHeaders.map(x=>'<th style="padding:8px;background:#e2e8f0;color:#0f172a">'+x+'</th>').join('')+'</tr></thead><tbody>'+(movementExportRows.length?movementExportRows.map(row=>'<tr>'+row.map((value,index)=>'<td style="padding:7px;border-bottom:1px solid #cbd5e1;white-space:nowrap">'+esc(index===5&&value!=='غير صالح'?fmt(value):value)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="6" style="padding:16px;text-align:center;color:#64748b">لا توجد حركات مطابقة للفترة المحددة.</td></tr>')+'</tbody></table></div>';
     title.textContent=chartMode?'حركة المتجر - رسم بياني':'حركة المتجر';
     content.innerHTML='<div class="anas-store-movement-report"><div class="anas-store-movement-kpis">'+metrics.map(m=>'<div class="anas-store-kpi"><span>'+m[0]+'</span><strong>'+fmt(m[1])+'</strong></div>').join('')+'</div>'+chart+table+'<div class="anas-store-report-actions"><button type="button" data-store-print>طباعة التقرير</button><button type="button" data-store-csv>تصدير CSV</button></div></div>';
     modal.classList.add('active');
     content.querySelector('[data-store-print]').addEventListener('click',()=>{const w=g.open('','_blank');if(!w)return;w.document.write('<!doctype html><html dir="rtl"><meta charset="utf-8"><body>'+content.innerHTML+'</body></html>');w.document.close();w.print();});
-    const storeCsvHeaders=['رقم الفاتورة','التاريخ','الإجمالي','المدفوع عند البيع','المتبقي'];
     content.querySelector('[data-store-csv]').addEventListener('click',()=>{
       if(typeof g.Blob!=='function'||!g.URL||typeof g.URL.createObjectURL!=='function')return;
-      const csv=buildReportExportCsv(storeCsvHeaders,invoices);
+      const csv=buildReportExportCsv(movementHeaders,movementExportRows);
       const url=g.URL.createObjectURL(new g.Blob([csv],{type:'text/csv;charset=utf-8'}));
       const a=g.document.createElement('a');a.href=url;a.download='store-movement-report.csv';a.click();
       const revoke=()=>g.URL.revokeObjectURL(url);if(typeof g.setTimeout==='function')g.setTimeout(revoke,1000);else revoke();
