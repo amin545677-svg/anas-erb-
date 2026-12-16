@@ -10369,13 +10369,70 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                         headers=['طريقة الدفع','عدد الحركات','الإجمالي','مبالغ غير صالحة'];
                         rows=genericGroupTotals(sourceRows,m=>m.paymentMethod||m.method||m.channel||'نقدي/غير محدد',genericMoneyCents);
                         break;
-                    case 'تقرير رأس المال':
-                        sourceRows=[...genericInRange(genericArray('cashMovements')),...genericInRange(genericArray('bankMovements'))].filter(m=>String(m.referenceType||'').toLowerCase().includes('capital')||String(m.description||m.note||'').includes('رأس المال'));
-                        sourceLabel='AppData.cashMovements / AppData.bankMovements';
-                        headers=['التاريخ','المصدر','المرجع','البيان','المبلغ'];
-                        rows=sourceRows.map(m=>[genericDate(m),m.referenceType||m.type||'—',m.referenceId||m.id||'—',m.description||m.note||'—',genericFmtCents(genericMoneyCents(m))]);
-                        emptyText='لا توجد حركات موثقة تحمل مرجع رأس المال أو وصفه؛ لم تُصنّف إضافات الصندوق العامة كرأس مال تلقائياً.';
-                        break;
+                    case 'تقرير رأس المال': {
+                        // A balance-sheet snapshot is not the same as a filtered list of movements.
+                        // Use only explicit, currently supported balances; never infer missing opening balances.
+                        const capitalCash=anasPurchaseToCents(AppData?.caisseBalance);
+                        const stockValue=anasInventoryCostAggregateCents(products);
+                        const partyBalance=(party,key)=> {
+                            let total=0n,invalid=0;
+                            for(const record of party){
+                                const raw=record?.[key]??0;
+                                const cents=anasPurchaseToCents(raw);
+                                if(!Number.isSafeInteger(cents)||cents<0){invalid++;continue;}
+                                total+=BigInt(cents);
+                            }
+                            return {total,invalid};
+                        };
+                        const receivables=partyBalance(customers,'debt');
+                        const payables=partyBalance(suppliers,'balance');
+                        const capitalMovements=[...genericInRange(genericArray('cashMovements')).map(m=>({...m,__capitalSource:'الصندوق'})),
+                            ...genericInRange(genericArray('bankMovements')).map(m=>({...m,__capitalSource:'البنك'}))]
+                            .filter(m=>/capital|owner_contribution|owner_withdrawal|رأس المال|رأس مال|مساهمة المالك|مسحوبات المالك/i
+                                .test(String(m.referenceType||m.type||m.description||m.note||'')));
+                        const movementAmount=m=>genericMoneyCents(m);
+                        let contributions=0n,withdrawals=0n,invalidCapitalMovements=0;
+                        const movementRowsForCapital=capitalMovements.map(m=>{
+                            const amount=movementAmount(m);
+                            if(amount===null||amount<0n){invalidCapitalMovements++;return [genericDate(m),m.__capitalSource,m.referenceType||m.type||'—',m.referenceId||m.id||'—',m.description||m.note||'—','غير صالح'];}
+                            const kind=String(m.direction||m.type||m.referenceType||'').toLowerCase();
+                            const isWithdrawal=/withdraw|سحب|مسحوب|debit/.test(kind);
+                            if(isWithdrawal)withdrawals+=amount;else contributions+=amount;
+                            return [genericDate(m),m.__capitalSource,m.referenceType||m.type||'—',m.referenceId||m.id||'—',m.description||m.note||'—',genericFmtCents(amount)];
+                        });
+                        const validCash=Number.isSafeInteger(capitalCash)&&capitalCash>=0;
+                        const knownAssets=(validCash?BigInt(capitalCash):0n)+BigInt(stockValue.totalCentimes)+receivables.total;
+                        const knownLiabilities=payables.total;
+                        const knownNet=knownAssets-knownLiabilities;
+                        const completenessIssues=[];
+                        if(!validCash)completenessIssues.push('رصيد الصندوق غير صالح أو غير مسجل');
+                        if(stockValue.invalidRecords)completenessIssues.push('تكلفة/كمية '+stockValue.invalidRecords+' صنف غير مكتملة');
+                        if(receivables.invalid)completenessIssues.push('أرصدة '+receivables.invalid+' عميل غير صالحة');
+                        if(payables.invalid)completenessIssues.push('أرصدة '+payables.invalid+' مورد غير صالحة');
+                        if(!Array.isArray(AppData?.bankMovements))completenessIssues.push('دفتر حركات البنك غير متاح؛ أرصدة البنوك لا يمكن إثباتها');
+                        if(!Array.isArray(AppData?.fixedAssets))completenessIssues.push('سجل الأصول الثابتة غير متاح');
+                        if(!Array.isArray(AppData?.truckTrips))completenessIssues.push('بيانات الشاحنات/العهد لا تكفي لتقييم الأصول والالتزامات');
+                        if(invalidCapitalMovements)completenessIssues.push(invalidCapitalMovements+' حركة رأس مال ذات مبلغ غير صالح');
+                        sourceRows=[...capitalMovements,...products,...customers,...suppliers];
+                        sourceLabel='AppData.caisseBalance + products + customers.debt + suppliers.balance + cashMovements + bankMovements';
+                        headers=['المؤشر المالي','القيمة','مصدر الاحتساب / حدود البيانات'];
+                        rows=[
+                            ['النقدية بالصندوق',validCash?genericFmtCents(BigInt(capitalCash)):'غير متاح','الرصيد الحالي المسجل في caisseBalance'],
+                            ['قيمة المخزون بسعر الشراء',genericFmtCents(BigInt(stockValue.totalCentimes)),stockValue.invalidRecords?'قيمة جزئية؛ توجد أصناف ناقصة التكلفة/الكمية':'من كمية المخزون × تكلفة الشراء'],
+                            ['ديون العملاء المستحقة',genericFmtCents(receivables.total),receivables.invalid?'قيمة جزئية؛ توجد أرصدة غير صالحة':'الأرصدة الحالية المسجلة للعملاء'],
+                            ['إجمالي الأصول التشغيلية المعروفة',genericFmtCents(knownAssets),'الصندوق + المخزون + ديون العملاء فقط؛ لا يشمل البنك أو الأصول الثابتة غير المثبتة'],
+                            ['مستحقات الموردين',genericFmtCents(payables.total),payables.invalid?'قيمة جزئية؛ توجد أرصدة غير صالحة':'الالتزامات الحالية المسجلة للموردين'],
+                            ['صافي الأصول التشغيلية المعروفة',genericFmtCents(knownNet),'الأصول التشغيلية المعروفة − مستحقات الموردين؛ ليس قيمة حقوق الملكية النهائية'],
+                            ['إضافات رأس المال الموثقة',genericFmtCents(contributions),'حركات صريحة فقط؛ لا تُستنتج من إيداعات الصندوق العامة'],
+                            ['مسحوبات رأس المال الموثقة',genericFmtCents(withdrawals),'حركات صريحة فقط؛ لا تُستنتج من مصروفات المتجر']
+                        ];
+                        content.innerHTML='<p role="status" style="padding:10px;border:1px solid var(--mp-border,#cbd5e1);border-radius:9px;color:var(--mp-text,#172033);background:var(--mp-card-bg,#fff)"><strong>تنبيه محاسبي:</strong> صافي الأصول التشغيلية المعروفة ليس رأس المال القانوني ولا حقوق الملكية النهائية. لا تتوفر في النموذج الحالي أرصدة افتتاحية موثقة للبنوك ولا سجل مكتمل للأصول الثابتة والالتزامات الأخرى؛ لذلك لا يجوز عرض إجمالي نهائي مضلل.</p>'+
+                            '<div style="margin:8px 0;padding:10px;border:1px solid var(--mp-border,#cbd5e1);border-radius:9px;color:var(--mp-text,#172033)"><strong>حالة اكتمال البيانات:</strong> '+(completenessIssues.length?'<span style="color:#b45309">غير مكتمل — '+esc(completenessIssues.join('؛ '))+'</span>':'<span style="color:#15803d">المصادر الأساسية المتاحة سليمة؛ ما زالت الأصول/البنوك تخضع لحدود التسجيل الموضحة</span>')+'</div>'+
+                            renderQueryTable(headers,rows,'لا تتوفر بيانات كافية لبناء ملخص رأس المال.')+
+                            '<h4 style="margin:14px 0 7px;color:var(--mp-text,#172033)">حركات رأس المال الموثقة ضمن الفترة</h4>'+
+                            renderQueryTable(['التاريخ','المصدر','نوع الحركة','المرجع','البيان','المبلغ'],movementRowsForCapital,'لا توجد إضافات أو مسحوبات موثقة صراحة ضمن الفترة المحددة.');
+                        resolvedReportAuditRows=null;resolvedReportSourceLabel=sourceLabel;return true;
+                    }
                     case 'حساب الزكاة': {
                         const stock=anasInventoryCostAggregateCents(products);
                         const cash=anasPurchaseToCents(AppData.caisseBalance);
