@@ -591,11 +591,21 @@
     const balanceCents=explicitBalance!==undefined
       ? amountCents({value:explicitBalance},['value'])
       : null;
+    const recordDate=row=>{
+      if(typeof g.anasGetReportRecordDate==='function')return g.anasGetReportRecordDate(row)||'';
+      if(!row||typeof row!=='object')return'';
+      for(const key of ['date','invoiceDate','createdAt','timestamp','time','day','created_at','invoice_date','updatedAt','updated_at']){
+        const value=row[key];if(value===undefined||value===null||value==='')continue;
+        if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.getFullYear()+'-'+String(value.getMonth()+1).padStart(2,'0')+'-'+String(value.getDate()).padStart(2,'0');
+        const match=/^(\d{4}-\d{2}-\d{2})/.exec(String(value).trim());if(match)return match[1];
+      }
+      return'';
+    };
     const makeMovement=(row,type,flow,amountKeys,referenceKeys,descriptionKeys)=>{
       const cents=amountCents(row,amountKeys);
       const reference=referenceKeys.map(key=>row&&row[key]).find(value=>value!==undefined&&value!==null&&String(value).trim()!=='');
       const description=descriptionKeys.map(key=>row&&row[key]).find(value=>value!==undefined&&value!==null&&String(value).trim()!=='');
-      return{date:reportRecordDate(row)||'',type,flow,reference:reference==null?'':String(reference),description:description==null?'':String(description),amount:cents===undefined||cents===null?null:currency(cents)};
+      return{date:recordDate(row),type,flow,reference:reference==null?'':String(reference),description:description==null?'':String(description),amount:cents===undefined||cents===null?null:currency(cents)};
     };
     const movements=[
       ...sales.map(row=>makeMovement(row,'مبيعات','داخل',['total','grandTotal','amount'],['id','invoiceId','number'],['customerName','customer','clientName'])),
@@ -790,16 +800,21 @@
     if(typeof g.applyReportDateRange==='function'&&!g.applyReportDateRange())return false;
     const data=g.AppData||{},range=typeof g.getReportRange==='function'?g.getReportRange():{from:'',to:''};
     const summary=buildStoreMovementMetrics(data,range);
-    const {metrics,movements}=summary;
+    const {sales,metrics,movements}=summary;
+    const valueOf=(row,keys)=>{const cents=amountCents(row,keys);return cents===undefined||cents===null?null:currency(cents);};
     const fmt=n=>Number.isFinite(n)?n.toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' د.ج':'غير صالح';
     const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     const title=g.document.getElementById('customReportTitle'),content=g.document.getElementById('customReportContent'),modal=g.document.getElementById('customReportModal');
     if(!title||!content||!modal)return false;
     const max=Math.max(1,...metrics.filter(m=>Number.isFinite(m[1])).map(m=>Math.abs(m[1])));
     const chart=chartMode?'<svg viewBox="0 0 640 220" role="img" aria-label="مخطط حركة المتجر" style="width:100%;height:auto"><line x1="18" y1="178" x2="622" y2="178" stroke="#94a3b8"/>'+metrics.map((m,i)=>{const valid=Number.isFinite(m[1]),h=valid?Math.max(3,Math.abs(m[1])/max*132):3,x=32+i*99;return '<rect x="'+x+'" y="'+(176-h)+'" width="54" height="'+h+'" rx="5" fill="'+(valid?'#1d4ed8':'#dc2626')+'"/><text x="'+(x+27)+'" y="202" text-anchor="middle" font-size="10" fill="currentColor">'+esc(valid?m[0]:m[0]+' (غير صالح)')+'</text>';}).join('')+'</svg>':'';
+    const invoiceHeaders=['رقم الفاتورة','التاريخ','الإجمالي','المدفوع عند البيع','المتبقي'];
+    const invoices=sales.map(row=>[row.id||row.invoiceId||'',recordDate(row),valueOf(row,['total','grandTotal','amount']),valueOf(row,['cashPaid','cash','paid','paidAmount']),valueOf(row,['debt','remaining','remainingAmount','due'])]);
+    const invoiceTable='<h4>تفاصيل فواتير المبيعات</h4><div style="overflow:auto"><table style="width:100%;min-width:520px;border-collapse:collapse"><thead><tr>'+invoiceHeaders.map(x=>'<th style="padding:8px;background:#e2e8f0;color:#0f172a">'+x+'</th>').join('')+'</tr></thead><tbody>'+(invoices.length?invoices.map(row=>'<tr>'+row.map((value,index)=>'<td style="padding:7px;border-bottom:1px solid #cbd5e1">'+esc(index>1&&value!==null?fmt(value):value===null?'غير صالح':value)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5" style="padding:16px;text-align:center;color:#64748b">لا توجد فواتير مطابقة للفترة المحددة.</td></tr>')+'</tbody></table></div>';
     const movementHeaders=['التاريخ','نوع الحركة','المرجع','الطرف / البيان','اتجاه الحركة','المبلغ'];
     const movementExportRows=movements.map(row=>[row.date,row.type,row.reference,row.description,row.flow,row.amount===null?'غير صالح':row.amount]);
-    const table='<div style="overflow:auto"><table style="width:100%;min-width:680px;border-collapse:collapse"><thead><tr>'+movementHeaders.map(x=>'<th style="padding:8px;background:#e2e8f0;color:#0f172a">'+x+'</th>').join('')+'</tr></thead><tbody>'+(movementExportRows.length?movementExportRows.map(row=>'<tr>'+row.map((value,index)=>'<td style="padding:7px;border-bottom:1px solid #cbd5e1;white-space:nowrap">'+esc(index===5&&value!=='غير صالح'?fmt(value):value)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="6" style="padding:16px;text-align:center;color:#64748b">لا توجد حركات مطابقة للفترة المحددة.</td></tr>')+'</tbody></table></div>';
+    const movementTable='<h4>سجل جميع الحركات</h4><div style="overflow:auto"><table style="width:100%;min-width:680px;border-collapse:collapse"><thead><tr>'+movementHeaders.map(x=>'<th style="padding:8px;background:#e2e8f0;color:#0f172a">'+x+'</th>').join('')+'</tr></thead><tbody>'+(movementExportRows.length?movementExportRows.map(row=>'<tr>'+row.map((value,index)=>'<td style="padding:7px;border-bottom:1px solid #cbd5e1;white-space:nowrap">'+esc(index===5&&value!=='غير صالح'?fmt(value):value)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="6" style="padding:16px;text-align:center;color:#64748b">لا توجد حركات مطابقة للفترة المحددة.</td></tr>')+'</tbody></table></div>';
+    const table=invoiceTable+movementTable;
     title.textContent=chartMode?'حركة المتجر - رسم بياني':'حركة المتجر';
     content.innerHTML='<div class="anas-store-movement-report"><div class="anas-store-movement-kpis">'+metrics.map(m=>'<div class="anas-store-kpi"><span>'+m[0]+'</span><strong>'+fmt(m[1])+'</strong></div>').join('')+'</div>'+chart+table+'<div class="anas-store-report-actions"><button type="button" data-store-print>طباعة التقرير</button><button type="button" data-store-csv>تصدير CSV</button></div></div>';
     modal.classList.add('active');
@@ -1030,7 +1045,8 @@
   function filterMicroPosReportRows(rows, options = {}) {
     const source = Array.isArray(rows) ? rows : [];
     const period = ['today','7days','30days','all'].includes(options.period) ? options.period : 'all';
-    const bounds = microPosReportPeriodBounds(period, options.now instanceof Date ? options.now : new Date());
+    const suppliedNow = options.now && typeof options.now.getFullYear === 'function' && typeof options.now.getMonth === 'function' && typeof options.now.getDate === 'function' ? options.now : new Date();
+    const bounds = microPosReportPeriodBounds(period, suppliedNow);
     const approvedOnly = options.approvedOnly === true;
     const isApproved = typeof options.isApproved === 'function' ? options.isApproved : (()=>false);
     const getDate = typeof options.getDate === 'function' ? options.getDate : (()=>null);

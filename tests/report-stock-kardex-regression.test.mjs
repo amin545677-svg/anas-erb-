@@ -223,9 +223,9 @@ test('store movement CSV uses the shared UTF-8 BOM and CRLF export encoder',()=>
  const end=runtime.indexOf('function reportQuantityMicroUnits(',start);
  assert.ok(start>=0&&end>start,'store movement renderer must exist');
  const source=runtime.slice(start,end);
- assert.match(source,/buildReportExportCsv\(storeCsvHeaders,invoices\)/);
- const csv=reportWindow.anasBuildReportExportCsv(['رقم الفاتورة','التاريخ'],[['INV-1','2026-01-01'],['INV-2','2026-01-02']]);
- assert.equal(csv,'\uFEFF"رقم الفاتورة","التاريخ"\r\n"INV-1","2026-01-01"\r\n"INV-2","2026-01-02"');
+ assert.match(source,/buildReportExportCsv\(movementHeaders,movementExportRows\)/);
+ const csv=reportWindow.anasBuildReportExportCsv(['التاريخ','نوع الحركة','المرجع'],[['2026-01-01','مبيعات','INV-1'],['2026-01-02','مشتريات','PUR-2']]);
+ assert.equal(csv,'\uFEFF"التاريخ","نوع الحركة","المرجع"\r\n"2026-01-01","مبيعات","INV-1"\r\n"2026-01-02","مشتريات","PUR-2"');
 });
 test('customer, supplier and kardex reports expose print and CSV export actions',()=>{
  assert.match(runtime,/function installReportExportActions\(/);
