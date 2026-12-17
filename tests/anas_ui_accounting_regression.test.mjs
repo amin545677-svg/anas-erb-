@@ -649,7 +649,7 @@ test('staging sales report hook renders reconciled totals without mutating AppDa
   assert.match(content.innerHTML,/حقول المبالغ الضريبية والرسوم غير مسجلة/);
   assert.match(content.innerHTML,/فواتير V1/);
   assert.match(content.innerHTML,/invoiceLedgerVersion=1/);
-  assert.match(content.innerHTML,/105,00 د\\.ج/);
+  assert.match(content.innerHTML,/105,00 د\.ج/);
   assert.match(content.innerHTML,/المحصل على فواتير الفترة/);
   assert.match(content.innerHTML,/المتبقي بعد تسويات الفترة/);
   assert.match(content.innerHTML,/عميل اختبار/);
