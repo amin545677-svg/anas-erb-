@@ -434,3 +434,50 @@ test('capital report surfaces undated movements and applies bounded-period exclu
  assert.equal(allTime.undatedMovementRows.length,0);
  assert.ok(allTime.movementRows.some(row=>row[0]==='تاريخ غير متاح'));
 });
+
+
+test('sales reports reconcile invoice balances with later customer settlements and posted return debt reductions', () => {
+  const start=html.indexOf('function anasBuildSalesInvoiceSettlementSnapshot(');
+  const end=html.indexOf('function anasBuildSalesReportTotals(',start);
+  assert.ok(start>=0&&end>start,'sales settlement snapshot helper must exist');
+  const source=html.slice(start,end);
+  const context={};
+  vm.runInNewContext(source+';globalThis.build=anasBuildSalesInvoiceSettlementSnapshot;',context);
+  const invoice={id:'INV-SETTLE-1',total:'100.00',paid:'20.00',remaining:'80.00'};
+  const allocations=[
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-1',sourceMovementType:'customer_debt',amountCentimes:3000},
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-OTHER',sourceMovementType:'customer_debt',amountCentimes:5000},
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-1',sourceMovementType:'sales_invoice',amountCentimes:1000}
+  ];
+  const returns=[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SETTLE-1',debtReductionCentimes:1000}];
+  const result=context.build(invoice,allocations,returns);
+  assert.equal(result.valid,true);
+  assert.equal(result.collectedCentimes,5000);
+  assert.equal(result.outstandingCentimes,4000);
+  assert.equal(result.returnDebtReductionCentimes,1000);
+  assert.equal(result.status,'جزئي');
+  const settled=context.build(invoice,[...allocations,{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-1',sourceMovementType:'customer_debt',amountCentimes:5000}],[]);
+  assert.equal(settled.valid,true);
+  assert.equal(settled.outstandingCentimes,0);
+  assert.equal(settled.status,'خالص');
+});
+
+test('sales report fails closed on malformed or excessive customer settlement allocations', () => {
+  const start=html.indexOf('function anasBuildSalesInvoiceSettlementSnapshot(');
+  const end=html.indexOf('function anasBuildSalesReportTotals(',start);
+  const context={};
+  vm.runInNewContext(html.slice(start,end)+';globalThis.build=anasBuildSalesInvoiceSettlementSnapshot;',context);
+  const invoice={id:'INV-SETTLE-2',total:'50.00',paid:'10.00',remaining:'40.00'};
+  const malformed=context.build(invoice,[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-2',sourceMovementType:'customer_debt',amountCentimes:'1000'}],[]);
+  assert.equal(malformed.valid,false);
+  const excessive=context.build(invoice,[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-2',sourceMovementType:'customer_debt',amountCentimes:4100}],[]);
+  assert.equal(excessive.valid,false);
+  const malformedReturn=context.build(invoice,[],[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SETTLE-2',debtReductionCentimes:null}]);
+  assert.equal(malformedReturn.valid,false);
+});
+
+test('sales invoice reports display reconciled collection and remaining balances rather than stale invoice snapshots', () => {
+  assert.match(html,/anasBuildSalesInvoiceSettlementSnapshot\(invoice,Array\.isArray\(AppData\.settlementAllocations\)/);
+  assert.match(html,/rows=salesInvoiceTable\(sourceRows,genericCustomerName\)/);
+  assert.match(html,/المتبقي بعد التسويات/);
+});
