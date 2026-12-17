@@ -425,7 +425,8 @@ test('capital report surfaces undated movements and applies bounded-period exclu
  assert.equal(bounded.undatedCapitalCount,1);
  assert.equal(bounded.undatedMovementRows.length,1);
  assert.match(content.innerHTML,/مستبعد من إجمالي الفترة لعدم توفر تاريخ موثوق/);
- assert.match(content.innerHTML,/حركات رأس المال بلا تاريخ موثوق/);
+ assert.match(content.innerHTML,/حركة رأس مال بلا تاريخ موثوق/);
+ assert.match(content.innerHTML,/عُرضت منفصلة واستُبعدت من إجمالي الفترة/);
  range={from:'',to:''};
  const allTime=context.run('تقرير رأس المال');
  assert.equal(allTime.contributions,1234n);
