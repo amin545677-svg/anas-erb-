@@ -466,6 +466,21 @@ test('sales report settlement snapshot reconciles later customer debt receipts a
   assert.equal(reportTotals.netCollectionsCentimes,9000);
   assert.equal(reportTotals.netSalesCentimes,8000);
   assert.equal(reportTotals.grossSalesCentimes,10500);
+  const reconciledInvoice = {...invoice,subtotal:'105.00'};
+  const reconciledTotals = api.buildSalesReportTotals([reconciledInvoice],[],[]);
+  assert.equal(reconciledTotals.valid,true,'subtotal less discount must reconcile to the invoice total');
+  assert.equal(reconciledTotals.grossSalesCentimes,10500);
+  const mismatchedInvoice = {...invoice,subtotal:'100.00'};
+  const mismatchedTotals = api.buildSalesReportTotals([mismatchedInvoice],[],[]);
+  assert.equal(mismatchedTotals.valid,false,'an explicit subtotal/discount mismatch must invalidate the report');
+  assert.equal(mismatchedTotals.invalidInvoiceCount,1);
+  assert.equal(mismatchedTotals.invalidInvoiceDetails.length,1);
+  assert.equal(mismatchedTotals.invalidInvoiceDetails[0].id,'INV-SR-1');
+  assert.equal(mismatchedTotals.invalidInvoiceDetails[0].reason,'INVOICE_SUBTOTAL_DISCOUNT_MISMATCH');
+  const legacyInvoice = {...invoice};
+  delete legacyInvoice.subtotal;
+  assert.equal(api.buildSalesReportTotals([legacyInvoice],[],[]).valid,true,
+    'legacy invoices without subtotal must retain the documented gross fallback');
   assert.equal(reportTotals.periodCollectionsCentimes,10000);
   assert.equal(reportTotals.legacyInvoiceCount,1);
   const fullySettled = api.snapshotInvoiceSettlement(invoice,[

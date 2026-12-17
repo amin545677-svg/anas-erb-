@@ -132,6 +132,7 @@
     let discounts = 0n;
     let legacyInvoiceCount = 0;
     let invalidInvoiceCount = 0;
+    const invalidInvoiceDetails = [];
     for (const invoice of invoices) {
       const snapshot = snapshotInvoiceSettlement(invoice, allocations, returns);
       const discount = invoice && (invoice.discount === undefined || invoice.discount === null || invoice.discount === '')
@@ -141,9 +142,15 @@
         : invoice && invoice.subtotal !== undefined && invoice.subtotal !== null && invoice.subtotal !== ''
           ? parseMoneyCentimes(invoice.subtotal)
           : (snapshot.valid && Number.isSafeInteger(discount) ? snapshot.totalCentimes + discount : null);
-      if (!snapshot.valid || !Number.isSafeInteger(discount) || discount < 0 ||
-          !Number.isSafeInteger(subtotal) || subtotal < 0) {
+      const invalidReason = !snapshot.valid ? snapshot.reason :
+        !Number.isSafeInteger(discount) || discount < 0 ||
+        !Number.isSafeInteger(subtotal) || subtotal < 0
+          ? 'INVALID_INVOICE_AMOUNT' :
+        subtotal - discount !== snapshot.totalCentimes
+          ? 'INVOICE_SUBTOTAL_DISCOUNT_MISMATCH' : null;
+      if (invalidReason) {
         invalidInvoiceCount++;
+        invalidInvoiceDetails.push({ id: String(invoice && invoice.id != null ? invoice.id : 'UNKNOWN'), reason: invalidReason });
         continue;
       }
       invoiceTotal += BigInt(snapshot.totalCentimes);
@@ -220,6 +227,7 @@
       invoiceCount: invoices.length,
       validInvoiceCount: invoices.length - invalidInvoiceCount,
       invalidInvoiceCount: invalidInvoiceCount,
+      invalidInvoiceDetails: invalidInvoiceDetails,
       invalidReturnCount: invalidReturnCount,
       invalidAllocationCount: invalidAllocationCount,
       legacyInvoiceCount: legacyInvoiceCount,
