@@ -518,7 +518,7 @@ test('sales grouped reports reconcile product, category, customer, user, warehou
   assert.equal(warehouse.rows[0].label,'مخزن 1');
   const daily=api.buildGroupedSalesRows('تقرير المبيعات اليومية',data,invoices,[],[]);
   assert.equal(daily.rows[0].label,'2026-12-17');
-  assert.equal(api.GROUPED_REPORT_TITLES.length,14);
+  assert.equal(api.GROUPED_REPORT_TITLES.length,15);
 });
 
 
