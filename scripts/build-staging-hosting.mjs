@@ -613,6 +613,15 @@ export async function buildStagingHosting(options = {}) {
   if (stagedHtml.split(fleetDebtRollbackAlert).length - 1 !== 1) throw new Error('Expected one debt rollback alert to report durable outcome');
   stagedHtml = stagedHtml.replace(fleetDebtRollbackAlert, "alert('لم يتم اعتماد القبض: ' + (error?.message || 'فشل الحفظ') + '؛ أُعيدت الحالة السابقة وحُفظت دائماً.');");
 
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "Date.parse(a.invoice.date || a.invoice.createdAt || a.invoice.timestamp || a.invoice.invoiceDate || '') || 0;",
+    "Date.parse(a.invoice.createdAt || a.invoice.date || a.invoice.timestamp || a.invoice.invoiceDate || '') || 0;",
+    'customer debt FIFO canonical invoice timestamp (left)');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "Date.parse(b.invoice.date || b.invoice.createdAt || b.invoice.timestamp || b.invoice.invoiceDate || '') || 0;",
+    "Date.parse(b.invoice.createdAt || b.invoice.date || b.invoice.timestamp || b.invoice.invoiceDate || '') || 0;",
+    'customer debt FIFO canonical invoice timestamp (right)');
+
   const fleetPosFinalizeAnchor = "            finalizeSale();\n            return true;";
   if (stagedHtml.split(fleetPosFinalizeAnchor).length - 1 !== 1) {
     throw new Error('Expected exactly one durable POS finalize boundary');

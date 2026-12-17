@@ -50,6 +50,10 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     assert.equal((erp.match(/sales-report-engine\.js/g) || []).length, 1,
       'sales report enhancement must be loaded exactly once');
     assert.doesNotThrow(() => new Function(salesReportEngine), 'sales report enhancement must parse as JavaScript');
+    assert.ok(erp.includes("Date.parse(a.invoice.createdAt || a.invoice.date"),
+      'customer debt FIFO must prefer the canonical invoice timestamp over locale-formatted display date');
+    assert.ok(erp.includes("Date.parse(b.invoice.createdAt || b.invoice.date"),
+      'customer debt FIFO ordering must apply the canonical timestamp to both comparator sides');
     assert.ok(erp.includes("root.innerHTML + '</body></html>'"),
       'printable HTML closing tags inside JavaScript strings must remain untouched');
     await fs.access(path.join(outDir, 'erp/pos/advanced-financial-engine.mjs'));
