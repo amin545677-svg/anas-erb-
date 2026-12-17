@@ -1255,7 +1255,13 @@
       ...(Array.isArray(data.bankMovements)?data.bankMovements:[]).map(m=>({...m,__source:'البنك'}))
     ].filter(m=>capitalPattern.test([m.referenceType,m.type,m.direction,m.description,m.note,m.category].filter(Boolean).join(' ')));
     const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to);
-    const inPeriod=capitalMoves.filter(m=>{const day=reportRecordDate(m);return day&&(!from||day>=from)&&(!to||day<=to);});
+    const undatedCapitalMoves=capitalMoves.filter(m=>!reportRecordDate(m));
+    // All-time reports retain undated movements; bounded periods cannot safely assign them to a date.
+    const inPeriod=capitalMoves.filter(m=>{
+      const day=reportRecordDate(m);
+      if(!day)return !from&&!to;
+      return(!from||day>=from)&&(!to||day<=to);
+    });
     const centsField=value=>{
       if(typeof value==='bigint')return value;
       const raw=String(value??'').trim();
@@ -1269,8 +1275,15 @@
       if(amount===null||amount<0n){invalidCapital++;return[reportRecordDate(m),m.__source,m.type||m.referenceType||'—',m.referenceId||m.id||'—','مبلغ غير صالح'];}
       const kind=[m.direction,m.type,m.referenceType,m.description,m.note].filter(Boolean).join(' ').toLowerCase();
       if(/withdraw|سحب|مسحوب|debit|subtract|expense/.test(kind))withdrawals+=amount;else contributions+=amount;
-      return[reportRecordDate(m),m.__source,m.type||m.referenceType||'—',m.referenceId||m.id||'—',fmt(amount)];
+      return[reportRecordDate(m)||'تاريخ غير متاح',m.__source,m.type||m.referenceType||'—',m.referenceId||m.id||'—',fmt(amount)];
     });
+    const undatedMovementRows=(from||to)?undatedCapitalMoves.map(m=>{
+      const amount=m.amountCentimes!==undefined&&m.amountCentimes!==null?centsField(m.amountCentimes):
+        m.amount_cents!==undefined&&m.amount_cents!==null?centsField(m.amount_cents):moneyCents(m.amount);
+      if(amount===null||amount<0n)invalidCapital++;
+      return['تاريخ مفقود/غير صالح',m.__source,m.type||m.referenceType||'—',m.referenceId||m.id||'—',
+        amount===null||amount<0n?'مبلغ غير صالح':fmt(amount),'مستبعد من إجمالي الفترة لعدم توفر تاريخ موثوق'];
+    }):[];
     const validCash=cash!==null&&cash>=0n;
     const knownAssets=(validCash?cash:0n)+stockCents+receivables;
     const knownLiabilities=payables+customerAdvances;
@@ -1286,6 +1299,9 @@
     if(!Array.isArray(data.bankAccounts))issues.push('أرصدة الحسابات البنكية الافتتاحية غير مثبتة');
     if(!Array.isArray(data.fixedAssets))issues.push('سجل الأصول الثابتة غير متاح');
     issues.push('قيمة الشاحنات والعهد غير مثبتة محاسبياً؛ سجل الرحلات لا يعادل سجل أصول وتقييم مستقل');
+    if(undatedCapitalMoves.length)issues.push((from||to)
+      ?undatedCapitalMoves.length+' حركة رأس مال بلا تاريخ موثوق؛ عُرضت منفصلة واستُبعدت من إجمالي الفترة'
+      :undatedCapitalMoves.length+' حركة رأس مال بلا تاريخ موثوق؛ أُدرجت في الإجمالي التراكمي دون ترتيب زمني');
     if(invalidCapital)issues.push(invalidCapital+' حركة رأس مال ذات مبلغ غير صالح');
     const rows=[
       ['النقدية بالصندوق',validCash?fmt(cash):'غير متاح','AppData.caisseBalance'],
@@ -1315,13 +1331,14 @@
       '<p style="padding:9px;border:1px solid var(--mp-border,#cbd5e1);border-radius:8px;color:var(--mp-text,#172033)"><strong>حالة اكتمال البيانات:</strong> '+(issues.length?'<span style="color:#b45309">غير مكتمل — '+escape(issues.join('؛ '))+'</span>':'المصادر المتاحة اجتازت الفحوص الأساسية؛ ما زالت حدود الأصول والبنوك موضحة أعلاه.')+'</p>'+
       '<div class="anas-report-summary" aria-label="ملخص رأس المال"><span>الموردون المطابقون: <strong>'+verifiedSuppliers+'</strong></span><span>الموردون غير المطابقين: <strong>'+unverifiedSuppliers+'</strong></span><span>العملاء غير المطابقين/غير المكتملين: <strong>'+invalidCustomers+'</strong></span></div>'+
       '<div style="overflow:auto"><table><thead><tr>'+headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
-      '<h4>حركات رأس المال الصريحة ضمن الفترة</h4><div style="overflow:auto"><table><thead><tr>'+detailHeaders.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+(movementRows.length?movementRows.map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5">لا توجد حركات رأس مال موثقة صراحة ضمن الفترة.</td></tr>')+'</tbody></table></div></div>';
-    const exportRows=[['نطاق الأرقام',scopeNote,''],...rows,...movementRows.map(row=>['حركة رأس مال',row[4],row.slice(0,4).join(' | ')])];
+      '<h4>حركات رأس المال الصريحة ضمن الفترة</h4><div style="overflow:auto"><table><thead><tr>'+detailHeaders.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+(movementRows.length?movementRows.map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5">لا توجد حركات رأس مال موثقة صراحة ضمن الفترة.</td></tr>')+'</tbody></table></div>'+
+      (undatedMovementRows.length?'<h4>حركات مستبعدة من الفترة لعدم توفر تاريخ موثوق</h4><div style="overflow:auto"><table><thead><tr>'+['التاريخ','المصدر','نوع الحركة','المرجع','المبلغ','حالة الاحتساب'].map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+undatedMovementRows.map(row=>'<tr>'+row.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'')+'</div>';
+    const exportRows=[['نطاق الأرقام',scopeNote,''],...rows,...movementRows.map(row=>['حركة رأس مال',row[4],row.slice(0,4).join(' | ')]),...undatedMovementRows.map(row=>['حركة رأس مال غير مؤرخة',row[4],row.slice(0,4).join(' | ')+' | '+row[5]])];
     installReportExportActions(content,title,headers,exportRows,'capital-report.csv');
     modal.classList.add('active');
     const search=g.document.getElementById('anasReportSearch');if(search)search.value='';
     if(typeof g.anasFilterCurrentReport==='function')g.anasFilterCurrentReport('');
-    return {rows,movementRows,issues,knownAssets,knownLiabilities,knownNet,receivables,customerAdvances,unverifiedLegacyReceivables,unverifiedLegacyCredits,payables,unverifiedSupplierPayables,unverifiedSupplierAdvances,contributions,withdrawals,invalidStock,invalidCustomers,unverifiedLegacyCustomers,verifiedSuppliers,unverifiedSuppliers};
+    return {rows,movementRows,undatedMovementRows,undatedCapitalCount:undatedCapitalMoves.length,issues,knownAssets,knownLiabilities,knownNet,receivables,customerAdvances,unverifiedLegacyReceivables,unverifiedLegacyCredits,payables,unverifiedSupplierPayables,unverifiedSupplierAdvances,contributions,withdrawals,invalidStock,invalidCustomers,unverifiedLegacyCustomers,verifiedSuppliers,unverifiedSuppliers};
   }
 
   function hookShowReportDetails(){

@@ -394,3 +394,41 @@ test('sales and customer debt receipts expose both thermal widths and customer s
   assert.match(html,/anasPrintCustomerStatementThermal/);
   assert.match(html,/buildCustomerStatementReceipt/);
 });
+
+
+test('capital report surfaces undated movements and applies bounded-period exclusion without silent loss',()=>{
+ const live=read('anas-live-status.js');
+ const start=live.indexOf('function renderCapitalReport(title)');
+ const end=live.indexOf('function hookShowReportDetails()',start);
+ assert.ok(start>=0&&end>start);
+ const titleNode={},content={},modal={classList:{add(){}}},search={value:''};
+ const nodes={customReportTitle:titleNode,customReportContent:content,customReportModal:modal,anasReportSearch:search};
+ const g={
+  AppData:{caisseBalance:'100.00',products:[],customers:[],suppliers:[],supplierMovements:[],clientMovements:[],invoices:[],
+   cashMovements:[
+    {id:'CAP-DATED',date:'2026-12-10',type:'owner_contribution',referenceType:'owner_contribution',amountCentimes:'1234'},
+    {id:'CAP-UNDATED',type:'owner_withdrawal',referenceType:'owner_withdrawal',amountCentimes:'250'}
+   ],bankMovements:[],bankAccounts:[],fixedAssets:[]},
+  applyReportDateRange:()=>true,getReportRange:()=>({from:'2026-12-01',to:'2026-12-31'}),
+  anasBuildCustomerReconciliationRows:()=>[],
+  anasBuildSupplierStatement:()=>({valid:{reconciliation:true,balance:true,ledger:true},balanceCentimes:0}),
+  document:{getElementById:id=>nodes[id]||null}
+ };
+ const context={g,reportDayKey:value=>value?String(value).slice(0,10):null,
+  reportRecordDate:row=>row&&row.date?String(row.date).slice(0,10):null,
+  reportPeriodCaption:()=> 'الفترة: من 2026-12-01 — إلى 2026-12-31',installReportExportActions:()=>true};
+ vm.runInNewContext('const g=globalThis.g;const reportDayKey=globalThis.reportDayKey;const reportRecordDate=globalThis.reportRecordDate;const reportPeriodCaption=globalThis.reportPeriodCaption;const installReportExportActions=globalThis.installReportExportActions;'+live.slice(start,end)+';globalThis.run=renderCapitalReport;',context);
+ const bounded=context.run('تقرير رأس المال');
+ assert.equal(bounded.contributions,1234n);
+ assert.equal(bounded.withdrawals,0n,'undated withdrawal must not be assigned to a bounded period');
+ assert.equal(bounded.undatedCapitalCount,1);
+ assert.equal(bounded.undatedMovementRows.length,1);
+ assert.match(content.innerHTML,/مستبعد من إجمالي الفترة لعدم توفر تاريخ موثوق/);
+ assert.match(content.innerHTML,/حركات رأس المال بلا تاريخ موثوق/);
+ g.getReportRange=()=>({from:'',to:''});
+ const allTime=context.run('تقرير رأس المال');
+ assert.equal(allTime.contributions,1234n);
+ assert.equal(allTime.withdrawals,250n,'all-time totals must retain undated movements');
+ assert.equal(allTime.undatedMovementRows.length,0);
+ assert.ok(allTime.movementRows.some(row=>row[0]==='تاريخ غير متاح'));
+});
