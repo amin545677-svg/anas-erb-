@@ -241,7 +241,7 @@
       : (Array.isArray(data.invoices) ? data.invoices.filter(invoice => invoice &&
         invoice.cancelled !== true && invoice.reversed !== true && invoice.approved !== false) : []);
     const allocations = (Array.isArray(data.settlementAllocations) ? data.settlementAllocations : [])
-      .filter(row => isInReportRange(row, ['createdAt']));
+      .filter(row => isInReportRange(row, ['createdAt','date','timestamp']));
     const returns = (Array.isArray(data.returns) ? data.returns : [])
       .filter(row => isInReportRange(row, ['createdAt', 'date', 'timestamp']));
     const totals = buildSalesReportTotals(invoices, allocations, returns);
@@ -358,8 +358,11 @@
   function parseInvoiceDate(invoice) {
     const raw = invoice && (invoice.createdAt || invoice.timestamp || invoice.date || invoice.invoiceDate);
     if (!raw) return null;
-    let date = new Date(raw);
-    if (Number.isNaN(date.getTime()) && typeof root.reportParseDate === 'function') date = root.reportParseDate(raw);
+    const normalized = String(raw).replace(/[\u200e\u200f\u202a-\u202e]/g, '')
+      .replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))
+      .replace(/[۰-۹]/g, ch => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)));
+    let date = new Date(normalized);
+    if (Number.isNaN(date.getTime()) && typeof root.reportParseDate === 'function') date = root.reportParseDate(normalized);
     return date && !Number.isNaN(date.getTime()) ? date : null;
   }
 
@@ -382,7 +385,7 @@
   function paymentChannelLabel(value) {
     const key = String(value || '').trim().toLowerCase();
     const labels = {
-      cash:'نقداً', bank:'بنك', bank_transfer:'تحويل بنكي', transfer:'تحويل بنكي', unknown:'طريقة غير محددة',
+      cash:'نقداً', bank:'بنك', bank_transfer:'تحويل بنكي', transfer:'تحويل بنكي', unknown:'طريقة غير محددة', unlinked:'تحصيل غير مربوط',
       cheque:'شيك', check:'شيك', card:'بطاقة', credit_card:'بطاقة',
       pos:'نقطة بيع', wallet:'محفظة إلكترونية', other:'أخرى'
     };
@@ -618,22 +621,27 @@
       : (Array.isArray(data.invoices) ? data.invoices.filter(invoice => invoice &&
         invoice.cancelled !== true && invoice.reversed !== true && invoice.approved !== false) : []);
     const allocations = (Array.isArray(data.settlementAllocations) ? data.settlementAllocations : [])
-      .filter(row => isInReportRange(row, ['createdAt']));
+      .filter(row => isInReportRange(row, ['createdAt','date','timestamp']));
     const returns = (Array.isArray(data.returns) ? data.returns : [])
       .filter(row => isInReportRange(row, ['createdAt','date','timestamp']));
     const grouped = buildGroupedSalesRows(title,data,invoices,allocations,returns);
     const productMode = title === 'تقرير المبيعات حسب المنتج' || title === 'تقرير المبيعات حسب التصنيف' ||
       title === 'تقرير المنتجات الأكثر مبيعاً' || title === 'تقرير المنتجات الأقل مبيعاً';
-    const headers = productMode
-      ? ['المنتج / التصنيف','عدد الفواتير','الكمية','قيمة البنود']
-      : ['البند','عدد الفواتير','إجمالي المبيعات / التحصيل','المحصل','المتبقي'];
+    const debtCollectionMode = title === 'تقرير بحركة سداد العملاء حسب طريقة الدفع';
+    const headers = debtCollectionMode
+      ? ['طريقة الدفع','عدد الفواتير','إجمالي التحصيل']
+      : productMode
+        ? ['المنتج / التصنيف','عدد الفواتير','الكمية','قيمة البنود']
+        : ['البند','عدد الفواتير','إجمالي المبيعات / التحصيل','المحصل','المتبقي'];
     const rows = grouped.rows.slice(0, title === 'تقرير المنتجات الأكثر مبيعاً' || title === 'تقرير المنتجات الأقل مبيعاً' ? 20 : 500)
       .map(row => '<tr><td>' + escapeHtml(row.label) + '</td><td>' + row.invoiceCount + '</td>' +
-        (productMode
-          ? '<td>' + escapeHtml(formatQuantityMicros(row.quantityMicros)) + '</td><td>' + escapeHtml(formatBigIntCentimes(row.totalCentimes)) + '</td>'
-          : '<td>' + escapeHtml(formatBigIntCentimes(row.totalCentimes)) + '</td><td>' +
-            escapeHtml(formatBigIntCentimes(row.collectedCentimes)) + '</td><td>' +
-            escapeHtml(formatBigIntCentimes(row.outstandingCentimes)) + '</td>') + '</tr>').join('');
+        (debtCollectionMode
+          ? '<td>' + escapeHtml(formatBigIntCentimes(row.totalCentimes)) + '</td>'
+          : productMode
+            ? '<td>' + escapeHtml(formatQuantityMicros(row.quantityMicros)) + '</td><td>' + escapeHtml(formatBigIntCentimes(row.totalCentimes)) + '</td>'
+            : '<td>' + escapeHtml(formatBigIntCentimes(row.totalCentimes)) + '</td><td>' +
+              escapeHtml(formatBigIntCentimes(row.collectedCentimes)) + '</td><td>' +
+              escapeHtml(formatBigIntCentimes(row.outstandingCentimes)) + '</td>') + '</tr>').join('');
     const table = grouped.rows.length
       ? '<div style="max-height:380px;overflow:auto"><table style="width:100%;border-collapse:collapse;text-align:center;color:var(--mp-text-dark,#0f172a)"><thead><tr style="background:var(--mp-table-head,#f1f5f9)">' +
         headers.map(header=>'<th>' + escapeHtml(header) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'

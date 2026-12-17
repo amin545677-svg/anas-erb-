@@ -523,6 +523,32 @@ test('sales grouped reports reconcile product, category, customer, user, warehou
 
 
 
+
+test('customer debt payment method report renders allocations from invoices outside the selected sales period', () => {
+  const content={innerHTML:''};
+  const data={
+    settlementAllocations:[
+      {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'OLD-1',sourceMovementType:'customer_debt',sourceMovementId:'MOV-OLD',amountCentimes:3000,createdAt:'2026-12-17'},
+      {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'OLD-2',sourceMovementType:'customer_debt',sourceMovementId:'MOV-OLD',amountCentimes:2000,createdAt:'2026-12-17'}
+    ],
+    cashMovements:[{id:'MOV-OLD',referenceType:'customer_debt',paymentChannel:'cash',amountCentimes:5000}],
+    bankMovements:[]
+  };
+  const rootWindow={
+    __ANAS_GET_APP_DATA__:()=>data,
+    getReportApprovedInvoices:()=>[],
+    reportItemInRange:()=>true,
+    showReportDetails:()=>true,
+    document:{getElementById:id=>id==='customReportContent'?content:null}
+  };
+  vm.runInNewContext(salesReportEngine,{window:rootWindow,BigInt,Number,String,Object,Array,Math,Intl});
+  rootWindow.showReportDetails('تقرير بحركة سداد العملاء حسب طريقة الدفع');
+  assert.match(content.innerHTML,/إجمالي التحصيل/);
+  assert.match(content.innerHTML,/نقداً/);
+  assert.match(content.innerHTML,/50,00 د\.ج/);
+  assert.doesNotMatch(content.innerHTML,/المتبقي/);
+});
+
 test('customer debt collection method report includes old invoices and allocates a shared receipt only by its split amounts', () => {
   const windowRef={};
   vm.runInNewContext(salesReportEngine,{window:windowRef,BigInt,Number,String,Object,Array,Math,Intl});

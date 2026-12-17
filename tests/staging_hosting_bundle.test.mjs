@@ -50,6 +50,14 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     assert.equal((erp.match(/sales-report-engine\.js/g) || []).length, 1,
       'sales report enhancement must be loaded exactly once');
     assert.doesNotThrow(() => new Function(salesReportEngine), 'sales report enhancement must parse as JavaScript');
+    const dateParserStart = erp.indexOf('function reportParseDate(value) {');
+    const dateParserEnd = erp.indexOf("\n        const ANAS_REPORT_RANGE_STORAGE_KEY", dateParserStart);
+    assert.ok(dateParserStart >= 0 && dateParserEnd > dateParserStart, 'staging report date parser must be extractable');
+    const parseStagingDate = vm.runInNewContext('(()=>{' + erp.slice(dateParserStart, dateParserEnd) + ';return reportParseDate;})()');
+    const bidiDate = parseStagingDate('17\u200f/12\u200f/2026، 1:20:00 ص');
+    assert.ok(bidiDate instanceof Date && Number.isFinite(bidiDate.getTime()), 'Arabic locale direction marks must not invalidate historical invoice dates');
+    assert.deepEqual([bidiDate.getFullYear(), bidiDate.getMonth()+1, bidiDate.getDate()], [2026,12,17]);
+
     assert.ok(erp.includes("showReportDetails('تقرير المبيعات اليومية')"), 'missing sales report route: تقرير المبيعات اليومية');
     assert.ok(erp.includes("showReportDetails('تقرير المبيعات الأسبوعية')"), 'missing sales report route: تقرير المبيعات الأسبوعية');
     assert.ok(erp.includes("showReportDetails('تقرير المبيعات الشهرية')"), 'missing sales report route: تقرير المبيعات الشهرية');
