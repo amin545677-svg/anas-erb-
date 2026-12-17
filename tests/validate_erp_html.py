@@ -255,7 +255,7 @@ def main():
         "const reportNumber = value => (typeof value === 'number' || typeof value === 'string') && value !== null && value !== undefined && value !== '' && !(typeof value === 'string' && value.trim() === '') && Number.isFinite(Number(value)) ? Number(value) : null;",
         "${purchaseMoneyDisplay(p.total)}</td><td>${Object.prototype.hasOwnProperty.call(p,'paid')?purchaseMoneyDisplay(p.paid):'غير مسجل'}</td><td>${Object.prototype.hasOwnProperty.call(p,'remaining')?purchaseMoneyDisplay(p.remaining):'غير مسجل'}</td>",
         "esc(settlement.valid?anasCentsToCurrency(settlement.collectedCentimes):'غير صالح')",
-        "esc(settlement.valid?anasCentsToCurrency(settlement.outstandingCentimes):'غير صالح')"
+        "esc(settlement.valid?anasCentsToCurrency(settlement.outstandingCentimes):'غير صالح')",
         "${reportDisplay(c.debt)} د.ج",
         "بيانات غير صالحة",
         "غير صالح — توجد قيم ناقصة أو تالفة",
