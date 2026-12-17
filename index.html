@@ -10204,7 +10204,7 @@ function anasBuildSalesInvoiceSettlementSnapshot(invoice, allocations = [], retu
         collectedCentimes:Number(collected),
         returnDebtReductionCentimes:Number(returnDebtReduction),
         outstandingCentimes:Number(outstanding),
-        status:outstanding === 0n ? 'خالص' : (collected > 0n ? 'جزئي' : 'آجل')
+        status:outstanding === 0n ? (returnDebtReduction > 0n && collected < BigInt(total) ? 'مغلق بمرتجع' : 'خالص') : (collected > 0n ? 'جزئي' : 'آجل')
     };
 }
 
@@ -10238,7 +10238,14 @@ function anasBuildSalesReportTotals(invoices = [], allocations = [], returns = [
             row.originalInvoiceType !== 'sales_invoice') continue;
         let cents = Number.isSafeInteger(row.totalCentimes) && row.totalCentimes >= 0
             ? row.totalCentimes : moneyCentimes(row.total);
-        if (!Number.isSafeInteger(cents) || cents < 0) { invalidReturnCount++; continue; }
+        if (!Number.isSafeInteger(cents) || cents < 0 ||
+            !Number.isSafeInteger(row.debtReductionCentimes) || row.debtReductionCentimes < 0 ||
+            row.debtReductionCentimes > cents ||
+            row.originalInvoiceId === undefined || row.originalInvoiceId === null || String(row.originalInvoiceId).trim() === '') {
+            invalidReturnCount++;
+            if (Number.isSafeInteger(cents) && cents >= 0) returnTotal += BigInt(cents);
+            continue;
+        }
         returnTotal += BigInt(cents);
     }
     const safe = value => value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= 0n ? Number(value) : null;
@@ -10629,7 +10636,7 @@ else if(title === 'تقرير المبيعات') {
                     return '<tr style="border-bottom:1px solid var(--mp-border)"><td>'+esc(invoice.id)+'</td><td>'+esc(invoice.customer||'عميل نقدي')+'</td><td>'+esc(reportDisplay(invoice.total))+'</td><td>'+esc(settlement.valid?money(settlement.collectedCentimes):'غير صالح')+'</td><td>'+esc(settlement.valid?money(settlement.outstandingCentimes):'غير صالح')+'</td><td>'+esc(settlement.valid?settlement.status:'تحتاج مطابقة')+'</td></tr>';
                 }).join('');
                 const table=reportInvoices.length?'<div style="max-height:360px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;color:var(--mp-text-dark);"><thead><tr style="background:var(--mp-table-head)"><th>رقم الفاتورة</th><th>العميل</th><th>الإجمالي</th><th>المحصل فعلياً</th><th>المتبقي بعد تسويات الفترة</th><th>الحالة</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p style="text-align:center;color:var(--mp-text-muted)">لا توجد مبيعات مسجلة ضمن الفترة المحددة.</p>';
-                const integrityNote=metrics.invalidInvoiceCount||metrics.invalidReturnCount?'<p role="alert" style="color:#b91c1c;font-weight:700">تنبيه مطابقة: '+metrics.invalidInvoiceCount+' فاتورة و'+metrics.invalidReturnCount+' مرتجعاً تحتوي على بيانات تسوية أو مبالغ غير صالحة؛ لم تُحوّل القيم التالفة إلى أصفار.</p>':'<p style="color:var(--mp-text-muted);font-size:12px">تم احتساب التحصيل من دفعات الفواتير وتخصيصات تسديد ديون العملاء، واحتساب المتبقي بعد تخصيصات السداد وتخفيضات ديون المرتجعات.</p>';
+                const integrityNote=!metrics.valid||metrics.invalidInvoiceCount||metrics.invalidReturnCount?'<p role="alert" style="color:#b91c1c;font-weight:700">تنبيه مطابقة: '+metrics.invalidInvoiceCount+' فاتورة و'+metrics.invalidReturnCount+' مرتجعاً تحتوي على بيانات تسوية أو مبالغ غير صالحة؛ لم تُحوّل القيم التالفة إلى أصفار.</p>':'<p style="color:var(--mp-text-muted);font-size:12px">تم احتساب التحصيل من دفعات الفواتير وتخصيصات تسديد ديون العملاء، واحتساب المتبقي بعد تخصيصات السداد وتخفيضات ديون المرتجعات.</p>';
                 content.innerHTML=summaryHTML+integrityNote+table;
             } else if(title === 'تقرير بحركة منتج' || title === 'حركة منتج') {
                 const products=Array.isArray(AppData.products)?AppData.products:[];

@@ -456,6 +456,9 @@ test('sales reports reconcile invoice balances with later customer settlements a
   assert.equal(result.outstandingCentimes,4000);
   assert.equal(result.returnDebtReductionCentimes,1000);
   assert.equal(result.status,'جزئي');
+  const returnedClosed=context.build(invoice,[],[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SETTLE-1',totalCentimes:8000,debtReductionCentimes:8000}]);
+  assert.equal(returnedClosed.valid,true);
+  assert.equal(returnedClosed.status,'مغلق بمرتجع');
   const settled=context.build(invoice,[...allocations,{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-1',sourceMovementType:'customer_debt',amountCentimes:5000}],[]);
   assert.equal(settled.valid,true);
   assert.equal(settled.outstandingCentimes,0);
