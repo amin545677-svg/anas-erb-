@@ -10184,7 +10184,9 @@ function anasBuildSalesInvoiceSettlementSnapshot(invoice, allocations = [], retu
             row.status !== 'POSTED' || row.returnType !== 'SALE_RETURN' ||
             row.originalInvoiceType !== 'sales_invoice' ||
             String(row.originalInvoiceId ?? '') !== String(invoice.id)) continue;
-        if (!Number.isSafeInteger(row.debtReductionCentimes) || row.debtReductionCentimes < 0)
+        const returnTotal = Number.isSafeInteger(row.totalCentimes) && row.totalCentimes >= 0 ? row.totalCentimes : moneyCentimes(row.total);
+        if (!Number.isSafeInteger(row.debtReductionCentimes) || row.debtReductionCentimes < 0 ||
+            !Number.isSafeInteger(returnTotal) || row.debtReductionCentimes > returnTotal)
             return invalid('INVALID_RETURN_DEBT_REDUCTION');
         returnDebtReduction += BigInt(row.debtReductionCentimes);
         if (returnDebtReduction > BigInt(Number.MAX_SAFE_INTEGER)) return invalid('RETURN_REDUCTION_OVERFLOW');
@@ -10345,7 +10347,7 @@ function anasBuildSalesReportTotals(invoices = [], allocations = [], returns = [
                     i.id||i.invoiceId||'—',genericDate(i),entity(i),
                     genericFmtCents(genericMoneyCents(i)),genericCurrency(i.paid),genericCurrency(i.remaining)
                 ]);
-                const salesInvoiceTable=(records,entity)=>records.map(i=>{const settlement=anasBuildSalesInvoiceSettlementSnapshot(i,genericArray('settlementAllocations'),genericArray('returns'));return [i.id||i.invoiceId||'—',genericDate(i),entity(i),genericFmtCents(genericMoneyCents(i)),settlement.valid?genericFmtCents(BigInt(settlement.collectedCentimes)):'غير صالح',settlement.valid?genericFmtCents(BigInt(settlement.outstandingCentimes)):'غير صالح',settlement.valid?settlement.status:'تحتاج مطابقة'];});
+                const salesInvoiceTable=(records,entity)=>records.map(i=>{const settlement=anasBuildSalesInvoiceSettlementSnapshot(i,genericInRange(genericArray('settlementAllocations')),genericInRange(genericArray('returns')));return [i.id||i.invoiceId||'—',genericDate(i),entity(i),genericFmtCents(genericMoneyCents(i)),settlement.valid?genericFmtCents(BigInt(settlement.collectedCentimes)):'غير صالح',settlement.valid?genericFmtCents(BigInt(settlement.outstandingCentimes)):'غير صالح',settlement.valid?settlement.status:'تحتاج مطابقة'];});
                 const taxTotals=(records,keyOf)=>genericGroupTotals(records,keyOf,genericTaxCents);
                 switch(title){
                     case 'تقرير بالفواتير المرتجع-مبيعات':
@@ -10388,7 +10390,7 @@ function anasBuildSalesReportTotals(invoices = [], allocations = [], returns = [
                         break;
                     case 'تقرير بالفواتير للعميل':
                         sourceRows=salesInvoices;sourceLabel='AppData.invoices';
-                        headers=['رقم الفاتورة','التاريخ','العميل','الإجمالي','المحصل','المتبقي بعد التسويات','الحالة'];
+                        headers=['رقم الفاتورة','التاريخ','العميل','الإجمالي','المحصل','المتبقي بعد تسويات الفترة','الحالة'];
                         rows=salesInvoiceTable(sourceRows,genericCustomerName);
                         break;
                     case 'تقرير بالفواتير للعميل - إجمالي':
@@ -10609,7 +10611,8 @@ function anasBuildSalesReportTotals(invoices = [], allocations = [], returns = [
             } 
 else if(title === 'تقرير المبيعات') {
                 const reportReturns=Array.isArray(AppData.returns)?AppData.returns.filter(row=>reportItemInRange(row,['createdAt','date','timestamp'])):[];
-                const metrics=anasBuildSalesReportTotals(reportInvoices,Array.isArray(AppData.settlementAllocations)?AppData.settlementAllocations:[],reportReturns);
+                const reportAllocations=Array.isArray(AppData.settlementAllocations)?AppData.settlementAllocations.filter(row=>reportItemInRange(row,['createdAt'])):[];
+                const metrics=anasBuildSalesReportTotals(reportInvoices,reportAllocations,reportReturns);
                 const money=cents=>Number.isSafeInteger(cents)?anasCentsToCurrency(cents).toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' د.ج':'غير صالح';
                 const summaryCards=[
                     ['عدد الفواتير',metrics.invoiceCount],
@@ -10622,13 +10625,13 @@ else if(title === 'تقرير المبيعات') {
                 ];
                 const summaryHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-bottom:12px;">'+summaryCards.map(([label,value])=>'<div style="min-width:0;padding:10px;border:1px solid var(--mp-border);border-radius:9px;background:var(--mp-card-bg);color:var(--mp-text-dark);"><small style="color:var(--mp-text-muted)">'+esc(label)+'</small><div style="font-weight:900;margin-top:4px;overflow-wrap:anywhere">'+esc(value)+'</div></div>').join('')+'</div>';
                 const rows=reportInvoices.map(invoice=>{
-                    const settlement=anasBuildSalesInvoiceSettlementSnapshot(invoice,Array.isArray(AppData.settlementAllocations)?AppData.settlementAllocations:[],reportReturns);
+                    const settlement=anasBuildSalesInvoiceSettlementSnapshot(invoice,reportAllocations,reportReturns);
                     return '<tr style="border-bottom:1px solid var(--mp-border)"><td>'+esc(invoice.id)+'</td><td>'+esc(invoice.customer||'عميل نقدي')+'</td><td>'+esc(reportDisplay(invoice.total))+'</td><td>'+esc(settlement.valid?money(settlement.collectedCentimes):'غير صالح')+'</td><td>'+esc(settlement.valid?money(settlement.outstandingCentimes):'غير صالح')+'</td><td>'+esc(settlement.valid?settlement.status:'تحتاج مطابقة')+'</td></tr>';
                 }).join('');
-                const table=reportInvoices.length?'<div style="max-height:360px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;color:var(--mp-text-dark);"><thead><tr style="background:var(--mp-table-head)"><th>رقم الفاتورة</th><th>العميل</th><th>الإجمالي</th><th>المحصل فعلياً</th><th>المتبقي بعد التسويات</th><th>الحالة</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p style="text-align:center;color:var(--mp-text-muted)">لا توجد مبيعات مسجلة ضمن الفترة المحددة.</p>';
+                const table=reportInvoices.length?'<div style="max-height:360px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;color:var(--mp-text-dark);"><thead><tr style="background:var(--mp-table-head)"><th>رقم الفاتورة</th><th>العميل</th><th>الإجمالي</th><th>المحصل فعلياً</th><th>المتبقي بعد تسويات الفترة</th><th>الحالة</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p style="text-align:center;color:var(--mp-text-muted)">لا توجد مبيعات مسجلة ضمن الفترة المحددة.</p>';
                 const integrityNote=metrics.invalidInvoiceCount||metrics.invalidReturnCount?'<p role="alert" style="color:#b91c1c;font-weight:700">تنبيه مطابقة: '+metrics.invalidInvoiceCount+' فاتورة و'+metrics.invalidReturnCount+' مرتجعاً تحتوي على بيانات تسوية أو مبالغ غير صالحة؛ لم تُحوّل القيم التالفة إلى أصفار.</p>':'<p style="color:var(--mp-text-muted);font-size:12px">تم احتساب التحصيل من دفعات الفواتير وتخصيصات تسديد ديون العملاء، واحتساب المتبقي بعد تخصيصات السداد وتخفيضات ديون المرتجعات.</p>';
                 content.innerHTML=summaryHTML+integrityNote+table;
-             else if(title === 'تقرير بحركة منتج' || title === 'حركة منتج') {
+            } else if(title === 'تقرير بحركة منتج' || title === 'حركة منتج') {
                 const products=Array.isArray(AppData.products)?AppData.products:[];
                 const movements=[];
                 const addMove=(row,kind,sign,qtyKey='qty')=>{if(!row||typeof row!=='object')return;const pid=row.productId??row.product_id??row.itemId??row.idProduct??row.product?.id??row.id;if(pid==null)return;const d=reportParseDate(row.date||row.createdAt||row.timestamp);if(!d)return;const raw=row[qtyKey]??row.quantity??row.qty??row.quantityMicroUnits;if(raw==null)return;let qty=Number(raw);if(qtyKey==='quantityMicroUnits')qty=qty/1000000;if(!Number.isFinite(qty))return;movements.push({pid:String(pid),date:row.date||row.createdAt||'',kind,delta:qty*sign,ref:row.invoiceId||row.referenceId||row.id||'—'});};
@@ -10700,11 +10703,12 @@ else if(title === 'تقرير المبيعات') {
             
 } else if(title === 'عرض فواتير المبيعات') {
                 const reportReturns=Array.isArray(AppData.returns)?AppData.returns.filter(row=>reportItemInRange(row,['createdAt','date','timestamp'])):[];
+                const reportAllocations=Array.isArray(AppData.settlementAllocations)?AppData.settlementAllocations.filter(row=>reportItemInRange(row,['createdAt'])):[];
                 const rows=reportInvoices.map(invoice=>{
                     const settlement=anasBuildSalesInvoiceSettlementSnapshot(invoice,Array.isArray(AppData.settlementAllocations)?AppData.settlementAllocations:[],reportReturns);
                     return '<tr style="border-bottom:1px solid var(--mp-border)"><td>'+esc(invoice.id??'—')+'</td><td>'+esc(invoice.date||invoice.createdAt||invoice.invoiceDate||'—')+'</td><td>'+esc(invoice.customer||'عميل نقدي')+'</td><td>'+esc(reportDisplay(invoice.total))+'</td><td>'+esc(settlement.valid?anasCentsToCurrency(settlement.collectedCentimes):'غير صالح')+'</td><td>'+esc(settlement.valid?anasCentsToCurrency(settlement.outstandingCentimes):'غير صالح')+'</td><td>'+esc(settlement.valid?settlement.status:'تحتاج مطابقة')+'</td></tr>';
                 }).join('');
-                content.innerHTML=reportInvoices.length?'<div style="max-height:360px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;color:var(--mp-text-dark);"><thead><tr style="background:var(--mp-table-head)"><th>رقم الفاتورة</th><th>التاريخ</th><th>العميل</th><th>الإجمالي</th><th>المحصل</th><th>المتبقي بعد التسويات</th><th>الحالة</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p style="text-align:center;color:var(--mp-text-muted)">لا توجد فواتير ضمن الفترة المحددة.</p>';
+                content.innerHTML=reportInvoices.length?'<div style="max-height:360px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;color:var(--mp-text-dark);"><thead><tr style="background:var(--mp-table-head)"><th>رقم الفاتورة</th><th>التاريخ</th><th>العميل</th><th>الإجمالي</th><th>المحصل</th><th>المتبقي بعد تسويات الفترة</th><th>الحالة</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p style="text-align:center;color:var(--mp-text-muted)">لا توجد فواتير ضمن الفترة المحددة.</p>';
              else if(title === 'كشف حساب عميل' || title === 'تقرير مصادقة حساب العميل') {
                 const customers = Array.isArray(AppData.customers) ? AppData.customers : [];
                 const opts = title === 'تقرير مصادقة حساب العميل'

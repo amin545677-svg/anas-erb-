@@ -449,7 +449,7 @@ test('sales reports reconcile invoice balances with later customer settlements a
     {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-OTHER',sourceMovementType:'customer_debt',amountCentimes:5000},
     {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-1',sourceMovementType:'sales_invoice',amountCentimes:1000}
   ];
-  const returns=[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SETTLE-1',debtReductionCentimes:1000}];
+  const returns=[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SETTLE-1',totalCentimes:2000,debtReductionCentimes:1000}];
   const result=context.build(invoice,allocations,returns);
   assert.equal(result.valid,true);
   assert.equal(result.collectedCentimes,5000);
@@ -474,10 +474,18 @@ test('sales report fails closed on malformed or excessive customer settlement al
   assert.equal(excessive.valid,false);
   const malformedReturn=context.build(invoice,[],[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SETTLE-2',debtReductionCentimes:null}]);
   assert.equal(malformedReturn.valid,false);
+  const excessiveReturn=context.build(invoice,[],[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SETTLE-2',totalCentimes:500,debtReductionCentimes:600}]);
+  assert.equal(excessiveReturn.valid,false);
 });
 
 test('sales invoice reports display reconciled collection and remaining balances rather than stale invoice snapshots', () => {
   assert.match(html,/anasBuildSalesInvoiceSettlementSnapshot\(invoice,Array\.isArray\(AppData\.settlementAllocations\)/);
   assert.match(html,/rows=salesInvoiceTable\(sourceRows,genericCustomerName\)/);
   assert.match(html,/المتبقي بعد التسويات/);
+});
+
+test('sales invoice settlement report applies the selected period to later receipts and return debt reductions', () => {
+  assert.match(html,/filter\(row=>reportItemInRange\(row,\['createdAt'\]\)\)/);
+  assert.match(html,/genericInRange\(genericArray\('settlementAllocations'\)\)/);
+  assert.match(html,/المتبقي بعد تسويات الفترة/);
 });
