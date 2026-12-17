@@ -240,11 +240,281 @@
     if (content) content.innerHTML = summary + integrity + profitIntegrity + table;
   }
 
+
+  const GROUPED_REPORT_TITLES = Object.freeze([
+    'تقرير المبيعات اليومية','تقرير المبيعات الأسبوعية','تقرير المبيعات الشهرية','تقرير المبيعات السنوية',
+    'تقرير المبيعات حسب المنتج','تقرير المبيعات حسب التصنيف','تقرير المبيعات حسب العميل',
+    'تقرير المبيعات حسب المستخدم','تقرير المبيعات حسب المخزن','تقرير المبيعات حسب طريقة الدفع',
+    'تقرير المنتجات الأكثر مبيعاً','تقرير المنتجات الأقل مبيعاً','تقرير مقارنة فترات المبيعات',
+    'تقرير أداء نقاط البيع'
+  ]);
+
+  function parseQuantityMicros(value) {
+    if ((typeof value !== 'number' && typeof value !== 'string') || String(value).trim() === '') return null;
+    const match = /^(0|[1-9][0-9]*)(?:[.,]([0-9]{1,6}))?$/.exec(String(value).trim());
+    if (!match) return null;
+    const units = BigInt(match[1]) * 1000000n + BigInt((match[2] || '').padEnd(6, '0'));
+    return units <= BigInt(Number.MAX_SAFE_INTEGER) ? units : null;
+  }
+
+  function formatQuantityMicros(value) {
+    if (typeof value !== 'bigint') return 'غير صالح';
+    const negative = value < 0n;
+    const absolute = negative ? -value : value;
+    const whole = (absolute / 1000000n).toString();
+    const fraction = (absolute % 1000000n).toString().padStart(6, '0').replace(/0+$/, '');
+    return (negative ? '−' : '') + whole + (fraction ? ',' + fraction : '');
+  }
+
+  function parseInvoiceDate(invoice) {
+    const raw = invoice && (invoice.createdAt || invoice.timestamp || invoice.date || invoice.invoiceDate);
+    if (!raw) return null;
+    let date = new Date(raw);
+    if (Number.isNaN(date.getTime()) && typeof root.reportParseDate === 'function') date = root.reportParseDate(raw);
+    return date && !Number.isNaN(date.getTime()) ? date : null;
+  }
+
+  function dateGroupKey(invoice, mode) {
+    const date = parseInvoiceDate(invoice);
+    if (!date) return 'تاريخ غير صالح';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    if (mode === 'day') return year + '-' + month + '-' + day;
+    if (mode === 'month') return year + '-' + month;
+    if (mode === 'year') return String(year);
+    const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    return 'أسبوع يبدأ ' + monday.getFullYear() + '-' +
+      String(monday.getMonth() + 1).padStart(2, '0') + '-' +
+      String(monday.getDate()).padStart(2, '0');
+  }
+
+  function getProductRecord(item, data) {
+    const id = item && (item.id || item.productId || item.product_id);
+    return (Array.isArray(data.products) ? data.products : []).find(product =>
+      product && id !== undefined && String(product.id) === String(id)) || null;
+  }
+
+  function itemLineCentimes(item, qtyUnits) {
+    const direct = parseMoneyCentimes(item && (item.totalCentimes !== undefined ? item.totalCentimes : item.total));
+    if (direct !== null) return BigInt(direct);
+    const price = parseMoneyCentimes(item && (item.priceCentimes !== undefined ? item.priceCentimes : item.price));
+    if (price === null || typeof qtyUnits !== 'bigint') return null;
+    return (BigInt(price) * qtyUnits + 500000n) / 1000000n;
+  }
+
+  function buildGroupedSalesRows(title, data, invoices, allocations, returns) {
+    const map = new Map();
+    let invalidInvoiceCount = 0;
+    let invalidItemCount = 0;
+    const add = (key, label, invoiceId, amount, collected, remaining, quantity) => {
+      const stableKey = String(key || 'غير محدد');
+      let group = map.get(stableKey);
+      if (!group) {
+        group = {key:stableKey,label:String(label || 'غير محدد'),invoiceIds:new Set(),
+          totalCentimes:0n,collectedCentimes:0n,outstandingCentimes:0n,quantityMicros:0n};
+        map.set(stableKey,group);
+      }
+      if (invoiceId !== undefined && invoiceId !== null) group.invoiceIds.add(String(invoiceId));
+      if (typeof amount === 'bigint') group.totalCentimes += amount;
+      if (typeof collected === 'bigint') group.collectedCentimes += collected;
+      if (typeof remaining === 'bigint') group.outstandingCentimes += remaining;
+      if (typeof quantity === 'bigint') group.quantityMicros += quantity;
+    };
+    const productMode = title === 'تقرير المبيعات حسب المنتج' ||
+      title === 'تقرير المبيعات حسب التصنيف' ||
+      title === 'تقرير المنتجات الأكثر مبيعاً' ||
+      title === 'تقرير المنتجات الأقل مبيعاً';
+
+    if (productMode) {
+      for (const invoice of invoices) {
+        if (!invoice || !Array.isArray(invoice.items)) { invalidInvoiceCount++; continue; }
+        for (const item of invoice.items) {
+          const quantity = parseQuantityMicros(item && (item.qty !== undefined ? item.qty : item.quantity));
+          const lineTotal = itemLineCentimes(item, quantity);
+          if (quantity === null || lineTotal === null) { invalidItemCount++; continue; }
+          const product = getProductRecord(item, data);
+          const productId = item.id || item.productId || item.product_id || item.name || 'غير محدد';
+          const productName = item.name || item.productName || product && product.name || String(productId);
+          const category = item.category || item.categoryName || product && (product.category || product.categoryName) || 'غير مصنف';
+          const isCategory = title === 'تقرير المبيعات حسب التصنيف';
+          const key = isCategory ? category : productId;
+          const label = isCategory ? category : productName;
+          add(key,label,invoice.id,lineTotal,0n,0n,quantity);
+        }
+      }
+    } else if (title === 'تقرير المبيعات حسب طريقة الدفع') {
+      const cashRows = Array.isArray(data.cashMovements) ? data.cashMovements : [];
+      const bankRows = Array.isArray(data.bankMovements) ? data.bankMovements : [];
+      const allMovements = cashRows.concat(bankRows);
+      for (const invoice of invoices) {
+        const snapshot = snapshotInvoiceSettlement(invoice,allocations,returns);
+        if (!snapshot.valid) { invalidInvoiceCount++; continue; }
+        const movementRows = allMovements.filter(row => row &&
+          ((row.referenceType === 'sales_invoice' && String(row.referenceId) === String(invoice.id)) ||
+           (row.referenceType === 'customer_debt' && allocations.some(a => a &&
+             a.partyType === 'customer' && a.invoiceType === 'sales_invoice' &&
+             String(a.invoiceId) === String(invoice.id) && String(a.sourceMovementId) === String(row.id)))));
+        if (!movementRows.length) {
+          add('credit','آجل / غير محصل',invoice.id,0n,0n,BigInt(snapshot.outstandingCentimes),0n);
+          continue;
+        }
+        for (const movement of movementRows) {
+          const amount = Number.isSafeInteger(movement.amountCentimes) && movement.amountCentimes >= 0
+            ? BigInt(movement.amountCentimes) : parseMoneyCentimes(movement.amount);
+          if (amount === null) { invalidItemCount++; continue; }
+          const channel = movement.paymentChannel || movement.method || movement.paymentMethod || 'طريقة غير محددة';
+          add(channel,channel,invoice.id,amount,amount,0n,0n);
+        }
+      }
+    } else {
+      for (const invoice of invoices) {
+        const snapshot = snapshotInvoiceSettlement(invoice,allocations,returns);
+        if (!snapshot.valid) { invalidInvoiceCount++; continue; }
+        let key = 'غير محدد';
+        let label = 'غير محدد';
+        if (title === 'تقرير المبيعات حسب العميل') {
+          const customer = invoice.customerObj || {};
+          key = customer.id || invoice.customerId || invoice.customer || 'cash-customer';
+          label = customer.name || invoice.customer || 'عميل نقدي';
+        } else if (title === 'تقرير المبيعات حسب المستخدم') {
+          key = invoice.userId || invoice.userName || 'غير محدد';
+          label = invoice.userName || invoice.userId || 'غير محدد';
+        } else if (title === 'تقرير المبيعات حسب المخزن') {
+          key = invoice.warehouseId || invoice.warehouseName || invoice.warehouse || 'غير محدد';
+          label = invoice.warehouseName || invoice.warehouse || 'غير محدد';
+        } else if (title === 'تقرير أداء نقاط البيع') {
+          const user = invoice.userName || invoice.userId || 'مستخدم غير محدد';
+          const warehouse = invoice.warehouseName || invoice.warehouse || 'مخزن غير محدد';
+          const device = invoice.posId || invoice.deviceId || invoice.terminalId || 'نقطة بيع';
+          key = String(user) + '|' + String(warehouse) + '|' + String(device);
+          label = String(user) + ' — ' + String(warehouse) + ' — ' + String(device);
+        } else {
+          const mode = title === 'تقرير المبيعات اليومية' ? 'day' :
+            title === 'تقرير المبيعات الأسبوعية' ? 'week' :
+            title === 'تقرير المبيعات الشهرية' ? 'month' : 'year';
+          key = dateGroupKey(invoice,mode);
+          label = key;
+        }
+        add(key,label,invoice.id,BigInt(snapshot.totalCentimes),BigInt(snapshot.collectedCentimes),
+          BigInt(snapshot.outstandingCentimes),0n);
+      }
+    }
+    let rows = Array.from(map.values()).map(group => ({
+      key:group.key,label:group.label,invoiceCount:group.invoiceIds.size,
+      totalCentimes:group.totalCentimes,collectedCentimes:group.collectedCentimes,
+      outstandingCentimes:group.outstandingCentimes,quantityMicros:group.quantityMicros
+    }));
+    if (title === 'تقرير المنتجات الأكثر مبيعاً') rows.sort((a,b)=>a.quantityMicros===b.quantityMicros?0:(a.quantityMicros>b.quantityMicros?-1:1));
+    else if (title === 'تقرير المنتجات الأقل مبيعاً') rows.sort((a,b)=>a.quantityMicros===b.quantityMicros?0:(a.quantityMicros<b.quantityMicros?-1:1));
+    else rows.sort((a,b)=>a.totalCentimes===b.totalCentimes?String(a.label).localeCompare(String(b.label)):(a.totalCentimes>b.totalCentimes?-1:1));
+    return {rows:rows,invalidInvoiceCount:invalidInvoiceCount,invalidItemCount:invalidItemCount};
+  }
+
+  function inDateRange(row, from, to) {
+    const date = parseInvoiceDate(row);
+    if (!date) return false;
+    const day = new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
+    const start = from ? new Date(from + 'T00:00:00').getTime() : -Infinity;
+    const end = to ? new Date(to + 'T23:59:59.999').getTime() : Infinity;
+    return day >= start && day <= end;
+  }
+
+  function renderPeriodComparison(data) {
+    const range = typeof root.getReportRange === 'function' ? root.getReportRange() : {};
+    if (!range.from || !range.to) {
+      const content = root.document && root.document.getElementById('customReportContent');
+      if (content) content.innerHTML = '<p role="alert">حدد تاريخ البداية والنهاية لمقارنة فترتين متساويتين.</p>';
+      return;
+    }
+    const start = new Date(range.from + 'T00:00:00');
+    const end = new Date(range.to + 'T23:59:59.999');
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+      const content = root.document && root.document.getElementById('customReportContent');
+      if (content) content.innerHTML = '<p role="alert">نطاق التاريخ غير صالح للمقارنة.</p>';
+      return;
+    }
+    const dayMs = 86400000;
+    const days = Math.floor((new Date(start.getFullYear(),start.getMonth(),start.getDate()).getTime() -
+      new Date(end.getFullYear(),end.getMonth(),end.getDate()).getTime()) / dayMs) * -1 + 1;
+    const previousEnd = new Date(start.getTime() - dayMs);
+    const previousStart = new Date(previousEnd.getTime() - (days - 1) * dayMs);
+    const fromKey = date => date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0');
+    const allInvoices = Array.isArray(data.invoices) ? data.invoices.filter(invoice =>
+      invoice && invoice.cancelled !== true && invoice.reversed !== true && invoice.approved !== false &&
+      String(invoice.status || '').toUpperCase() !== 'CANCELLED') : [];
+    const currentInvoices = allInvoices.filter(invoice=>inDateRange(invoice,range.from,range.to));
+    const previousInvoices = allInvoices.filter(invoice=>inDateRange(invoice,fromKey(previousStart),fromKey(previousEnd)));
+    const allAllocations = Array.isArray(data.settlementAllocations)?data.settlementAllocations:[];
+    const allReturns = Array.isArray(data.returns)?data.returns:[];
+    const currentAllocations = allAllocations.filter(row=>inDateRange(row,range.from,range.to));
+    const previousAllocations = allAllocations.filter(row=>inDateRange(row,fromKey(previousStart),fromKey(previousEnd)));
+    const currentReturns = allReturns.filter(row=>inDateRange(row,range.from,range.to));
+    const previousReturns = allReturns.filter(row=>inDateRange(row,fromKey(previousStart),fromKey(previousEnd)));
+    const current = buildSalesReportTotals(currentInvoices,currentAllocations,currentReturns);
+    const previous = buildSalesReportTotals(previousInvoices,previousAllocations,previousReturns);
+    const difference = current.netSalesCentimes === null || previous.netSalesCentimes === null
+      ? null : current.netSalesCentimes - previous.netSalesCentimes;
+    const percent = previous.netSalesCentimes === null || previous.netSalesCentimes === 0 || difference === null
+      ? '—' : ((difference / previous.netSalesCentimes) * 100).toFixed(1) + '%';
+    const content = root.document && root.document.getElementById('customReportContent');
+    if (content) content.innerHTML = '<table style="width:100%;border-collapse:collapse;text-align:center"><thead><tr><th>الفترة</th><th>الفواتير</th><th>صافي المبيعات</th><th>المحصل</th><th>المتبقي</th></tr></thead><tbody>' +
+      '<tr><td>الحالية</td><td>' + current.invoiceCount + '</td><td>' + formatCentimes(current.netSalesCentimes) +
+      '</td><td>' + formatCentimes(current.collectedCentimes) + '</td><td>' + formatCentimes(current.outstandingCentimes) + '</td></tr>' +
+      '<tr><td>السابقة (' + days + ' يوم)</td><td>' + previous.invoiceCount + '</td><td>' + formatCentimes(previous.netSalesCentimes) +
+      '</td><td>' + formatCentimes(previous.collectedCentimes) + '</td><td>' + formatCentimes(previous.outstandingCentimes) + '</td></tr>' +
+      '</tbody></table><p>الفرق في صافي المبيعات: ' + formatCentimes(difference) + ' (' + escapeHtml(percent) + ')</p>' +
+      '<p style="font-size:12px;color:var(--mp-text-muted,#64748b)">الفترة السابقة مساوية في عدد الأيام، والتحصيل والمرتجعات محسوبان داخل كل فترة فقط.</p>';
+  }
+
+  function renderGroupedSalesReport(title) {
+    const data = getAppData();
+    if (!data || typeof data !== 'object') return;
+    if (title === 'تقرير مقارنة فترات المبيعات') { renderPeriodComparison(data); return; }
+    const invoices = typeof root.getReportApprovedInvoices === 'function'
+      ? root.getReportApprovedInvoices()
+      : (Array.isArray(data.invoices) ? data.invoices.filter(invoice => invoice &&
+        invoice.cancelled !== true && invoice.reversed !== true && invoice.approved !== false) : []);
+    const allocations = (Array.isArray(data.settlementAllocations) ? data.settlementAllocations : [])
+      .filter(row => isInReportRange(row, ['createdAt']));
+    const returns = (Array.isArray(data.returns) ? data.returns : [])
+      .filter(row => isInReportRange(row, ['createdAt','date','timestamp']));
+    const grouped = buildGroupedSalesRows(title,data,invoices,allocations,returns);
+    const productMode = title === 'تقرير المبيعات حسب المنتج' || title === 'تقرير المبيعات حسب التصنيف' ||
+      title === 'تقرير المنتجات الأكثر مبيعاً' || title === 'تقرير المنتجات الأقل مبيعاً';
+    const headers = productMode
+      ? ['المنتج / التصنيف','عدد الفواتير','الكمية','قيمة البنود']
+      : ['البند','عدد الفواتير','إجمالي المبيعات / التحصيل','المحصل','المتبقي'];
+    const rows = grouped.rows.slice(0, title === 'تقرير المنتجات الأكثر مبيعاً' || title === 'تقرير المنتجات الأقل مبيعاً' ? 20 : 500)
+      .map(row => '<tr><td>' + escapeHtml(row.label) + '</td><td>' + row.invoiceCount + '</td>' +
+        (productMode
+          ? '<td>' + escapeHtml(formatQuantityMicros(row.quantityMicros)) + '</td><td>' + escapeHtml(formatBigIntCentimes(row.totalCentimes)) + '</td>'
+          : '<td>' + escapeHtml(formatBigIntCentimes(row.totalCentimes)) + '</td><td>' +
+            escapeHtml(formatBigIntCentimes(row.collectedCentimes)) + '</td><td>' +
+            escapeHtml(formatBigIntCentimes(row.outstandingCentimes)) + '</td>') + '</tr>').join('');
+    const table = grouped.rows.length
+      ? '<div style="max-height:380px;overflow:auto"><table style="width:100%;border-collapse:collapse;text-align:center;color:var(--mp-text-dark,#0f172a)"><thead><tr style="background:var(--mp-table-head,#f1f5f9)">' +
+        headers.map(header=>'<th>' + escapeHtml(header) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      : '<p style="text-align:center">لا توجد بيانات في الفترة المحددة.</p>';
+    const warning = grouped.invalidInvoiceCount || grouped.invalidItemCount
+      ? '<p role="alert" style="color:#b91c1c;font-weight:700">تنبيه مطابقة: فواتير غير صالحة ' + grouped.invalidInvoiceCount +
+        '، وأسطر منتجات غير صالحة ' + grouped.invalidItemCount + '؛ لم تُحوّل القيم غير الصالحة إلى أصفار.</p>' : '';
+    const note = productMode
+      ? '<p style="font-size:12px;color:var(--mp-text-muted,#64748b)">قيمة البنود قبل توزيع خصم الفاتورة والمرتجعات؛ راجع تقرير الخصومات والمرتجعات للمطابقة النهائية.</p>'
+      : '<p style="font-size:12px;color:var(--mp-text-muted,#64748b)">تعرض النتائج الفواتير المعتمدة فقط، وتُحسب الأرصدة بعد تخصيصات التحصيل والمرتجعات المسجلة داخل الفترة.</p>';
+    const content = root.document && root.document.getElementById('customReportContent');
+    if (content) content.innerHTML = warning + note + table;
+  }
+
   const api = Object.freeze({
     parseMoneyCentimes: parseMoneyCentimes,
     snapshotInvoiceSettlement: snapshotInvoiceSettlement,
     buildSalesReportTotals: buildSalesReportTotals,
-    renderSalesReport: renderSalesReport
+    renderSalesReport: renderSalesReport,
+    buildGroupedSalesRows: buildGroupedSalesRows,
+    renderGroupedSalesReport: renderGroupedSalesReport,
+    GROUPED_REPORT_TITLES: GROUPED_REPORT_TITLES
   });
   root.ANASSalesReports = api;
 
@@ -254,6 +524,7 @@
     root.showReportDetails = function (title) {
       const result = original.apply(this, arguments);
       if (title === 'تقرير المبيعات' || title === 'عرض فواتير المبيعات') renderSalesReport(title);
+      else if (GROUPED_REPORT_TITLES.indexOf(title) !== -1) renderGroupedSalesReport(title);
       return result;
     };
   }

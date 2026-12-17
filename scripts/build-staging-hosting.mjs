@@ -626,6 +626,19 @@ export async function buildStagingHosting(options = {}) {
   if (stagedHtml.split(fleetPosFinalizeAnchor).length - 1 !== 1) {
     throw new Error('Expected exactly one durable POS finalize boundary');
   }
+  const salesReportTitles = ["تقرير المبيعات اليومية","تقرير المبيعات الأسبوعية","تقرير المبيعات الشهرية","تقرير المبيعات السنوية","تقرير المبيعات حسب المنتج","تقرير المبيعات حسب التصنيف","تقرير المبيعات حسب العميل","تقرير المبيعات حسب المستخدم","تقرير المبيعات حسب المخزن","تقرير المبيعات حسب طريقة الدفع","تقرير المنتجات الأكثر مبيعاً","تقرير المنتجات الأقل مبيعاً","تقرير مقارنة فترات المبيعات","تقرير أداء نقاط البيع"];
+  const salesGroupStart = stagedHtml.indexOf('aria-labelledby="anasQuerySalesHeading"');
+  const salesGroupEnd = salesGroupStart >= 0 ? stagedHtml.indexOf('</section>', salesGroupStart) : -1;
+  if (salesGroupStart < 0 || salesGroupEnd < 0) throw new Error('Canonical sales report menu group was not found');
+  if (salesReportTitles.some(title => stagedHtml.includes("showReportDetails('" + title + "')"))) {
+    throw new Error('Sales report menu entries must not be duplicated in the staging shell');
+  }
+  const salesReportMenuEntries = salesReportTitles.map(title =>
+    '<button type="button" class="anas-query-row" data-report-entry onclick="showReportDetails(\\'' + title + '\\')">' +
+    '<span class="anas-query-arrow" aria-hidden="true">‹</span><span class="anas-query-row-label">' + title + '</span></button>'
+  ).join('\\n');
+  stagedHtml = stagedHtml.slice(0, salesGroupEnd) + salesReportMenuEntries + stagedHtml.slice(salesGroupEnd);
+
   const salesReportScriptTag = '<script src="./sales-report-engine.js" defer></script>';
   if (stagedHtml.includes(salesReportScriptTag)) throw new Error('Sales report enhancement must not be duplicated in the staging shell');
   stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>', '  ' + salesReportScriptTag + '\n');

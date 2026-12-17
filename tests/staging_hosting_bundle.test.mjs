@@ -50,6 +50,20 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     assert.equal((erp.match(/sales-report-engine\.js/g) || []).length, 1,
       'sales report enhancement must be loaded exactly once');
     assert.doesNotThrow(() => new Function(salesReportEngine), 'sales report enhancement must parse as JavaScript');
+    assert.ok(erp.includes("showReportDetails('تقرير المبيعات اليومية')"), 'missing sales report route: تقرير المبيعات اليومية');
+    assert.ok(erp.includes("showReportDetails('تقرير المبيعات الأسبوعية')"), 'missing sales report route: تقرير المبيعات الأسبوعية');
+    assert.ok(erp.includes("showReportDetails('تقرير المبيعات الشهرية')"), 'missing sales report route: تقرير المبيعات الشهرية');
+    assert.ok(erp.includes("showReportDetails('تقرير المبيعات السنوية')"), 'missing sales report route: تقرير المبيعات السنوية');
+    assert.ok(erp.includes("showReportDetails('تقرير المبيعات حسب المنتج')"), 'missing sales report route: تقرير المبيعات حسب المنتج');
+    assert.ok(erp.includes("showReportDetails('تقرير المبيعات حسب التصنيف')"), 'missing sales report route: تقرير المبيعات حسب التصنيف');
+    assert.ok(erp.includes("showReportDetails('تقرير المبيعات حسب العميل')"), 'missing sales report route: تقرير المبيعات حسب العميل');
+    assert.ok(erp.includes("showReportDetails('تقرير المبيعات حسب المستخدم')"), 'missing sales report route: تقرير المبيعات حسب المستخدم');
+    assert.ok(erp.includes("showReportDetails('تقرير المبيعات حسب المخزن')"), 'missing sales report route: تقرير المبيعات حسب المخزن');
+    assert.ok(erp.includes("showReportDetails('تقرير المبيعات حسب طريقة الدفع')"), 'missing sales report route: تقرير المبيعات حسب طريقة الدفع');
+    assert.ok(erp.includes("showReportDetails('تقرير المنتجات الأكثر مبيعاً')"), 'missing sales report route: تقرير المنتجات الأكثر مبيعاً');
+    assert.ok(erp.includes("showReportDetails('تقرير المنتجات الأقل مبيعاً')"), 'missing sales report route: تقرير المنتجات الأقل مبيعاً');
+    assert.ok(erp.includes("showReportDetails('تقرير مقارنة فترات المبيعات')"), 'missing sales report route: تقرير مقارنة فترات المبيعات');
+    assert.ok(erp.includes("showReportDetails('تقرير أداء نقاط البيع')"), 'missing sales report route: تقرير أداء نقاط البيع');
     assert.ok(erp.includes("Date.parse(a.invoice.createdAt || a.invoice.date"),
       'customer debt FIFO must prefer the canonical invoice timestamp over locale-formatted display date');
     assert.ok(erp.includes("Date.parse(b.invoice.createdAt || b.invoice.date"),
