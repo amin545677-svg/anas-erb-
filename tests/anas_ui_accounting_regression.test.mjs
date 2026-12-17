@@ -627,7 +627,7 @@ test('sales report exposes cost of goods sold and gross/net profit only when cos
 test('staging sales report hook renders reconciled totals without mutating AppData', () => {
   const content = {innerHTML:''};
   const data = {
-    invoices:[{id:'INV-SR-3',date:'2026-12-17',customer:'عميل اختبار',total:'100.00',paid:'20.00',remaining:'80.00',discount:'5.00'}],
+    invoices:[{id:'INV-SR-3',date:'2026-12-17',customer:'عميل اختبار',total:'100.00',paid:'20.00',remaining:'80.00',discount:'5.00',invoiceLedgerVersion:1}],
     settlementAllocations:[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',sourceMovementId:'MOV-SR-5',amountCentimes:3000,createdAt:'2026-12-17'},{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',sourceMovementId:'MOV-SR-6',amountCentimes:5000,createdAt:'2026-12-18'}],
     returns:[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SR-3',totalCentimes:2000,debtReductionCentimes:1000,createdAt:'2026-12-17'}]
   };
@@ -648,7 +648,9 @@ test('staging sales report hook renders reconciled totals without mutating AppDa
   assert.match(content.innerHTML,/غير مسجل/);
   assert.match(content.innerHTML,/حقول المبالغ الضريبية والرسوم غير مسجلة/);
   assert.match(content.innerHTML,/فواتير V1/);
-  assert.match(content.innerHTML,/المبالغ المحصلة/);
+  assert.match(content.innerHTML,/invoiceLedgerVersion=1/);
+  assert.match(content.innerHTML,/105,00 د\\.ج/);
+  assert.match(content.innerHTML,/المحصل على فواتير الفترة/);
   assert.match(content.innerHTML,/المتبقي بعد تسويات الفترة/);
   assert.match(content.innerHTML,/عميل اختبار/);
   assert.equal(JSON.stringify(data),before);
