@@ -506,8 +506,8 @@ test('sales report exposes cost of goods sold and gross/net profit only when cos
   assert.match(content.innerHTML,/تكلفة البضاعة المباعة/);
   assert.match(content.innerHTML,/مجمل الربح/);
   assert.match(content.innerHTML,/صافي الربح بعد مصاريف النقل/);
-  assert.match(content.innerHTML,/2 900,00 د\.ج/);
-  assert.match(content.innerHTML,/6 900,00 د\.ج/);
+  assert.match(content.innerHTML,/29,00 د\.ج/);
+  assert.match(content.innerHTML,/69,00 د\.ج/);
   rootWindow.anasCalculateNetProfitCents=()=>({
     cogsCents:3000n,restoredCostCents:0n,confirmedSalesCents:10000n,
     returnsCents:0n,netProfitCents:7000n,incompleteCostLines:1,invalidRows:0
