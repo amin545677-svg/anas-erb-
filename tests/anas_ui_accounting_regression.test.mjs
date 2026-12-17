@@ -487,6 +487,58 @@ test('sales report settlement rejects malformed and over-applied ledger amounts'
 });
 
 
+
+test('sales grouped reports reconcile product, category, customer, user, warehouse and time dimensions', () => {
+  const windowRef = {};
+  vm.runInNewContext(salesReportEngine,{window:windowRef,BigInt,Number,String,Object,Array,Math,Intl});
+  const api = windowRef.ANASSalesReports;
+  const invoice = {
+    id:'INV-GROUP-1',createdAt:'2026-12-17T10:00:00.000Z',total:'100.00',paid:'20.00',remaining:'80.00',
+    customer:'عميل 1',customerObj:{id:'C1',name:'عميل 1'},userId:'U1',userName:'مستخدم 1',
+    warehouse:'مخزن 1',warehouseName:'مخزن 1',
+    items:[{id:'P1',name:'شاي',qty:2,price:'50.00',total:'100.00',category:'مشروبات'}]
+  };
+  const data = {products:[{id:'P1',name:'شاي',category:'مشروبات'}]};
+  const invoices=[invoice];
+  const product=api.buildGroupedSalesRows('تقرير المبيعات حسب المنتج',data,invoices,[],[]);
+  assert.equal(product.rows.length,1);
+  assert.equal(product.rows[0].label,'شاي');
+  assert.equal(product.rows[0].quantityMicros,2000000n);
+  assert.equal(product.rows[0].totalCentimes,10000n);
+  const category=api.buildGroupedSalesRows('تقرير المبيعات حسب التصنيف',data,invoices,[],[]);
+  assert.equal(category.rows[0].label,'مشروبات');
+  const customer=api.buildGroupedSalesRows('تقرير المبيعات حسب العميل',data,invoices,[],[]);
+  assert.equal(customer.rows[0].label,'عميل 1');
+  const user=api.buildGroupedSalesRows('تقرير المبيعات حسب المستخدم',data,invoices,[],[]);
+  assert.equal(user.rows[0].label,'مستخدم 1');
+  const warehouse=api.buildGroupedSalesRows('تقرير المبيعات حسب المخزن',data,invoices,[],[]);
+  assert.equal(warehouse.rows[0].label,'مخزن 1');
+  const daily=api.buildGroupedSalesRows('تقرير المبيعات اليومية',data,invoices,[],[]);
+  assert.equal(daily.rows[0].label,'2026-12-17');
+  assert.equal(api.GROUPED_REPORT_TITLES.length,14);
+});
+
+test('payment method sales report allocates shared customer debt receipts per invoice without double counting', () => {
+  const windowRef = {};
+  vm.runInNewContext(salesReportEngine,{window:windowRef,BigInt,Number,String,Object,Array,Math,Intl});
+  const api = windowRef.ANASSalesReports;
+  const invoices=[
+    {id:'INV-PAY-1',total:'50.00',paid:'0.00',remaining:'50.00'},
+    {id:'INV-PAY-2',total:'50.00',paid:'0.00',remaining:'50.00'}
+  ];
+  const allocations=[
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-PAY-1',sourceMovementType:'customer_debt',sourceMovementId:'MOV-1',amountCentimes:3000},
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-PAY-2',sourceMovementType:'customer_debt',sourceMovementId:'MOV-1',amountCentimes:2000}
+  ];
+  const data={cashMovements:[{id:'MOV-1',referenceType:'customer_debt',paymentChannel:'cash',amountCentimes:5000}],bankMovements:[]};
+  const grouped=api.buildGroupedSalesRows('تقرير المبيعات حسب طريقة الدفع',data,invoices,allocations,[]);
+  const cash=grouped.rows.find(row=>row.key==='cash');
+  assert.ok(cash);
+  assert.equal(cash.totalCentimes,5000n);
+  assert.equal(cash.invoiceCount,2);
+  assert.equal(cash.collectedCentimes,5000n);
+});
+
 test('sales report exposes cost of goods sold and gross/net profit only when cost data is complete', () => {
   const content = {innerHTML:''};
   const data = {invoices:[],settlementAllocations:[],returns:[],expenses:[],anasFleetState:{}};

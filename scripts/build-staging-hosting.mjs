@@ -634,9 +634,9 @@ export async function buildStagingHosting(options = {}) {
     throw new Error('Sales report menu entries must not be duplicated in the staging shell');
   }
   const salesReportMenuEntries = salesReportTitles.map(title =>
-    '<button type="button" class="anas-query-row" data-report-entry onclick="showReportDetails(\\'' + title + '\\')">' +
+    '<button type="button" class="anas-query-row" data-report-entry onclick="showReportDetails(\'' + title + '\')">' +
     '<span class="anas-query-arrow" aria-hidden="true">‹</span><span class="anas-query-row-label">' + title + '</span></button>'
-  ).join('\\n');
+  ).join('\n');
   stagedHtml = stagedHtml.slice(0, salesGroupEnd) + salesReportMenuEntries + stagedHtml.slice(salesGroupEnd);
 
   const salesReportScriptTag = '<script src="./sales-report-engine.js" defer></script>';

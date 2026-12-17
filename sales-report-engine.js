@@ -351,21 +351,40 @@
       for (const invoice of invoices) {
         const snapshot = snapshotInvoiceSettlement(invoice,allocations,returns);
         if (!snapshot.valid) { invalidInvoiceCount++; continue; }
-        const movementRows = allMovements.filter(row => row &&
-          ((row.referenceType === 'sales_invoice' && String(row.referenceId) === String(invoice.id)) ||
-           (row.referenceType === 'customer_debt' && allocations.some(a => a &&
-             a.partyType === 'customer' && a.invoiceType === 'sales_invoice' &&
-             String(a.invoiceId) === String(invoice.id) && String(a.sourceMovementId) === String(row.id)))));
-        if (!movementRows.length) {
-          add('credit','آجل / غير محصل',invoice.id,0n,0n,BigInt(snapshot.outstandingCentimes),0n);
-          continue;
-        }
-        for (const movement of movementRows) {
+        const initialRows = allMovements.filter(row => row &&
+          row.referenceType === 'sales_invoice' && String(row.referenceId) === String(invoice.id));
+        for (const movement of initialRows) {
           const amount = Number.isSafeInteger(movement.amountCentimes) && movement.amountCentimes >= 0
             ? BigInt(movement.amountCentimes) : parseMoneyCentimes(movement.amount);
           if (amount === null) { invalidItemCount++; continue; }
           const channel = movement.paymentChannel || movement.method || movement.paymentMethod || 'طريقة غير محددة';
           add(channel,channel,invoice.id,amount,amount,0n,0n);
+        }
+        const debtAllocations = allocations.filter(row => row && row.partyType === 'customer' &&
+          row.invoiceType === 'sales_invoice' && row.sourceMovementType === 'customer_debt' &&
+          String(row.invoiceId) === String(invoice.id));
+        for (const allocation of debtAllocations) {
+          if (!Number.isSafeInteger(allocation.amountCentimes) || allocation.amountCentimes <= 0) {
+            invalidItemCount++;
+            continue;
+          }
+          const source = allMovements.find(row => row && row.referenceType === 'customer_debt' &&
+            String(row.id) === String(allocation.sourceMovementId));
+          const channel = source
+            ? (source.paymentChannel || source.method || source.paymentMethod || 'طريقة غير محددة')
+            : 'تحصيل غير مربوط';
+          const amount = BigInt(allocation.amountCentimes);
+          add(channel,channel,invoice.id,amount,amount,0n,0n);
+        }
+        if (!initialRows.length && snapshot.paidAtIssueCentimes > 0) {
+          const amount = BigInt(snapshot.paidAtIssueCentimes);
+          add('unknown','طريقة غير محددة',invoice.id,amount,amount,0n,0n);
+        }
+        if (snapshot.outstandingCentimes > 0) {
+          add('credit','آجل / المتبقي',invoice.id,0n,0n,BigInt(snapshot.outstandingCentimes),0n);
+        }
+        if (!initialRows.length && !debtAllocations.length && snapshot.outstandingCentimes === 0) {
+          add('unknown','طريقة غير محددة',invoice.id,0n,0n,0n,0n);
         }
       }
     } else {
@@ -442,8 +461,10 @@
     const previousStart = new Date(previousEnd.getTime() - (days - 1) * dayMs);
     const fromKey = date => date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0');
     const allInvoices = Array.isArray(data.invoices) ? data.invoices.filter(invoice =>
-      invoice && invoice.cancelled !== true && invoice.reversed !== true && invoice.approved !== false &&
-      String(invoice.status || '').toUpperCase() !== 'CANCELLED') : [];
+      invoice && (typeof root.anasIsApprovedReportInvoice === 'function'
+        ? root.anasIsApprovedReportInvoice(invoice)
+        : invoice.cancelled !== true && invoice.reversed !== true && invoice.approved !== false &&
+          String(invoice.status || '').toUpperCase() !== 'CANCELLED')) : [];
     const currentInvoices = allInvoices.filter(invoice=>inDateRange(invoice,range.from,range.to));
     const previousInvoices = allInvoices.filter(invoice=>inDateRange(invoice,fromKey(previousStart),fromKey(previousEnd)));
     const allAllocations = Array.isArray(data.settlementAllocations)?data.settlementAllocations:[];
