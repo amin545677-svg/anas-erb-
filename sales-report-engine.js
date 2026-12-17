@@ -35,6 +35,9 @@
     }
 
     let returnDebtReduction = 0n;
+    let returnTotalCentimes = 0n;
+    let returnCashRefund = 0n;
+    let returnCustomerCredit = 0n;
     for (const row of returns) {
       if (!row || typeof row !== 'object' || Array.isArray(row) ||
           row.status !== 'POSTED' || row.returnType !== 'SALE_RETURN' ||
@@ -42,11 +45,23 @@
           String(row.originalInvoiceId == null ? '' : row.originalInvoiceId) !== String(invoice.id)) continue;
       const returnTotal = Number.isSafeInteger(row.totalCentimes) && row.totalCentimes >= 0
         ? row.totalCentimes : parseMoneyCentimes(row.total);
-      if (!Number.isSafeInteger(row.debtReductionCentimes) || row.debtReductionCentimes < 0 ||
-          !Number.isSafeInteger(returnTotal) || row.debtReductionCentimes > returnTotal)
-        return invalid('INVALID_RETURN_DEBT_REDUCTION');
-      returnDebtReduction += BigInt(row.debtReductionCentimes);
-      if (returnDebtReduction > BigInt(Number.MAX_SAFE_INTEGER)) return invalid('RETURN_REDUCTION_OVERFLOW');
+      const debtReduction = row.debtReductionCentimes;
+      const cashRefund = row.cashRefundCentimes;
+      const customerCredit = row.customerCreditCentimes;
+      const supplierCredit = row.supplierCreditCentimes;
+      if (!Number.isSafeInteger(returnTotal) || returnTotal < 0 ||
+          !Number.isSafeInteger(debtReduction) || debtReduction < 0 ||
+          !Number.isSafeInteger(cashRefund) || cashRefund < 0 ||
+          !Number.isSafeInteger(customerCredit) || customerCredit < 0 ||
+          !Number.isSafeInteger(supplierCredit) || supplierCredit !== 0 ||
+          BigInt(debtReduction) + BigInt(cashRefund) + BigInt(customerCredit) !== BigInt(returnTotal))
+        return invalid('INVALID_RETURN_SETTLEMENT_SPLIT');
+      returnTotalCentimes += BigInt(returnTotal);
+      returnDebtReduction += BigInt(debtReduction);
+      returnCashRefund += BigInt(cashRefund);
+      returnCustomerCredit += BigInt(customerCredit);
+      if ([returnTotalCentimes,returnDebtReduction,returnCashRefund,returnCustomerCredit]
+        .some(value => value > BigInt(Number.MAX_SAFE_INTEGER))) return invalid('RETURN_SETTLEMENT_OVERFLOW');
     }
 
     const collected = BigInt(paid) + laterCollected;
@@ -60,7 +75,10 @@
       paidAtIssueCentimes: paid,
       laterCollectedCentimes: Number(laterCollected),
       collectedCentimes: Number(collected),
+      returnCentimes: Number(returnTotalCentimes),
       returnDebtReductionCentimes: Number(returnDebtReduction),
+      cashRefundCentimes: Number(returnCashRefund),
+      customerCreditCentimes: Number(returnCustomerCredit),
       outstandingCentimes: Number(outstanding),
       status: outstanding === 0n
         ? (returnDebtReduction > 0n && collected < BigInt(total) ? 'مغلق بمرتجع' : 'خالص')
@@ -152,34 +170,52 @@
     }
 
     let returnTotal = 0n;
+    let cashRefundTotal = 0n;
+    let customerCreditTotal = 0n;
     let invalidReturnCount = 0;
     for (const row of returns) {
       if (!row || row.status !== 'POSTED' || row.returnType !== 'SALE_RETURN' ||
           row.originalInvoiceType !== 'sales_invoice') continue;
       const cents = Number.isSafeInteger(row.totalCentimes) && row.totalCentimes >= 0
         ? row.totalCentimes : parseMoneyCentimes(row.total);
+      const debtReduction = row.debtReductionCentimes;
+      const cashRefund = row.cashRefundCentimes;
+      const customerCredit = row.customerCreditCentimes;
+      const supplierCredit = row.supplierCreditCentimes;
       if (!Number.isSafeInteger(cents) || cents < 0 ||
-          !Number.isSafeInteger(row.debtReductionCentimes) || row.debtReductionCentimes < 0 ||
-          row.debtReductionCentimes > cents ||
+          !Number.isSafeInteger(debtReduction) || debtReduction < 0 ||
+          !Number.isSafeInteger(cashRefund) || cashRefund < 0 ||
+          !Number.isSafeInteger(customerCredit) || customerCredit < 0 ||
+          !Number.isSafeInteger(supplierCredit) || supplierCredit !== 0 ||
+          BigInt(debtReduction) + BigInt(cashRefund) + BigInt(customerCredit) !== BigInt(cents) ||
           row.originalInvoiceId === undefined || row.originalInvoiceId === null ||
           String(row.originalInvoiceId).trim() === '') {
         invalidReturnCount++;
         if (Number.isSafeInteger(cents) && cents >= 0) returnTotal += BigInt(cents);
+        if (Number.isSafeInteger(cashRefund) && cashRefund >= 0) cashRefundTotal += BigInt(cashRefund);
+        if (Number.isSafeInteger(customerCredit) && customerCredit >= 0) customerCreditTotal += BigInt(customerCredit);
         continue;
       }
       returnTotal += BigInt(cents);
+      cashRefundTotal += BigInt(cashRefund);
+      customerCreditTotal += BigInt(customerCredit);
     }
     const safe = value => value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= 0n ? Number(value) : null;
+    const safeSigned = value => value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= -BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : null;
     const invoiceTotalCentimes = safe(invoiceTotal);
     const grossSalesCentimes = safe(grossSales);
     const returnCentimes = safe(returnTotal);
     const netSalesCentimes = invoiceTotalCentimes === null || returnCentimes === null
       ? null : invoiceTotalCentimes - returnCentimes;
     const periodCollectionsCentimes = safe(initialPaid + periodAllocationTotal);
+    const cashRefundCentimes = safe(cashRefundTotal);
+    const customerCreditCentimes = safe(customerCreditTotal);
+    const netCollectionsCentimes = safeSigned(initialPaid + periodAllocationTotal - cashRefundTotal);
     return {
       valid: invalidInvoiceCount === 0 && invalidReturnCount === 0 && invalidAllocationCount === 0 &&
         invoiceTotalCentimes !== null && grossSalesCentimes !== null && returnCentimes !== null &&
-        periodCollectionsCentimes !== null && safe(collected) !== null &&
+        periodCollectionsCentimes !== null && cashRefundCentimes !== null && customerCreditCentimes !== null &&
+        netCollectionsCentimes !== null && safe(collected) !== null &&
         safe(outstanding) !== null && safe(discounts) !== null,
       invoiceCount: invoices.length,
       validInvoiceCount: invoices.length - invalidInvoiceCount,
@@ -194,6 +230,9 @@
       outstandingCentimes: safe(outstanding),
       discountCentimes: safe(discounts),
       returnCentimes: returnCentimes,
+      cashRefundCentimes: cashRefundCentimes,
+      customerCreditCentimes: customerCreditCentimes,
+      netCollectionsCentimes: netCollectionsCentimes,
       netSalesCentimes: netSalesCentimes
     };
   }
@@ -280,9 +319,12 @@
       ['الضرائب المسجلة', optionalAmountLabel(taxSummary)],
       ['الرسوم المسجلة', optionalAmountLabel(feeSummary)],
       ['المرتجعات', money(totals.returnCentimes)],
+      ['المبالغ المستردة نقداً', money(totals.cashRefundCentimes)],
+      ['رصيد دائن للعملاء', money(totals.customerCreditCentimes)],
       ['صافي المبيعات', money(totals.netSalesCentimes)],
       ['المحصل على فواتير الفترة', money(totals.collectedCentimes)],
       ['تحصيلات الفترة من جميع الفواتير', money(totals.periodCollectionsCentimes)],
+      ['صافي التحصيل بعد الاستردادات النقدية', money(totals.netCollectionsCentimes)],
       ['المتبقي على فواتير الفترة', money(totals.outstandingCentimes)],
       ['فواتير V1', String(totals.legacyInvoiceCount)],
       ['تكلفة البضاعة المباعة', profitComplete ? formatBigIntCentimes(netCogs) : 'غير مكتمل'],

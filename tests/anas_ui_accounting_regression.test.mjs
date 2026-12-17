@@ -448,7 +448,7 @@ test('sales report settlement snapshot reconciles later customer debt receipts a
     {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-1',sourceMovementType:'sales_invoice',amountCentimes:1000}
   ];
   const returns = [{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',
-    originalInvoiceId:'INV-SR-1',totalCentimes:2000,debtReductionCentimes:1000}];
+    originalInvoiceId:'INV-SR-1',totalCentimes:2000,debtReductionCentimes:1000,cashRefundCentimes:1000,customerCreditCentimes:0,supplierCreditCentimes:0}];
   const result = api.snapshotInvoiceSettlement(invoice,allocations,returns);
   assert.equal(result.valid,true);
   assert.equal(result.collectedCentimes,5000);
@@ -461,6 +461,9 @@ test('sales report settlement snapshot reconciles later customer debt receipts a
   assert.equal(reportTotals.outstandingCentimes,4000);
   assert.equal(reportTotals.discountCentimes,500);
   assert.equal(reportTotals.returnCentimes,2000);
+  assert.equal(reportTotals.cashRefundCentimes,1000);
+  assert.equal(reportTotals.customerCreditCentimes,0);
+  assert.equal(reportTotals.netCollectionsCentimes,9000);
   assert.equal(reportTotals.netSalesCentimes,8000);
   assert.equal(reportTotals.grossSalesCentimes,10500);
   assert.equal(reportTotals.periodCollectionsCentimes,10000);
@@ -485,7 +488,7 @@ test('sales report settlement rejects malformed and over-applied ledger amounts'
     {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-2',sourceMovementType:'customer_debt',sourceMovementId:'MOV-SR-4',amountCentimes:4100}
   ],[]).valid,false);
   assert.equal(api.snapshotInvoiceSettlement(invoice,[],[
-    {status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SR-2',totalCentimes:500,debtReductionCentimes:600}
+    {status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SR-2',totalCentimes:500,debtReductionCentimes:600,cashRefundCentimes:0,customerCreditCentimes:0,supplierCreditCentimes:0}
   ]).valid,false);
 });
 
@@ -655,7 +658,7 @@ test('staging sales report hook renders reconciled totals without mutating AppDa
   const data = {
     invoices:[{id:'INV-SR-3',date:'2026-12-17',customer:'عميل اختبار',total:'100.00',paid:'20.00',remaining:'80.00',discount:'5.00',invoiceLedgerVersion:1}],
     settlementAllocations:[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',sourceMovementId:'MOV-SR-5',amountCentimes:3000,createdAt:'2026-12-17'},{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',sourceMovementId:'MOV-SR-6',amountCentimes:5000,createdAt:'2026-12-18'}],
-    returns:[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SR-3',totalCentimes:2000,debtReductionCentimes:1000,createdAt:'2026-12-17'}]
+    returns:[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SR-3',totalCentimes:2000,debtReductionCentimes:1000,cashRefundCentimes:1000,customerCreditCentimes:0,supplierCreditCentimes:0,createdAt:'2026-12-17'}]
   };
   const before = JSON.stringify(data);
   const rootWindow = {
@@ -669,6 +672,9 @@ test('staging sales report hook renders reconciled totals without mutating AppDa
   rootWindow.showReportDetails('تقرير المبيعات');
   assert.match(content.innerHTML,/تحصيلات الفترة من جميع الفواتير/);
   assert.match(content.innerHTML,/المبيعات قبل الخصم/);
+  assert.match(content.innerHTML,/المبالغ المستردة نقداً/);
+  assert.match(content.innerHTML,/رصيد دائن للعملاء/);
+  assert.match(content.innerHTML,/صافي التحصيل بعد الاستردادات النقدية/);
   assert.match(content.innerHTML,/الضرائب المسجلة/);
   assert.match(content.innerHTML,/الرسوم المسجلة/);
   assert.match(content.innerHTML,/غير مسجل/);
