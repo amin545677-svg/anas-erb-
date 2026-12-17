@@ -482,9 +482,9 @@ test('sales report fails closed on malformed or excessive customer settlement al
 });
 
 test('sales invoice reports display reconciled collection and remaining balances rather than stale invoice snapshots', () => {
-  assert.match(html,/anasBuildSalesInvoiceSettlementSnapshot\(invoice,Array\.isArray\(AppData\.settlementAllocations\)/);
+  assert.match(html,/anasBuildSalesInvoiceSettlementSnapshot\(invoice,reportAllocations,reportReturns\)/);
   assert.match(html,/rows=salesInvoiceTable\(sourceRows,genericCustomerName\)/);
-  assert.match(html,/المتبقي بعد التسويات/);
+  assert.match(html,/المتبقي بعد تسويات الفترة/);
 });
 
 test('sales invoice settlement report applies the selected period to later receipts and return debt reductions', () => {
