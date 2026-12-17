@@ -27,7 +27,8 @@
       if (row.partyType !== 'customer' || row.invoiceType !== 'sales_invoice' ||
           String(row.invoiceId == null ? '' : row.invoiceId) !== String(invoice.id) ||
           row.sourceMovementType !== 'customer_debt') continue;
-      if (!Number.isSafeInteger(row.amountCentimes) || row.amountCentimes <= 0)
+      if (!Number.isSafeInteger(row.amountCentimes) || row.amountCentimes <= 0 ||
+          row.sourceMovementId === undefined || row.sourceMovementId === null || String(row.sourceMovementId).trim() === '')
         return invalid('INVALID_SETTLEMENT_ALLOCATION');
       laterCollected += BigInt(row.amountCentimes);
       if (laterCollected > BigInt(Number.MAX_SAFE_INTEGER)) return invalid('SETTLEMENT_OVERFLOW');
@@ -67,26 +68,87 @@
     };
   }
 
+  function parseStoredCentimes(value) {
+    if (Number.isSafeInteger(value) && value >= 0) return value;
+    if (typeof value === 'string' && /^[0-9]+$/.test(value.trim())) {
+      const parsed = Number(value.trim());
+      return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+    }
+    return null;
+  }
+
+  function optionalInvoiceAmountSummary(invoices, fields) {
+    let total = 0n;
+    let presentCount = 0;
+    let invalidCount = 0;
+    for (const invoice of invoices) {
+      if (!invoice || typeof invoice !== 'object') continue;
+      let selected = null;
+      for (const field of fields) {
+        if (!Object.prototype.hasOwnProperty.call(invoice, field) ||
+            invoice[field] === undefined || invoice[field] === null || invoice[field] === '') continue;
+        const cents = /Centimes$/i.test(field)
+          ? parseStoredCentimes(invoice[field])
+          : parseMoneyCentimes(invoice[field]);
+        selected = { valid: Number.isSafeInteger(cents) && cents >= 0, centimes: cents };
+        break;
+      }
+      if (!selected) continue;
+      presentCount++;
+      if (!selected.valid) invalidCount++;
+      else total += BigInt(selected.centimes);
+    }
+    const totalCentimes = total <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(total) : null;
+    if (totalCentimes === null && presentCount > 0) invalidCount++;
+    return { presentCount:presentCount, invalidCount:invalidCount, totalCentimes:totalCentimes };
+  }
+
   function buildSalesReportTotals(invoices, allocations, returns) {
     if (!Array.isArray(invoices) || !Array.isArray(allocations) || !Array.isArray(returns))
-      return { valid: false, invalidInvoiceCount: 0, invalidReturnCount: 0 };
+      return { valid: false, invalidInvoiceCount: 0, invalidReturnCount: 0, invalidAllocationCount: 0 };
     let invoiceTotal = 0n;
+    let grossSales = 0n;
     let collected = 0n;
+    let initialPaid = 0n;
     let outstanding = 0n;
     let discounts = 0n;
+    let legacyInvoiceCount = 0;
     let invalidInvoiceCount = 0;
     for (const invoice of invoices) {
       const snapshot = snapshotInvoiceSettlement(invoice, allocations, returns);
       const discount = invoice && (invoice.discount === undefined || invoice.discount === null || invoice.discount === '')
         ? 0 : parseMoneyCentimes(invoice.discount);
-      if (!snapshot.valid || !Number.isSafeInteger(discount) || discount < 0) {
+      const subtotal = invoice && invoice.subtotalCentimes !== undefined && invoice.subtotalCentimes !== null
+        ? parseStoredCentimes(invoice.subtotalCentimes)
+        : invoice && invoice.subtotal !== undefined && invoice.subtotal !== null && invoice.subtotal !== ''
+          ? parseMoneyCentimes(invoice.subtotal)
+          : (snapshot.valid && Number.isSafeInteger(discount) ? snapshot.totalCentimes + discount : null);
+      if (!snapshot.valid || !Number.isSafeInteger(discount) || discount < 0 ||
+          !Number.isSafeInteger(subtotal) || subtotal < 0) {
         invalidInvoiceCount++;
         continue;
       }
       invoiceTotal += BigInt(snapshot.totalCentimes);
+      grossSales += BigInt(subtotal);
       collected += BigInt(snapshot.collectedCentimes);
+      initialPaid += BigInt(snapshot.paidAtIssueCentimes);
       outstanding += BigInt(snapshot.outstandingCentimes);
       discounts += BigInt(discount);
+      if (Number(invoice.invoiceLedgerVersion) === 1) legacyInvoiceCount++;
+    }
+
+    let periodAllocationTotal = 0n;
+    let invalidAllocationCount = 0;
+    for (const row of allocations) {
+      if (!row || row.partyType !== 'customer' || row.invoiceType !== 'sales_invoice' ||
+          row.sourceMovementType !== 'customer_debt') continue;
+      if (!Number.isSafeInteger(row.amountCentimes) || row.amountCentimes <= 0 ||
+          row.sourceMovementId === undefined || row.sourceMovementId === null ||
+          String(row.sourceMovementId).trim() === '') {
+        invalidAllocationCount++;
+        continue;
+      }
+      periodAllocationTotal += BigInt(row.amountCentimes);
     }
 
     let returnTotal = 0n;
@@ -109,19 +171,26 @@
     }
     const safe = value => value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= 0n ? Number(value) : null;
     const invoiceTotalCentimes = safe(invoiceTotal);
+    const grossSalesCentimes = safe(grossSales);
     const returnCentimes = safe(returnTotal);
     const netSalesCentimes = invoiceTotalCentimes === null || returnCentimes === null
       ? null : invoiceTotalCentimes - returnCentimes;
+    const periodCollectionsCentimes = safe(initialPaid + periodAllocationTotal);
     return {
-      valid: invalidInvoiceCount === 0 && invalidReturnCount === 0 &&
-        invoiceTotalCentimes !== null && returnCentimes !== null &&
-        safe(collected) !== null && safe(outstanding) !== null && safe(discounts) !== null,
+      valid: invalidInvoiceCount === 0 && invalidReturnCount === 0 && invalidAllocationCount === 0 &&
+        invoiceTotalCentimes !== null && grossSalesCentimes !== null && returnCentimes !== null &&
+        periodCollectionsCentimes !== null && safe(collected) !== null &&
+        safe(outstanding) !== null && safe(discounts) !== null,
       invoiceCount: invoices.length,
       validInvoiceCount: invoices.length - invalidInvoiceCount,
       invalidInvoiceCount: invalidInvoiceCount,
       invalidReturnCount: invalidReturnCount,
+      invalidAllocationCount: invalidAllocationCount,
+      legacyInvoiceCount: legacyInvoiceCount,
+      grossSalesCentimes: grossSalesCentimes,
       invoiceTotalCentimes: invoiceTotalCentimes,
       collectedCentimes: safe(collected),
+      periodCollectionsCentimes: periodCollectionsCentimes,
       outstandingCentimes: safe(outstanding),
       discountCentimes: safe(discounts),
       returnCentimes: returnCentimes,
@@ -177,6 +246,13 @@
       .filter(row => isInReportRange(row, ['createdAt', 'date', 'timestamp']));
     const totals = buildSalesReportTotals(invoices, allocations, returns);
     const money = formatCentimes;
+    const taxSummary = optionalInvoiceAmountSummary(invoices,
+      ['taxAmountCentimes','taxCentimes','vatCentimes','taxAmount','vatAmount']);
+    const feeSummary = optionalInvoiceAmountSummary(invoices,
+      ['feeAmountCentimes','feesAmountCentimes','feesCentimes','feeCentimes','feeAmount','feesAmount']);
+    const optionalAmountLabel = summary => invoices.length === 0 ? '—' :
+      summary.presentCount === 0 ? 'غير مسجل' :
+      summary.invalidCount > 0 || summary.totalCentimes === null ? 'يحتاج مطابقة' : money(summary.totalCentimes);
     let profit = null;
     try {
       if (typeof root.anasCalculateNetProfitCents === 'function') {
@@ -198,12 +274,17 @@
     const grossProfit = profitComplete ? profit.confirmedSalesCents - profit.returnsCents - netCogs : null;
     const cards = [
       ['عدد الفواتير', String(totals.invoiceCount)],
-      ['إجمالي الفواتير', money(totals.invoiceTotalCentimes)],
+      ['المبيعات قبل الخصم', money(totals.grossSalesCentimes)],
+      ['إجمالي الفواتير بعد الخصم', money(totals.invoiceTotalCentimes)],
       ['الخصومات', money(totals.discountCentimes)],
+      ['الضرائب المسجلة', optionalAmountLabel(taxSummary)],
+      ['الرسوم المسجلة', optionalAmountLabel(feeSummary)],
       ['المرتجعات', money(totals.returnCentimes)],
       ['صافي المبيعات', money(totals.netSalesCentimes)],
-      ['المبالغ المحصلة', money(totals.collectedCentimes)],
-      ['المبالغ المتبقية', money(totals.outstandingCentimes)],
+      ['المحصل على فواتير الفترة', money(totals.collectedCentimes)],
+      ['تحصيلات الفترة من جميع الفواتير', money(totals.periodCollectionsCentimes)],
+      ['المتبقي على فواتير الفترة', money(totals.outstandingCentimes)],
+      ['فواتير V1', String(totals.legacyInvoiceCount)],
       ['تكلفة البضاعة المباعة', profitComplete ? formatBigIntCentimes(netCogs) : 'غير مكتمل'],
       ['مجمل الربح', profitComplete ? formatBigIntCentimes(grossProfit) : 'غير مكتمل'],
       ['صافي الربح بعد مصاريف النقل', profitComplete ? formatBigIntCentimes(profit.netProfitCents) : 'غير مكتمل']
@@ -229,15 +310,23 @@
       : '<p style="text-align:center;color:var(--mp-text-muted,#64748b)">لا توجد فواتير ضمن الفترة المحددة.</p>';
     const integrity = !totals.valid
       ? '<p role="alert" style="color:#b91c1c;font-weight:700">تنبيه مطابقة: ' + totals.invalidInvoiceCount +
-        ' فاتورة و' + totals.invalidReturnCount + ' مرتجعاً تحتوي على بيانات تسوية أو مبالغ غير صالحة؛ لم تُحوّل القيم التالفة إلى أصفار.</p>'
-      : '<p style="color:var(--mp-text-muted,#64748b);font-size:12px">احتُسب التحصيل من دفعات الفواتير وتخصيصات تسديد ديون العملاء، والمتبقي بعد تسويات الفترة وتخفيضات ديون المرتجعات.</p>';
+        ' فاتورة و' + totals.invalidReturnCount + ' مرتجعاً و' + totals.invalidAllocationCount +
+        ' تخصيص تحصيل تحتوي على بيانات غير صالحة؛ لم تُحوّل القيم التالفة إلى أصفار.</p>'
+      : '<p style="color:var(--mp-text-muted,#64748b);font-size:12px">يفصل التقرير بين التحصيل على فواتير الفترة والتحصيلات التي حدثت في الفترة على جميع الفواتير.</p>';
+    const taxFeeIntegrity = invoices.length > 0 &&
+      (taxSummary.presentCount < invoices.length || feeSummary.presentCount < invoices.length ||
+       taxSummary.invalidCount > 0 || feeSummary.invalidCount > 0)
+      ? '<p role="alert" style="color:#b45309;font-weight:700">تنبيه ضرائب ورسوم: حقول المبالغ الضريبية والرسوم غير مسجلة أو غير مكتملة لبعض الفواتير؛ لا تُعامل القيم غير المسجلة كصفر ولا تفترض أنها مشمولة في الإجمالي.</p>' : '';
+    const legacyIntegrity = totals.legacyInvoiceCount > 0
+      ? '<p role="alert" style="color:#b45309;font-weight:700">تنبيه مسار دفتر الأستاذ: ' + totals.legacyInvoiceCount +
+        ' فاتورة تحمل invoiceLedgerVersion=1؛ يلزم تدقيقها ضمن مسار V1 وعدم افتراض أنها اجتازت مطابقة V2.</p>' : '';
     const profitIntegrity = !profitComplete
       ? '<p role="alert" style="color:#b45309;font-weight:700">تنبيه تكلفة وربحية: تعذر اعتماد تكلفة البضاعة أو الربح كاملاً؛ عدد أسطر التكلفة الناقصة: ' +
         escapeHtml(profit && Number.isSafeInteger(profit.incompleteCostLines) ? profit.incompleteCostLines : 'غير محدد') +
         '، وعدد السجلات غير الصالحة: ' + escapeHtml(profit && Number.isSafeInteger(profit.invalidRows) ? profit.invalidRows : 'غير محدد') +
         '. راجع تكاليف الشراء والمرتجعات قبل اعتماد هامش الربح.</p>' : '';
     const content = root.document && root.document.getElementById('customReportContent');
-    if (content) content.innerHTML = summary + integrity + profitIntegrity + table;
+    if (content) content.innerHTML = summary + integrity + taxFeeIntegrity + legacyIntegrity + profitIntegrity + table;
   }
 
 
@@ -246,7 +335,7 @@
     'تقرير المبيعات حسب المنتج','تقرير المبيعات حسب التصنيف','تقرير المبيعات حسب العميل',
     'تقرير المبيعات حسب المستخدم','تقرير المبيعات حسب المخزن','تقرير المبيعات حسب طريقة الدفع',
     'تقرير المنتجات الأكثر مبيعاً','تقرير المنتجات الأقل مبيعاً','تقرير مقارنة فترات المبيعات',
-    'تقرير أداء نقاط البيع'
+    'تقرير أداء نقاط البيع','تقرير بحركة سداد العملاء حسب طريقة الدفع'
   ]);
 
   function parseQuantityMicros(value) {
@@ -353,6 +442,27 @@
           const label = isCategory ? category : productName;
           add(key,label,invoice.id,lineTotal,0n,0n,quantity);
         }
+      }
+    } else if (title === 'تقرير بحركة سداد العملاء حسب طريقة الدفع') {
+      const cashRows = Array.isArray(data.cashMovements) ? data.cashMovements : [];
+      const bankRows = Array.isArray(data.bankMovements) ? data.bankMovements : [];
+      const allMovements = cashRows.concat(bankRows);
+      for (const allocation of allocations) {
+        if (!allocation || allocation.partyType !== 'customer' || allocation.invoiceType !== 'sales_invoice' ||
+            allocation.sourceMovementType !== 'customer_debt') continue;
+        if (!Number.isSafeInteger(allocation.amountCentimes) || allocation.amountCentimes <= 0 ||
+            allocation.sourceMovementId === undefined || allocation.sourceMovementId === null ||
+            String(allocation.sourceMovementId).trim() === '') {
+          invalidItemCount++;
+          continue;
+        }
+        const source = allMovements.find(row => row && row.referenceType === 'customer_debt' &&
+          String(row.id) === String(allocation.sourceMovementId));
+        const channel = source
+          ? (source.paymentChannel || source.method || source.paymentMethod || 'unknown')
+          : 'unlinked';
+        const amount = BigInt(allocation.amountCentimes);
+        add(channel,paymentChannelLabel(channel),allocation.invoiceId,amount,amount,0n,0n);
       }
     } else if (title === 'تقرير المبيعات حسب طريقة الدفع') {
       const cashRows = Array.isArray(data.cashMovements) ? data.cashMovements : [];
@@ -531,9 +641,11 @@
     const warning = grouped.invalidInvoiceCount || grouped.invalidItemCount
       ? '<p role="alert" style="color:#b91c1c;font-weight:700">تنبيه مطابقة: فواتير غير صالحة ' + grouped.invalidInvoiceCount +
         '، وأسطر منتجات غير صالحة ' + grouped.invalidItemCount + '؛ لم تُحوّل القيم غير الصالحة إلى أصفار.</p>' : '';
-    const note = productMode
-      ? '<p style="font-size:12px;color:var(--mp-text-muted,#64748b)">قيمة البنود قبل توزيع خصم الفاتورة والمرتجعات؛ راجع تقرير الخصومات والمرتجعات للمطابقة النهائية.</p>'
-      : '<p style="font-size:12px;color:var(--mp-text-muted,#64748b)">تعرض النتائج الفواتير المعتمدة فقط، وتُحسب الأرصدة بعد تخصيصات التحصيل والمرتجعات المسجلة داخل الفترة.</p>';
+    const note = title === 'تقرير بحركة سداد العملاء حسب طريقة الدفع'
+      ? '<p style="font-size:12px;color:var(--mp-text-muted,#64748b)">يعرض تخصيصات تسديد ديون العملاء المسجلة خلال الفترة، بما في ذلك الفواتير الصادرة قبلها، ويقسم حركة الدفع حسب مبالغ التخصيص لمنع تكرار الحركة المشتركة.</p>'
+      : productMode
+        ? '<p style="font-size:12px;color:var(--mp-text-muted,#64748b)">قيمة البنود قبل توزيع خصم الفاتورة والمرتجعات؛ راجع تقرير الخصومات والمرتجعات للمطابقة النهائية.</p>'
+        : '<p style="font-size:12px;color:var(--mp-text-muted,#64748b)">تعرض النتائج الفواتير المعتمدة فقط، وتُحسب الأرصدة بعد تخصيصات التحصيل والمرتجعات المسجلة داخل الفترة.</p>';
     const content = root.document && root.document.getElementById('customReportContent');
     if (content) content.innerHTML = warning + note + table;
   }

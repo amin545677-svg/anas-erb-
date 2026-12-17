@@ -441,10 +441,10 @@ test('sales report settlement snapshot reconciles later customer debt receipts a
   const isolated = { window: windowRef, BigInt, Number, String, Object, Array, Math, Intl };
   vm.runInNewContext(salesReportEngine, isolated);
   const api = windowRef.ANASSalesReports;
-  const invoice = {id:'INV-SR-1',total:'100.00',paid:'20.00',remaining:'80.00',discount:'5.00'};
+  const invoice = {id:'INV-SR-1',total:'100.00',paid:'20.00',remaining:'80.00',discount:'5.00',invoiceLedgerVersion:1};
   const allocations = [
-    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-1',sourceMovementType:'customer_debt',amountCentimes:3000},
-    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-OTHER',sourceMovementType:'customer_debt',amountCentimes:5000},
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-1',sourceMovementType:'customer_debt',sourceMovementId:'MOV-SR-1',amountCentimes:3000},
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-OTHER',sourceMovementType:'customer_debt',sourceMovementId:'MOV-SR-2',amountCentimes:5000},
     {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-1',sourceMovementType:'sales_invoice',amountCentimes:1000}
   ];
   const returns = [{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',
@@ -462,8 +462,11 @@ test('sales report settlement snapshot reconciles later customer debt receipts a
   assert.equal(reportTotals.discountCentimes,500);
   assert.equal(reportTotals.returnCentimes,2000);
   assert.equal(reportTotals.netSalesCentimes,8000);
+  assert.equal(reportTotals.grossSalesCentimes,10500);
+  assert.equal(reportTotals.periodCollectionsCentimes,10000);
+  assert.equal(reportTotals.legacyInvoiceCount,1);
   const fullySettled = api.snapshotInvoiceSettlement(invoice,[
-    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-1',sourceMovementType:'customer_debt',amountCentimes:8000}
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-1',sourceMovementType:'customer_debt',sourceMovementId:'MOV-SR-3',amountCentimes:8000}
   ],[]);
   assert.equal(fullySettled.valid,true);
   assert.equal(fullySettled.outstandingCentimes,0);
@@ -479,7 +482,7 @@ test('sales report settlement rejects malformed and over-applied ledger amounts'
     {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-2',sourceMovementType:'customer_debt',amountCentimes:'1000'}
   ],[]).valid,false);
   assert.equal(api.snapshotInvoiceSettlement(invoice,[
-    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-2',sourceMovementType:'customer_debt',amountCentimes:4100}
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-2',sourceMovementType:'customer_debt',sourceMovementId:'MOV-SR-4',amountCentimes:4100}
   ],[]).valid,false);
   assert.equal(api.snapshotInvoiceSettlement(invoice,[],[
     {status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SR-2',totalCentimes:500,debtReductionCentimes:600}
@@ -518,6 +521,23 @@ test('sales grouped reports reconcile product, category, customer, user, warehou
   assert.equal(api.GROUPED_REPORT_TITLES.length,14);
 });
 
+
+
+test('customer debt collection method report includes old invoices and allocates a shared receipt only by its split amounts', () => {
+  const windowRef={};
+  vm.runInNewContext(salesReportEngine,{window:windowRef,BigInt,Number,String,Object,Array,Math,Intl});
+  const allocations=[
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'OLD-INV-1',sourceMovementType:'customer_debt',sourceMovementId:'MOV-OLD',amountCentimes:3000},
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'OLD-INV-2',sourceMovementType:'customer_debt',sourceMovementId:'MOV-OLD',amountCentimes:2000}
+  ];
+  const data={cashMovements:[{id:'MOV-OLD',referenceType:'customer_debt',paymentChannel:'cash',amountCentimes:5000}],bankMovements:[]};
+  const grouped=windowRef.ANASSalesReports.buildGroupedSalesRows('تقرير بحركة سداد العملاء حسب طريقة الدفع',data,[],allocations,[]);
+  const cash=grouped.rows.find(row=>row.key==='cash');
+  assert.ok(cash);
+  assert.equal(cash.totalCentimes,5000n);
+  assert.equal(cash.invoiceCount,2);
+  assert.equal(cash.label,'نقداً');
+});
 
 test('sales payment method report presents bank transfer and card channels in Arabic', () => {
   const windowRef = {};
@@ -608,7 +628,7 @@ test('staging sales report hook renders reconciled totals without mutating AppDa
   const content = {innerHTML:''};
   const data = {
     invoices:[{id:'INV-SR-3',date:'2026-12-17',customer:'عميل اختبار',total:'100.00',paid:'20.00',remaining:'80.00',discount:'5.00'}],
-    settlementAllocations:[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',amountCentimes:3000,createdAt:'2026-12-17'},{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',amountCentimes:5000,createdAt:'2026-12-18'}],
+    settlementAllocations:[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',sourceMovementId:'MOV-SR-5',amountCentimes:3000,createdAt:'2026-12-17'},{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',sourceMovementId:'MOV-SR-6',amountCentimes:5000,createdAt:'2026-12-18'}],
     returns:[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SR-3',totalCentimes:2000,debtReductionCentimes:1000,createdAt:'2026-12-17'}]
   };
   const before = JSON.stringify(data);
@@ -621,6 +641,13 @@ test('staging sales report hook renders reconciled totals without mutating AppDa
   };
   vm.runInNewContext(salesReportEngine,{window:rootWindow,BigInt,Number,String,Object,Array,Math,Intl});
   rootWindow.showReportDetails('تقرير المبيعات');
+  assert.match(content.innerHTML,/تحصيلات الفترة من جميع الفواتير/);
+  assert.match(content.innerHTML,/المبيعات قبل الخصم/);
+  assert.match(content.innerHTML,/الضرائب المسجلة/);
+  assert.match(content.innerHTML,/الرسوم المسجلة/);
+  assert.match(content.innerHTML,/غير مسجل/);
+  assert.match(content.innerHTML,/حقول المبالغ الضريبية والرسوم غير مسجلة/);
+  assert.match(content.innerHTML,/فواتير V1/);
   assert.match(content.innerHTML,/المبالغ المحصلة/);
   assert.match(content.innerHTML,/المتبقي بعد تسويات الفترة/);
   assert.match(content.innerHTML,/عميل اختبار/);
