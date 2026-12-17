@@ -623,8 +623,8 @@ export async function buildStagingHosting(options = {}) {
     'customer debt FIFO canonical invoice timestamp (right)');
 
   stagedHtml = replaceStagingOnce(stagedHtml,
+    "const normalized = String(value).trim()\n                .replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))",
     "const normalized = String(value).trim()\n                .split(String.fromCharCode(8206)).join('')\n                .split(String.fromCharCode(8207)).join('')\n                .split(String.fromCharCode(8234)).join('')\n                .split(String.fromCharCode(8235)).join('')\n                .split(String.fromCharCode(8236)).join('')\n                .split(String.fromCharCode(8237)).join('')\n                .split(String.fromCharCode(8238)).join('')\n                .replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))",
-    "const normalized = String(value).trim()\n                .replace(/[\\u200e\\u200f\\u202a-\\u202e]/g, '')\n                .replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))",
     'Arabic report date parser strips bidirectional control marks');
 
   const fleetPosFinalizeAnchor = "            finalizeSale();\n            return true;";
