@@ -486,6 +486,37 @@ test('sales report settlement rejects malformed and over-applied ledger amounts'
   ]).valid,false);
 });
 
+
+test('sales report exposes cost of goods sold and gross/net profit only when cost data is complete', () => {
+  const content = {innerHTML:''};
+  const data = {invoices:[],settlementAllocations:[],returns:[],expenses:[],anasFleetState:{}};
+  const rootWindow = {
+    __ANAS_GET_APP_DATA__:()=>data,
+    getReportApprovedInvoices:()=>[],
+    reportItemInRange:()=>true,
+    anasCalculateNetProfitCents:()=>({
+      cogsCents:3000n,restoredCostCents:100n,confirmedSalesCents:10000n,
+      returnsCents:200n,netProfitCents:6500n,incompleteCostLines:0,invalidRows:0
+    }),
+    showReportDetails:()=>true,
+    document:{getElementById:id=>id==='customReportContent'?content:null}
+  };
+  vm.runInNewContext(salesReportEngine,{window:rootWindow,BigInt,Number,String,Object,Array,Math,Intl});
+  rootWindow.showReportDetails('تقرير المبيعات');
+  assert.match(content.innerHTML,/تكلفة البضاعة المباعة/);
+  assert.match(content.innerHTML,/مجمل الربح/);
+  assert.match(content.innerHTML,/صافي الربح بعد مصاريف النقل/);
+  assert.match(content.innerHTML,/2 900,00 د\.ج/);
+  assert.match(content.innerHTML,/6 900,00 د\.ج/);
+  rootWindow.anasCalculateNetProfitCents=()=>({
+    cogsCents:3000n,restoredCostCents:0n,confirmedSalesCents:10000n,
+    returnsCents:0n,netProfitCents:7000n,incompleteCostLines:1,invalidRows:0
+  });
+  rootWindow.showReportDetails('تقرير المبيعات');
+  assert.match(content.innerHTML,/غير مكتمل/);
+  assert.match(content.innerHTML,/عدد أسطر التكلفة الناقصة: 1/);
+});
+
 test('staging sales report hook renders reconciled totals without mutating AppData', () => {
   const content = {innerHTML:''};
   const data = {

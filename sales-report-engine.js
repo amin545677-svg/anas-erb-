@@ -145,6 +145,16 @@
     return (negative ? '−' : '') + whole + ',' + fraction + ' د.ج';
   }
 
+
+  function formatBigIntCentimes(value) {
+    if (typeof value !== 'bigint') return 'غير مكتمل';
+    const negative = value < 0n;
+    const absolute = negative ? -value : value;
+    const whole = (absolute / 100n).toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g, ' ');
+    const fraction = (absolute % 100n).toString().padStart(2, '0');
+    return (negative ? '−' : '') + whole + ',' + fraction + ' د.ج';
+  }
+
   function getAppData() {
     if (typeof root.__ANAS_GET_APP_DATA__ === 'function') return root.__ANAS_GET_APP_DATA__();
     return root.AppData && typeof root.AppData === 'object' ? root.AppData : null;
@@ -167,6 +177,25 @@
       .filter(row => isInReportRange(row, ['createdAt', 'date', 'timestamp']));
     const totals = buildSalesReportTotals(invoices, allocations, returns);
     const money = formatCentimes;
+    let profit = null;
+    try {
+      if (typeof root.anasCalculateNetProfitCents === 'function') {
+        profit = root.anasCalculateNetProfitCents({
+          invoices: Array.isArray(data.invoices) ? data.invoices : [],
+          returns: Array.isArray(data.returns) ? data.returns : [],
+          fleetState: data.anasFleetState || null,
+          expenses: Array.isArray(data.expenses) ? data.expenses : [],
+          inRange: (row, keys) => isInReportRange(row, keys)
+        });
+      }
+    } catch (_) { profit = null; }
+    const profitValuesValid = profit && typeof profit.cogsCents === 'bigint' &&
+      typeof profit.restoredCostCents === 'bigint' && typeof profit.confirmedSalesCents === 'bigint' &&
+      typeof profit.returnsCents === 'bigint' && typeof profit.netProfitCents === 'bigint';
+    const profitComplete = !!profitValuesValid && Number(profit.incompleteCostLines || 0) === 0 &&
+      Number(profit.invalidRows || 0) === 0;
+    const netCogs = profitValuesValid ? profit.cogsCents - profit.restoredCostCents : null;
+    const grossProfit = profitComplete ? profit.confirmedSalesCents - profit.returnsCents - netCogs : null;
     const cards = [
       ['عدد الفواتير', String(totals.invoiceCount)],
       ['إجمالي الفواتير', money(totals.invoiceTotalCentimes)],
@@ -174,7 +203,10 @@
       ['المرتجعات', money(totals.returnCentimes)],
       ['صافي المبيعات', money(totals.netSalesCentimes)],
       ['المبالغ المحصلة', money(totals.collectedCentimes)],
-      ['المبالغ المتبقية', money(totals.outstandingCentimes)]
+      ['المبالغ المتبقية', money(totals.outstandingCentimes)],
+      ['تكلفة البضاعة المباعة', profitComplete ? formatBigIntCentimes(netCogs) : 'غير مكتمل'],
+      ['مجمل الربح', profitComplete ? formatBigIntCentimes(grossProfit) : 'غير مكتمل'],
+      ['صافي الربح بعد مصاريف النقل', profitComplete ? formatBigIntCentimes(profit.netProfitCents) : 'غير مكتمل']
     ];
     const summary = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-bottom:12px;">' +
       cards.map(([label, value]) => '<div style="min-width:0;padding:10px;border:1px solid var(--mp-border,#cbd5e1);border-radius:9px;background:var(--mp-card-bg,#fff);color:var(--mp-text-dark,#0f172a);"><small style="color:var(--mp-text-muted,#64748b)">' +
@@ -199,8 +231,13 @@
       ? '<p role="alert" style="color:#b91c1c;font-weight:700">تنبيه مطابقة: ' + totals.invalidInvoiceCount +
         ' فاتورة و' + totals.invalidReturnCount + ' مرتجعاً تحتوي على بيانات تسوية أو مبالغ غير صالحة؛ لم تُحوّل القيم التالفة إلى أصفار.</p>'
       : '<p style="color:var(--mp-text-muted,#64748b);font-size:12px">احتُسب التحصيل من دفعات الفواتير وتخصيصات تسديد ديون العملاء، والمتبقي بعد تسويات الفترة وتخفيضات ديون المرتجعات.</p>';
+    const profitIntegrity = !profitComplete
+      ? '<p role="alert" style="color:#b45309;font-weight:700">تنبيه تكلفة وربحية: تعذر اعتماد تكلفة البضاعة أو الربح كاملاً؛ عدد أسطر التكلفة الناقصة: ' +
+        escapeHtml(profit && Number.isSafeInteger(profit.incompleteCostLines) ? profit.incompleteCostLines : 'غير محدد') +
+        '، وعدد السجلات غير الصالحة: ' + escapeHtml(profit && Number.isSafeInteger(profit.invalidRows) ? profit.invalidRows : 'غير محدد') +
+        '. راجع تكاليف الشراء والمرتجعات قبل اعتماد هامش الربح.</p>' : '';
     const content = root.document && root.document.getElementById('customReportContent');
-    if (content) content.innerHTML = summary + integrity + table;
+    if (content) content.innerHTML = summary + integrity + profitIntegrity + table;
   }
 
   const api = Object.freeze({
