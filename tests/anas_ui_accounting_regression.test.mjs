@@ -403,13 +403,14 @@ test('capital report surfaces undated movements and applies bounded-period exclu
  assert.ok(start>=0&&end>start);
  const titleNode={},content={},modal={classList:{add(){}}},search={value:''};
  const nodes={customReportTitle:titleNode,customReportContent:content,customReportModal:modal,anasReportSearch:search};
+ let range={from:'2026-12-01',to:'2026-12-31'};
  const g={
   AppData:{caisseBalance:'100.00',products:[],customers:[],suppliers:[],supplierMovements:[],clientMovements:[],invoices:[],
    cashMovements:[
     {id:'CAP-DATED',date:'2026-12-10',type:'owner_contribution',referenceType:'owner_contribution',amountCentimes:'1234'},
     {id:'CAP-UNDATED',type:'owner_withdrawal',referenceType:'owner_withdrawal',amountCentimes:'250'}
    ],bankMovements:[],bankAccounts:[],fixedAssets:[]},
-  applyReportDateRange:()=>true,getReportRange:()=>({from:'2026-12-01',to:'2026-12-31'}),
+  applyReportDateRange:()=>true,getReportRange:()=>range,
   anasBuildCustomerReconciliationRows:()=>[],
   anasBuildSupplierStatement:()=>({valid:{reconciliation:true,balance:true,ledger:true},balanceCentimes:0}),
   document:{getElementById:id=>nodes[id]||null}
@@ -425,7 +426,7 @@ test('capital report surfaces undated movements and applies bounded-period exclu
  assert.equal(bounded.undatedMovementRows.length,1);
  assert.match(content.innerHTML,/مستبعد من إجمالي الفترة لعدم توفر تاريخ موثوق/);
  assert.match(content.innerHTML,/حركات رأس المال بلا تاريخ موثوق/);
- g.getReportRange=()=>({from:'',to:''});
+ range={from:'',to:''};
  const allTime=context.run('تقرير رأس المال');
  assert.equal(allTime.contributions,1234n);
  assert.equal(allTime.withdrawals,250n,'all-time totals must retain undated movements');
