@@ -293,7 +293,7 @@
   function paymentChannelLabel(value) {
     const key = String(value || '').trim().toLowerCase();
     const labels = {
-      cash:'نقداً', bank:'بنك', bank_transfer:'تحويل بنكي', transfer:'تحويل بنكي',
+      cash:'نقداً', bank:'بنك', bank_transfer:'تحويل بنكي', transfer:'تحويل بنكي', unknown:'طريقة غير محددة',
       cheque:'شيك', check:'شيك', card:'بطاقة', credit_card:'بطاقة',
       pos:'نقطة بيع', wallet:'محفظة إلكترونية', other:'أخرى'
     };
@@ -384,7 +384,7 @@
             ? (source.paymentChannel || source.method || source.paymentMethod || 'طريقة غير محددة')
             : 'تحصيل غير مربوط';
           const amount = BigInt(allocation.amountCentimes);
-          add(channel,channel,invoice.id,amount,amount,0n,0n);
+          add(channel,paymentChannelLabel(channel),invoice.id,amount,amount,0n,0n);
         }
         if (!initialRows.length && snapshot.paidAtIssueCentimes > 0) {
           const amount = BigInt(snapshot.paidAtIssueCentimes);

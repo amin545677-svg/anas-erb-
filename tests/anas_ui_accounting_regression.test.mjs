@@ -570,6 +570,7 @@ test('payment method sales report allocates shared customer debt receipts per in
   assert.ok(cash);
   assert.equal(cash.totalCentimes,5000n);
   assert.equal(cash.invoiceCount,2);
+  assert.equal(cash.label,'نقداً');
   assert.equal(cash.collectedCentimes,5000n);
 });
 
