@@ -290,6 +290,16 @@
       String(monday.getDate()).padStart(2, '0');
   }
 
+  function paymentChannelLabel(value) {
+    const key = String(value || '').trim().toLowerCase();
+    const labels = {
+      cash:'نقداً', bank:'بنك', bank_transfer:'تحويل بنكي', transfer:'تحويل بنكي',
+      cheque:'شيك', check:'شيك', card:'بطاقة', credit_card:'بطاقة',
+      pos:'نقطة بيع', wallet:'محفظة إلكترونية', other:'أخرى'
+    };
+    return labels[key] || String(value || 'طريقة غير محددة');
+  }
+
   function getProductRecord(item, data) {
     const id = item && (item.id || item.productId || item.product_id);
     return (Array.isArray(data.products) ? data.products : []).find(product =>
@@ -357,8 +367,8 @@
           const amount = Number.isSafeInteger(movement.amountCentimes) && movement.amountCentimes >= 0
             ? BigInt(movement.amountCentimes) : parseMoneyCentimes(movement.amount);
           if (amount === null) { invalidItemCount++; continue; }
-          const channel = movement.paymentChannel || movement.method || movement.paymentMethod || 'طريقة غير محددة';
-          add(channel,channel,invoice.id,amount,amount,0n,0n);
+          const channel = movement.paymentChannel || movement.method || movement.paymentMethod || 'unknown';
+          add(channel,paymentChannelLabel(channel),invoice.id,amount,amount,0n,0n);
         }
         const debtAllocations = allocations.filter(row => row && row.partyType === 'customer' &&
           row.invoiceType === 'sales_invoice' && row.sourceMovementType === 'customer_debt' &&

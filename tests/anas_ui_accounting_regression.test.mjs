@@ -518,6 +518,40 @@ test('sales grouped reports reconcile product, category, customer, user, warehou
   assert.equal(api.GROUPED_REPORT_TITLES.length,14);
 });
 
+
+test('sales payment method report presents bank transfer and card channels in Arabic', () => {
+  const windowRef = {};
+  vm.runInNewContext(salesReportEngine,{window:windowRef,BigInt,Number,String,Object,Array,Math,Intl});
+  const invoice={id:'INV-CHANNEL',total:'20.00',paid:'20.00',remaining:'0.00'};
+  const data={cashMovements:[],bankMovements:[
+    {id:'BANK-1',referenceType:'sales_invoice',referenceId:'INV-CHANNEL',paymentChannel:'bank_transfer',amountCentimes:2000}
+  ]};
+  const grouped=windowRef.ANASSalesReports.buildGroupedSalesRows('تقرير المبيعات حسب طريقة الدفع',data,[invoice],[],[]);
+  assert.equal(grouped.rows[0].key,'bank_transfer');
+  assert.equal(grouped.rows[0].label,'تحويل بنكي');
+});
+
+test('sales period comparison compares the selected range with the immediately preceding equal-length range', () => {
+  const content={innerHTML:''};
+  const data={invoices:[
+    {id:'INV-CURRENT',createdAt:'2026-12-17T10:00:00.000Z',total:'100.00',paid:'100.00',remaining:'0.00'},
+    {id:'INV-PREVIOUS',createdAt:'2026-12-16T10:00:00.000Z',total:'50.00',paid:'50.00',remaining:'0.00'}
+  ],settlementAllocations:[],returns:[]};
+  const rootWindow={
+    __ANAS_GET_APP_DATA__:()=>data,
+    getReportRange:()=>({from:'2026-12-17',to:'2026-12-17'}),
+    anasIsApprovedReportInvoice:()=>true,
+    showReportDetails:()=>true,
+    document:{getElementById:id=>id==='customReportContent'?content:null}
+  };
+  vm.runInNewContext(salesReportEngine,{window:rootWindow,BigInt,Number,String,Object,Array,Math,Intl});
+  rootWindow.showReportDetails('تقرير مقارنة فترات المبيعات');
+  assert.match(content.innerHTML,/100,00 د\.ج/);
+  assert.match(content.innerHTML,/50,00 د\.ج/);
+  assert.match(content.innerHTML,/100\.0%/);
+  assert.match(content.innerHTML,/السابقة \(1 يوم\)/);
+});
+
 test('payment method sales report allocates shared customer debt receipts per invoice without double counting', () => {
   const windowRef = {};
   vm.runInNewContext(salesReportEngine,{window:windowRef,BigInt,Number,String,Object,Array,Math,Intl});
