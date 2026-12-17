@@ -150,7 +150,7 @@
     if (typeof value !== 'bigint') return 'غير مكتمل';
     const negative = value < 0n;
     const absolute = negative ? -value : value;
-    const whole = (absolute / 100n).toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g, ' ');
+    const whole = (absolute / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     const fraction = (absolute % 100n).toString().padStart(2, '0');
     return (negative ? '−' : '') + whole + ',' + fraction + ' د.ج';
   }
