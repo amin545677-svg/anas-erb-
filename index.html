@@ -10712,11 +10712,11 @@ else if(title === 'تقرير المبيعات') {
                 const reportReturns=Array.isArray(AppData.returns)?AppData.returns.filter(row=>reportItemInRange(row,['createdAt','date','timestamp'])):[];
                 const reportAllocations=Array.isArray(AppData.settlementAllocations)?AppData.settlementAllocations.filter(row=>reportItemInRange(row,['createdAt'])):[];
                 const rows=reportInvoices.map(invoice=>{
-                    const settlement=anasBuildSalesInvoiceSettlementSnapshot(invoice,Array.isArray(AppData.settlementAllocations)?AppData.settlementAllocations:[],reportReturns);
+                    const settlement=anasBuildSalesInvoiceSettlementSnapshot(invoice,reportAllocations,reportReturns);
                     return '<tr style="border-bottom:1px solid var(--mp-border)"><td>'+esc(invoice.id??'—')+'</td><td>'+esc(invoice.date||invoice.createdAt||invoice.invoiceDate||'—')+'</td><td>'+esc(invoice.customer||'عميل نقدي')+'</td><td>'+esc(reportDisplay(invoice.total))+'</td><td>'+esc(settlement.valid?anasCentsToCurrency(settlement.collectedCentimes):'غير صالح')+'</td><td>'+esc(settlement.valid?anasCentsToCurrency(settlement.outstandingCentimes):'غير صالح')+'</td><td>'+esc(settlement.valid?settlement.status:'تحتاج مطابقة')+'</td></tr>';
                 }).join('');
                 content.innerHTML=reportInvoices.length?'<div style="max-height:360px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;color:var(--mp-text-dark);"><thead><tr style="background:var(--mp-table-head)"><th>رقم الفاتورة</th><th>التاريخ</th><th>العميل</th><th>الإجمالي</th><th>المحصل</th><th>المتبقي بعد تسويات الفترة</th><th>الحالة</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p style="text-align:center;color:var(--mp-text-muted)">لا توجد فواتير ضمن الفترة المحددة.</p>';
-             else if(title === 'كشف حساب عميل' || title === 'تقرير مصادقة حساب العميل') {
+            } else if(title === 'كشف حساب عميل' || title === 'تقرير مصادقة حساب العميل') {
                 const customers = Array.isArray(AppData.customers) ? AppData.customers : [];
                 const opts = title === 'تقرير مصادقة حساب العميل'
                     ? { detailed:false, hideBalance:false, hideOpening:false, showCashInvoices:false }

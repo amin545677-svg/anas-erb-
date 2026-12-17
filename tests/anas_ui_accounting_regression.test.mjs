@@ -491,4 +491,5 @@ test('sales invoice settlement report applies the selected period to later recei
   assert.match(html,/filter\(row=>reportItemInRange\(row,\['createdAt'\]\)\)/);
   assert.match(html,/genericInRange\(genericArray\('settlementAllocations'\)\)/);
   assert.match(html,/المتبقي بعد تسويات الفترة/);
+  assert.match(html,/anasBuildSalesInvoiceSettlementSnapshot\(invoice,reportAllocations,reportReturns\)/);
 });
