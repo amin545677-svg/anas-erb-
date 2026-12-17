@@ -358,7 +358,8 @@
   function parseInvoiceDate(invoice) {
     const raw = invoice && (invoice.createdAt || invoice.timestamp || invoice.date || invoice.invoiceDate);
     if (!raw) return null;
-    const normalized = String(raw).replace(/[\u200e\u200f\u202a-\u202e]/g, '')
+    const normalized = [8206,8207,8234,8235,8236,8237,8238].reduce(
+      (text, code) => text.split(String.fromCharCode(code)).join(''), String(raw))
       .replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))
       .replace(/[۰-۹]/g, ch => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)));
     let date = new Date(normalized);
