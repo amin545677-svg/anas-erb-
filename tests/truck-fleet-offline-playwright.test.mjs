@@ -243,17 +243,6 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   const runtimeReady=()=>window.ANASResilientStorage?.ready()===true&&window.ANASMutationSync?.status==="installed"&&document.getElementById("anasFleetEnginePanel");
   try{
    await page.waitForFunction(runtimeReady,null,{timeout:30000});
-   await page.evaluate(()=>{
-    const original=window.saveDBDurably,originalSaveDB=window.saveDB;
-    const stats={calls:0,completed:0,rejected:0,saveDBCalls:0,lastState:"not-called",lastError:null};
-    window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__=stats;
-    window.saveDB=function(...args){stats.saveDBCalls++;return originalSaveDB.apply(this,args);};
-    window.saveDBDurably=async function(...args){
-     stats.calls++;stats.lastState="pending";stats.lastError=null;
-     try{const result=await original.apply(this,args);stats.completed++;stats.lastState="completed";return result;}
-     catch(error){stats.rejected++;stats.lastState="rejected";stats.lastError=String(error?.stack||error);throw error;}
-    };
-   });
   }catch(error){
    const conditionState=await page.evaluate(()=>({
     storageReady:window.ANASResilientStorage?.ready?.()===true,
@@ -275,6 +264,20 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
   if(!(await page.evaluate(()=>!!navigator.serviceWorker?.controller)))await page.reload({waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>!!navigator.serviceWorker?.controller&&window.ANASResilientStorage?.ready()===true&&window.ANASMutationSync?.status==="installed"&&document.getElementById("anasFleetEnginePanel"),null,{timeout:30000});
+  // Install diagnostics only after the possible Service Worker activation reload.
+  // A reload clears window properties; diagnostics must wrap the final runtime instance.
+  await page.evaluate(()=>{
+   const original=window.saveDBDurably,originalSaveDB=window.saveDB;
+   if(typeof original!=="function"||typeof originalSaveDB!=="function")throw new Error("Durable save functions are unavailable after Service Worker activation");
+   const stats={calls:0,completed:0,rejected:0,saveDBCalls:0,lastState:"not-called",lastError:null};
+   window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__=stats;
+   window.saveDB=function(...args){stats.saveDBCalls++;return originalSaveDB.apply(this,args);};
+   window.saveDBDurably=async function(...args){
+    stats.calls++;stats.lastState="pending";stats.lastError=null;
+    try{const result=await original.apply(this,args);stats.completed++;stats.lastState="completed";return result;}
+    catch(error){stats.rejected++;stats.lastState="rejected";stats.lastError=String(error?.stack||error);throw error;}
+   };
+  });
   await page.evaluate(()=>{window.__ANAS_SET_APP_DATA__(window.__ANAS_GET_APP_DATA__());});
   const logSyncSafetyState=async label=>console.log("[truck-offline] sync safety "+label,JSON.stringify(await page.evaluate(()=>({marker:window.ANASResilientStorage?.getItem("ANAS_UNSUPPORTED_LOCAL_MUTATIONS_V1")??null,runtime:window.__ANAS_V42_GET_PENDING_STATE__?.()??null,queue:(window.ANASResilientStorage?.getItem("ANAS_PENDING_MUTATIONS_V1")||[]).map(x=>({type:x.type,status:x.status,seq:x.localSeq}))}))));
   await logSyncSafetyState("after-boot");
