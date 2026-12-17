@@ -437,15 +437,11 @@ test('capital report surfaces undated movements and applies bounded-period exclu
 });
 
 test('sales report settlement snapshot reconciles later customer debt receipts and return debt reductions', () => {
-  const context = {};
-  vm.runInNewContext(salesReportEngine + ';globalThis.api=window.ANASSalesReports;', {
-    window: {}, BigInt, Number, String, Object, Array, Math, Intl
-  });
   const windowRef = {};
   const isolated = { window: windowRef, BigInt, Number, String, Object, Array, Math, Intl };
   vm.runInNewContext(salesReportEngine, isolated);
   const api = windowRef.ANASSalesReports;
-  const invoice = {id:'INV-SR-1',total:'100.00',paid:'20.00',remaining:'80.00'};
+  const invoice = {id:'INV-SR-1',total:'100.00',paid:'20.00',remaining:'80.00',discount:'5.00'};
   const allocations = [
     {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-1',sourceMovementType:'customer_debt',amountCentimes:3000},
     {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-OTHER',sourceMovementType:'customer_debt',amountCentimes:5000},
@@ -458,6 +454,14 @@ test('sales report settlement snapshot reconciles later customer debt receipts a
   assert.equal(result.collectedCentimes,5000);
   assert.equal(result.outstandingCentimes,4000);
   assert.equal(result.status,'جزئي');
+  const reportTotals = api.buildSalesReportTotals([invoice],allocations,returns);
+  assert.equal(reportTotals.valid,true);
+  assert.equal(reportTotals.invoiceTotalCentimes,10000);
+  assert.equal(reportTotals.collectedCentimes,5000);
+  assert.equal(reportTotals.outstandingCentimes,4000);
+  assert.equal(reportTotals.discountCentimes,500);
+  assert.equal(reportTotals.returnCentimes,2000);
+  assert.equal(reportTotals.netSalesCentimes,8000);
   const fullySettled = api.snapshotInvoiceSettlement(invoice,[
     {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-1',sourceMovementType:'customer_debt',amountCentimes:8000}
   ],[]);
@@ -486,14 +490,14 @@ test('staging sales report hook renders reconciled totals without mutating AppDa
   const content = {innerHTML:''};
   const data = {
     invoices:[{id:'INV-SR-3',date:'2026-12-17',customer:'عميل اختبار',total:'100.00',paid:'20.00',remaining:'80.00',discount:'5.00'}],
-    settlementAllocations:[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',amountCentimes:3000,createdAt:'2026-12-17'}],
+    settlementAllocations:[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',amountCentimes:3000,createdAt:'2026-12-17'},{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',amountCentimes:5000,createdAt:'2026-12-18'}],
     returns:[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SR-3',totalCentimes:2000,debtReductionCentimes:1000,createdAt:'2026-12-17'}]
   };
   const before = JSON.stringify(data);
   const rootWindow = {
     __ANAS_GET_APP_DATA__:()=>data,
     getReportApprovedInvoices:()=>data.invoices,
-    reportItemInRange:()=>true,
+    reportItemInRange:row=>row.createdAt==='2026-12-17',
     showReportDetails:()=>true,
     document:{getElementById:id=>id==='customReportContent'?content:null}
   };

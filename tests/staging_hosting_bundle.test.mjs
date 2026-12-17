@@ -47,7 +47,7 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
       'quick-sale transaction bridge must load after the legacy inline POS handlers');
     assert.ok(salesReportScript > erp.indexOf('<body') && salesReportScript < actualBodyClose,
       'sales report enhancement must load in the isolated Staging shell after the canonical V42 source scripts');
-    assert.equal((erp.match(/sales-report-engine\\.js/g) || []).length, 1,
+    assert.equal((erp.match(/sales-report-engine\.js/g) || []).length, 1,
       'sales report enhancement must be loaded exactly once');
     assert.doesNotThrow(() => new Function(salesReportEngine), 'sales report enhancement must parse as JavaScript');
     assert.ok(erp.includes("root.innerHTML + '</body></html>'"),

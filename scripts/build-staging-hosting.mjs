@@ -619,7 +619,7 @@ export async function buildStagingHosting(options = {}) {
   }
   const salesReportScriptTag = '<script src="./sales-report-engine.js" defer></script>';
   if (stagedHtml.includes(salesReportScriptTag)) throw new Error('Sales report enhancement must not be duplicated in the staging shell');
-  stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>', '  ' + salesReportScriptTag + '\\n');
+  stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>', '  ' + salesReportScriptTag + '\n');
   if (stagedHtml.split(salesReportScriptTag).length - 1 !== 1) throw new Error('Staging sales report enhancement was not injected exactly once');
 
   // Parse the exact transformed staging shell before it can reach Chromium or Hosting.
