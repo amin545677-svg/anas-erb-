@@ -37,6 +37,7 @@ const ERP_FILES = [
   'core/ai-hybrid-engine.js',
   'core/ai-conversations.js',
   'core/pos-quick-sale-transaction-bridge.js',
+  'sales-report-engine.js',
   'micro-pos-core.js',
   'pos/micro-pos-engine.mjs',
   'pos/micro-pos-deep-core.mjs',
@@ -616,6 +617,11 @@ export async function buildStagingHosting(options = {}) {
   if (stagedHtml.split(fleetPosFinalizeAnchor).length - 1 !== 1) {
     throw new Error('Expected exactly one durable POS finalize boundary');
   }
+  const salesReportScriptTag = '<script src="./sales-report-engine.js" defer></script>';
+  if (stagedHtml.includes(salesReportScriptTag)) throw new Error('Sales report enhancement must not be duplicated in the staging shell');
+  stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>', '  ' + salesReportScriptTag + '\\n');
+  if (stagedHtml.split(salesReportScriptTag).length - 1 !== 1) throw new Error('Staging sales report enhancement was not injected exactly once');
+
   // Parse the exact transformed staging shell before it can reach Chromium or Hosting.
   assertInlineClassicScriptsParse(stagedHtml);
   await fs.writeFile(erpIndexPath, stagedHtml, 'utf8');

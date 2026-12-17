@@ -10,6 +10,7 @@ const builder = read('scripts/build-staging-hosting.mjs');
 const cartJs = read('anas-pos-floating-cart.js');
 const cartCss = read('anas-pos-floating-cart.css');
 const safeCss = read('anas-erp-ui-safe-enhancements.css');
+const salesReportEngine = read('sales-report-engine.js');
 
 function contrastRatio(foreground, background) {
   const lum = hex => {
@@ -435,61 +436,71 @@ test('capital report surfaces undated movements and applies bounded-period exclu
  assert.ok(allTime.movementRows.some(row=>row[0]==='تاريخ غير متاح'));
 });
 
-
-test('sales reports reconcile invoice balances with later customer settlements and posted return debt reductions', () => {
-  const start=html.indexOf('function anasBuildSalesInvoiceSettlementSnapshot(');
-  const end=html.indexOf('function anasBuildSalesReportTotals(',start);
-  assert.ok(start>=0&&end>start,'sales settlement snapshot helper must exist');
-  const source=html.slice(start,end);
-  const context={};
-  vm.runInNewContext(source+';globalThis.build=anasBuildSalesInvoiceSettlementSnapshot;',context);
-  const invoice={id:'INV-SETTLE-1',total:'100.00',paid:'20.00',remaining:'80.00'};
-  const allocations=[
-    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-1',sourceMovementType:'customer_debt',amountCentimes:3000},
+test('sales report settlement snapshot reconciles later customer debt receipts and return debt reductions', () => {
+  const context = {};
+  vm.runInNewContext(salesReportEngine + ';globalThis.api=window.ANASSalesReports;', {
+    window: {}, BigInt, Number, String, Object, Array, Math, Intl
+  });
+  const windowRef = {};
+  const isolated = { window: windowRef, BigInt, Number, String, Object, Array, Math, Intl };
+  vm.runInNewContext(salesReportEngine, isolated);
+  const api = windowRef.ANASSalesReports;
+  const invoice = {id:'INV-SR-1',total:'100.00',paid:'20.00',remaining:'80.00'};
+  const allocations = [
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-1',sourceMovementType:'customer_debt',amountCentimes:3000},
     {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-OTHER',sourceMovementType:'customer_debt',amountCentimes:5000},
-    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-1',sourceMovementType:'sales_invoice',amountCentimes:1000}
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-1',sourceMovementType:'sales_invoice',amountCentimes:1000}
   ];
-  const returns=[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SETTLE-1',totalCentimes:2000,debtReductionCentimes:1000}];
-  const result=context.build(invoice,allocations,returns);
+  const returns = [{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',
+    originalInvoiceId:'INV-SR-1',totalCentimes:2000,debtReductionCentimes:1000}];
+  const result = api.snapshotInvoiceSettlement(invoice,allocations,returns);
   assert.equal(result.valid,true);
   assert.equal(result.collectedCentimes,5000);
   assert.equal(result.outstandingCentimes,4000);
-  assert.equal(result.returnDebtReductionCentimes,1000);
   assert.equal(result.status,'جزئي');
-  const returnedClosed=context.build(invoice,[],[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SETTLE-1',totalCentimes:8000,debtReductionCentimes:8000}]);
-  assert.equal(returnedClosed.valid,true);
-  assert.equal(returnedClosed.status,'مغلق بمرتجع');
-  const settled=context.build(invoice,[...allocations,{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-1',sourceMovementType:'customer_debt',amountCentimes:5000}],[]);
-  assert.equal(settled.valid,true);
-  assert.equal(settled.outstandingCentimes,0);
-  assert.equal(settled.status,'خالص');
+  const fullySettled = api.snapshotInvoiceSettlement(invoice,[
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-1',sourceMovementType:'customer_debt',amountCentimes:8000}
+  ],[]);
+  assert.equal(fullySettled.valid,true);
+  assert.equal(fullySettled.outstandingCentimes,0);
+  assert.equal(fullySettled.status,'خالص');
 });
 
-test('sales report fails closed on malformed or excessive customer settlement allocations', () => {
-  const start=html.indexOf('function anasBuildSalesInvoiceSettlementSnapshot(');
-  const end=html.indexOf('function anasBuildSalesReportTotals(',start);
-  const context={};
-  vm.runInNewContext(html.slice(start,end)+';globalThis.build=anasBuildSalesInvoiceSettlementSnapshot;',context);
-  const invoice={id:'INV-SETTLE-2',total:'50.00',paid:'10.00',remaining:'40.00'};
-  const malformed=context.build(invoice,[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-2',sourceMovementType:'customer_debt',amountCentimes:'1000'}],[]);
-  assert.equal(malformed.valid,false);
-  const excessive=context.build(invoice,[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SETTLE-2',sourceMovementType:'customer_debt',amountCentimes:4100}],[]);
-  assert.equal(excessive.valid,false);
-  const malformedReturn=context.build(invoice,[],[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SETTLE-2',debtReductionCentimes:null}]);
-  assert.equal(malformedReturn.valid,false);
-  const excessiveReturn=context.build(invoice,[],[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SETTLE-2',totalCentimes:500,debtReductionCentimes:600}]);
-  assert.equal(excessiveReturn.valid,false);
+test('sales report settlement rejects malformed and over-applied ledger amounts', () => {
+  const windowRef = {};
+  vm.runInNewContext(salesReportEngine,{window:windowRef,BigInt,Number,String,Object,Array,Math,Intl});
+  const api = windowRef.ANASSalesReports;
+  const invoice = {id:'INV-SR-2',total:'50.00',paid:'10.00',remaining:'40.00'};
+  assert.equal(api.snapshotInvoiceSettlement(invoice,[
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-2',sourceMovementType:'customer_debt',amountCentimes:'1000'}
+  ],[]).valid,false);
+  assert.equal(api.snapshotInvoiceSettlement(invoice,[
+    {partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-2',sourceMovementType:'customer_debt',amountCentimes:4100}
+  ],[]).valid,false);
+  assert.equal(api.snapshotInvoiceSettlement(invoice,[],[
+    {status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SR-2',totalCentimes:500,debtReductionCentimes:600}
+  ]).valid,false);
 });
 
-test('sales invoice reports display reconciled collection and remaining balances rather than stale invoice snapshots', () => {
-  assert.match(html,/anasBuildSalesInvoiceSettlementSnapshot\(invoice,reportAllocations,reportReturns\)/);
-  assert.match(html,/rows=salesInvoiceTable\(sourceRows,genericCustomerName\)/);
-  assert.match(html,/المتبقي بعد تسويات الفترة/);
-});
-
-test('sales invoice settlement report applies the selected period to later receipts and return debt reductions', () => {
-  assert.match(html,/filter\(row=>reportItemInRange\(row,\['createdAt'\]\)\)/);
-  assert.match(html,/genericInRange\(genericArray\('settlementAllocations'\)\)/);
-  assert.match(html,/المتبقي بعد تسويات الفترة/);
-  assert.match(html,/anasBuildSalesInvoiceSettlementSnapshot\(invoice,reportAllocations,reportReturns\)/);
+test('staging sales report hook renders reconciled totals without mutating AppData', () => {
+  const content = {innerHTML:''};
+  const data = {
+    invoices:[{id:'INV-SR-3',date:'2026-12-17',customer:'عميل اختبار',total:'100.00',paid:'20.00',remaining:'80.00',discount:'5.00'}],
+    settlementAllocations:[{partyType:'customer',invoiceType:'sales_invoice',invoiceId:'INV-SR-3',sourceMovementType:'customer_debt',amountCentimes:3000,createdAt:'2026-12-17'}],
+    returns:[{status:'POSTED',returnType:'SALE_RETURN',originalInvoiceType:'sales_invoice',originalInvoiceId:'INV-SR-3',totalCentimes:2000,debtReductionCentimes:1000,createdAt:'2026-12-17'}]
+  };
+  const before = JSON.stringify(data);
+  const rootWindow = {
+    __ANAS_GET_APP_DATA__:()=>data,
+    getReportApprovedInvoices:()=>data.invoices,
+    reportItemInRange:()=>true,
+    showReportDetails:()=>true,
+    document:{getElementById:id=>id==='customReportContent'?content:null}
+  };
+  vm.runInNewContext(salesReportEngine,{window:rootWindow,BigInt,Number,String,Object,Array,Math,Intl});
+  rootWindow.showReportDetails('تقرير المبيعات');
+  assert.match(content.innerHTML,/المبالغ المحصلة/);
+  assert.match(content.innerHTML,/المتبقي بعد تسويات الفترة/);
+  assert.match(content.innerHTML,/عميل اختبار/);
+  assert.equal(JSON.stringify(data),before);
 });

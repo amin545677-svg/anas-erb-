@@ -30,6 +30,8 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     const safeUpdateScript = erp.lastIndexOf('<script src="./safe-update-ui.js" defer></script>');
     const preparedRecoveryScript = erp.lastIndexOf('<script type="module" src="./sync/v42-prepared-recovery-runtime.mjs"></script>');
     const quickSaleBridgeScript = erp.lastIndexOf('<script src="./core/pos-quick-sale-transaction-bridge.js" defer></script>');
+    const salesReportScript = erp.lastIndexOf('<script src="./sales-report-engine.js" defer></script>');
+    const salesReportEngine = await fs.readFile(path.join(outDir, 'erp/sales-report-engine.js'), 'utf8');
     assert.ok(safeCssLink > erp.indexOf('<head') && safeCssLink < actualHeadClose,
       'safe visual stylesheet must be injected into the real document head, not a printable HTML string');
     assert.ok(importCssLink > erp.indexOf('<head') && importCssLink < actualHeadClose,
@@ -43,6 +45,11 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
       'safe update script must be injected before the real document body close');
     assert.ok(quickSaleBridgeScript > erp.indexOf('<body') && quickSaleBridgeScript < actualBodyClose,
       'quick-sale transaction bridge must load after the legacy inline POS handlers');
+    assert.ok(salesReportScript > erp.indexOf('<body') && salesReportScript < actualBodyClose,
+      'sales report enhancement must load in the isolated Staging shell after the canonical V42 source scripts');
+    assert.equal((erp.match(/sales-report-engine\\.js/g) || []).length, 1,
+      'sales report enhancement must be loaded exactly once');
+    assert.doesNotThrow(() => new Function(salesReportEngine), 'sales report enhancement must parse as JavaScript');
     assert.ok(erp.includes("root.innerHTML + '</body></html>'"),
       'printable HTML closing tags inside JavaScript strings must remain untouched');
     await fs.access(path.join(outDir, 'erp/pos/advanced-financial-engine.mjs'));
