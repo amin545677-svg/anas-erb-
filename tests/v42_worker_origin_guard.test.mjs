@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveV42WorkerBaseUrl } from "../sync/v42_runtime_bootstrap.mjs";
+import { readFile } from "node:fs/promises";
+
+const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 
 const TRUSTED = "https://anas-erp-firebase-snapshot-staging.amin545677.workers.dev";
 
@@ -39,4 +42,27 @@ test("rejects path, query, fragment, and credential injection", () => {
 test("malformed saved URLs fail closed", () => {
   assert.throws(() => resolveV42WorkerBaseUrl(fakeGlobal("not a URL")),
     /V42_WORKER_URL_INVALID/);
+});
+
+
+test("manual Firebase backup refuses arbitrary Worker origins before obtaining or sending an ID token", () => {
+  assert.match(html, /const normalizeSnapshotWorkerUrl=raw=>/);
+  const start = html.indexOf("async function workerRequest(method,body,options={})");
+  const end = html.indexOf("window.anasTestWorker=async function()", start);
+  assert.ok(start >= 0 && end > start, "manual Firebase Worker request must be isolatable");
+  const requestSource = html.slice(start, end);
+  assert.match(requestSource, /normalizeSnapshotWorkerUrl\(/);
+  assert.ok(requestSource.indexOf("normalizeSnapshotWorkerUrl(") < requestSource.indexOf("getIdToken"),
+    "the Worker origin must be validated before Firebase bearer-token retrieval");
+  const healthStart = html.indexOf("window.anasTestWorker=async function()");
+  const healthEnd = html.indexOf("window.anasFirebasePush=async function()", healthStart);
+  const healthSource = html.slice(healthStart, healthEnd);
+  assert.match(healthSource, /normalizeSnapshotWorkerUrl\(/);
+});
+
+test("legacy unauthenticated webhook panel is removed from the cloud settings UI", () => {
+  assert.doesNotMatch(html, /id="syncWebhookUrl"/);
+  assert.match(html, /تم إيقاف واجهة Webhook القديمة لحماية بيانات ANAS ERP/);
+  assert.match(html, /window\.anasFirebasePush=async function\(/);
+  assert.match(html, /window\.anasFirebasePull=async function\(/);
 });
