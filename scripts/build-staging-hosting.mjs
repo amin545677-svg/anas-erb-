@@ -337,19 +337,22 @@ export async function buildStagingHosting(options = {}) {
   // Render-only UI helper: the conversation module's begin()/complete() calls
   // are the single persistence owners for a cloud turn. Rendering must not append
   // the same user/assistant messages a second time.
-  const aiRenderOnlyHelper = "function anasAiAppendMessageWithoutPersistence(role,text){\\n" +
-    "  const previous=window.__anasAiRenderingConversation;window.__anasAiRenderingConversation=true;\\n" +
-    "  try{anasAiAppendMessage(role,text);}finally{window.__anasAiRenderingConversation=previous;}\\n" +
-    "}\\n";
+  const aiRenderOnlyHelper = `function anasAiAppendMessageWithoutPersistence(role,text){
+  const previous=window.__anasAiRenderingConversation;
+  window.__anasAiRenderingConversation=true;
+  try{anasAiAppendMessage(role,text);}finally{window.__anasAiRenderingConversation=previous;}
+}
+`;
   stagedHtml = replaceStagingOnce(stagedHtml, "async function askAnasBusinessAI(){",
     aiRenderOnlyHelper + "async function askAnasBusinessAI(){", 'AI conversation render-only persistence boundary');
   const aiAskStart = stagedHtml.indexOf("async function askAnasBusinessAI(){");
   if (aiAskStart < 0) throw new Error('Unable to locate AI request function for single-write persistence');
-  const aiAskBoundary = /\\n\\s*(?:async\\s+)?function\\s+[A-Za-z_$][\\w$]*\\s*\\(/g;
+  const aiAskBoundary = /\n\s*(?:async\s+)?function\s+[A-Za-z_$][\w$]*\s*\(/g;
   aiAskBoundary.lastIndex = aiAskStart + "async function askAnasBusinessAI(){".length;
   const aiAskBoundaryMatch = aiAskBoundary.exec(stagedHtml);
   const aiAskEnd = aiAskBoundaryMatch ? aiAskBoundaryMatch.index : -1;
   if (aiAskEnd <= aiAskStart) throw new Error('Unable to isolate AI request function for single-write persistence');
+  let aiAskSource = stagedHtml.slice(aiAskStart, aiAskEnd);
   let aiAskSource = stagedHtml.slice(aiAskStart, aiAskEnd);
   aiAskSource = aiAskSource.replaceAll("anasAiAppendMessage(", "anasAiAppendMessageWithoutPersistence(");
   aiAskSource = aiAskSource.replace(
