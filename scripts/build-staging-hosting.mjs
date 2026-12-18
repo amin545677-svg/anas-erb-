@@ -344,8 +344,12 @@ export async function buildStagingHosting(options = {}) {
   stagedHtml = replaceStagingOnce(stagedHtml, "async function askAnasBusinessAI(){",
     aiRenderOnlyHelper + "async function askAnasBusinessAI(){", 'AI conversation render-only persistence boundary');
   const aiAskStart = stagedHtml.indexOf("async function askAnasBusinessAI(){");
-  const aiAskEnd = stagedHtml.indexOf("\\n        function ", aiAskStart);
-  if (aiAskStart < 0 || aiAskEnd <= aiAskStart) throw new Error('Unable to isolate AI request function for single-write persistence');
+  if (aiAskStart < 0) throw new Error('Unable to locate AI request function for single-write persistence');
+  const aiAskBoundary = /\\n\\s*(?:async\\s+)?function\\s+[A-Za-z_$][\\w$]*\\s*\\(/g;
+  aiAskBoundary.lastIndex = aiAskStart + "async function askAnasBusinessAI(){".length;
+  const aiAskBoundaryMatch = aiAskBoundary.exec(stagedHtml);
+  const aiAskEnd = aiAskBoundaryMatch ? aiAskBoundaryMatch.index : -1;
+  if (aiAskEnd <= aiAskStart) throw new Error('Unable to isolate AI request function for single-write persistence');
   let aiAskSource = stagedHtml.slice(aiAskStart, aiAskEnd);
   aiAskSource = aiAskSource.replaceAll("anasAiAppendMessage(", "anasAiAppendMessageWithoutPersistence(");
   aiAskSource = aiAskSource.replace(
