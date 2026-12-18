@@ -334,8 +334,10 @@ export async function buildStagingHosting(options = {}) {
     aiResponseFailureAnchor + "                if(window.ANASAIConversations?.uid)await window.ANASAIConversations.complete('تعذر الحصول على إجابة سحابية: '+message+'\\n'+local+'\\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.',aiConversationTurn);\n",
     'AI persisted failed response');
 
-  stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>',
-    '<script src=\"./core/ai-conversations.js\"></script>\n');
+  const aiConversationScriptTag = '<script src="./core/ai-conversations.js"></script>';
+  if (!stagedHtml.includes(aiConversationScriptTag)) {
+    stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>', aiConversationScriptTag + '\\n');
+  }
   const aiRequestLockScript = '<script id="anas-ai-request-lock">(function(root){const original=root.askAnasBusinessAI;if(typeof original!=="function"||root.__ANAS_AI_REQUEST_LOCK_INSTALLED__)return;root.__ANAS_AI_REQUEST_LOCK_INSTALLED__=true;let inFlight=false;root.askAnasBusinessAI=async function(){if(inFlight)return;inFlight=true;try{return await original.apply(this,arguments);}finally{inFlight=false;};};})(window);</script>';
   stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>', aiRequestLockScript + '\n');
   const aiConversationScriptTag = '<script src="./core/ai-conversations.js"></script>';
