@@ -52,7 +52,9 @@ const missingIds = mainIds.filter((id) => !candidateIds.has(id));
 // These four diagnostics helpers were intentionally replaced by the silent, console-only
 // startup handler: no persisted error log, toast, or diagnostic modal is allowed in the ERP UI.
 const intentionallyRemovedDiagnostics = new Set([
-  'anasModernInteractions', 'recordDiagnostic', 'showDiagnostics', 'notify'
+  'anasModernInteractions', 'recordDiagnostic', 'showDiagnostics', 'notify',
+  // Retired generic webhook input: authenticated Firebase Snapshot Worker is the only supported cloud backup path.
+  'syncWebhookUrl'
 ]);
 const missingFunctions = mainFunctions.filter((name) =>
   !candidateFunctions.has(name) && !intentionallyRemovedDiagnostics.has(name)
