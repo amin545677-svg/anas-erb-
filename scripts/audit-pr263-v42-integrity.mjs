@@ -57,7 +57,6 @@ const mainFunctions = extract(mainHtml, /(?:async\s+)?function\s+([A-Za-z_$][\w$
 assert.ok(mainIds.length > 0, 'Production baseline DOM identifier set is empty.');
 assert.ok(mainFunctions.length > 0, 'Production baseline function set is empty.');
 const candidateFunctions = new Set(extract(candidateHtml, /(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g));
-const missingIds = mainIds.filter((id) => !candidateIds.has(id) && !intentionallyRemovedDomIds.has(id));
 // These four diagnostics helpers were intentionally replaced by the silent, console-only
 // startup handler: no persisted error log, toast, or diagnostic modal is allowed in the ERP UI.
 const intentionallyRemovedDiagnostics = new Set([
@@ -66,6 +65,7 @@ const intentionallyRemovedDiagnostics = new Set([
 // This is a DOM control, not a function: its removal is intentional because the
 // generic unauthenticated webhook transport has been retired.
 const intentionallyRemovedDomIds = new Set(['syncWebhookUrl']);
+const missingIds = mainIds.filter((id) => !candidateIds.has(id) && !intentionallyRemovedDomIds.has(id));
 const missingFunctions = mainFunctions.filter((name) =>
   !candidateFunctions.has(name) && !intentionallyRemovedDiagnostics.has(name)
 );
