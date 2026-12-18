@@ -232,7 +232,7 @@ export async function buildStagingHosting(options = {}) {
     // The current ERP shell already owns the conversation selector and its
     // create/rename/delete controls. Add only the missing explicit restore
     // action; never inject a second toolbar or duplicate element IDs.
-    const restoreButton = '                                <button id="anasAiRestoreConversationsBtn" type="button" class="anas-ai-text-button" onclick="window.ANASAIConversations?.restore()">استعادة</button>\\n';
+    const restoreButton = '                                <button id="anasAiRestoreConversationsBtn" type="button" class="anas-ai-text-button" onclick="window.ANASAIConversations?.restore()">استعادة</button>';
     const createButton = '                                <button type="button" class="anas-ai-text-button" onclick="window.ANASAIConversations?.create()">جديدة</button>';
     if (!stagedHtml.includes('id="anasAiRestoreConversationsBtn"')) {
       stagedHtml = replaceStagingOnce(stagedHtml, createButton, restoreButton + createButton, 'AI conversation restore action');
