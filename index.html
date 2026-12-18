@@ -13569,7 +13569,8 @@ function anasGetAiHubKpiMetrics(tabKey) {
         }
 
         function anasValidateSmartImportRows(rows) {
-            rows=rows.filter(r=>Array.isArray(r)&&r.some(v=>String(v??'').trim()!==''));
+            rows=rows.map((r,index)=>Array.isArray(r)?Object.assign(r.slice(),{__anasSourceRowNo:index+1}):r)
+                .filter(r=>Array.isArray(r)&&r.some(v=>String(v??'').trim()!==''));
             if(!rows.length) throw new Error('الملف فارغ أو لم أستطع قراءة محتواه.');
             const maxImportRows=100000,maxImportColumns=200;
             if(rows.length>maxImportRows) throw new Error('يحتوي الملف على أكثر من 100,000 صف. قسّمه إلى ملفات أصغر ثم أعد المحاولة.');
@@ -13946,7 +13947,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 const existingCodes=new Set(existing.map(x=>norm(x.id)));
                 const existingPhones=new Set(existing.map(x=>norm(x.phone)).filter(Boolean));
                 rows.slice(1).forEach((r,ix)=>{
-                    const rowNo=ix+2;
+                    const rowNo=Number(r&&r.__anasSourceRowNo)||ix+2;
                     if(!Array.isArray(r)||!r.some(v=>String(v??'').trim())) return;
                     try{
                         const name=val(r,'name'); if(!name) throw new Error('اسم السجل فارغ');
