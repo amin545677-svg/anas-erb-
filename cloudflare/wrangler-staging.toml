@@ -7,5 +7,3 @@ workers_dev = true
 FIREBASE_PROJECT_ID = "anas-erp-staging-a25e1"
 ALLOWED_ORIGINS = "https://anas-erp-staging-a25e1.web.app,https://anas-erp-staging-a25e1.firebaseapp.com"
 
-[secrets]
-required = ["FIREBASE_API_KEY"]

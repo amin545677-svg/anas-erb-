@@ -111,8 +111,12 @@ jobs:
       - name: Set Staging Firebase Web API key as Worker secret
         working-directory: cloudflare
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FIREBASE_STAGING_WEB_API_KEY: ${{ secrets.FIREBASE_STAGING_WEB_API_KEY }}
         run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
           printf '%s' "$FIREBASE_STAGING_WEB_API_KEY" | npx --yes wrangler@3.90.0 secret put FIREBASE_API_KEY --config wrangler-staging.toml
 
       - name: Verify live Staging Worker health and CORS
