@@ -247,7 +247,10 @@ export async function buildStagingHosting(options = {}) {
     "                input.value='';\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiLocalConversationAnchor, aiLocalConversationReplacement, 'AI local answer persistence');
 
-  const aiLocalConversationAppendAnchor = "                anasAiAppendMessage('user',question);input.value='';\\n                anasAiAppendMessage('ai',localResult.text);\\n";
+  const aiLocalConversationAppendAnchor = [
+    "                anasAiAppendMessage('user',question);input.value='';",
+    "                anasAiAppendMessage('ai',localResult.text);"
+  ].join('\n')+'\n';
   stagedHtml = replaceStagingOnce(stagedHtml, aiLocalConversationAppendAnchor, "", 'AI local answer duplicate UI prevention');
 
 
@@ -282,12 +285,12 @@ export async function buildStagingHosting(options = {}) {
 
   const aiNoGatewayAnchor = "            if(!url){const local=anasAiLocalFallback(question);if(fallback){fallback.style.display='block';fallback.textContent='وضع محلي — لم يتم الاتصال بأي خدمة سحابية. '+local;}anasAiAppendMessage('ai','🟢 تحليل محلي دون Cloud Functions أو بوابة خارجية:\\n'+local);return;}\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiNoGatewayAnchor,
-    "            if(!url){const local=anasAiLocalFallback(question),localAnswer='🟢 تحليل محلي دون Cloud Functions أو بوابة خارجية:\\n'+local;const saved=await persistLocalAiTurn(localAnswer);if(fallback){fallback.style.display='block';fallback.textContent='وضع محلي — لم يتم الاتصال بأي خدمة سحابية. '+local;}if(!saved){anasAiAppendMessage('user',question);anasAiAppendMessage('ai',localAnswer);}input.value='';return;}\\n",
+    "            if(!url){const local=anasAiLocalFallback(question),localAnswer='🟢 تحليل محلي دون Cloud Functions أو بوابة خارجية:\\n'+local;const saved=await persistLocalAiTurn(localAnswer);if(fallback){fallback.style.display='block';fallback.textContent='وضع محلي — لم يتم الاتصال بأي خدمة سحابية. '+local;}if(!saved){anasAiAppendMessage('user',question);anasAiAppendMessage('ai',localAnswer);}input.value='';return;}\n",
     'AI local no-gateway conversation persistence');
 
   const aiOfflineAnchor = "            if(!navigator.onLine){if(fallback){fallback.style.display='block';fallback.textContent=anasAiLocalFallback(question);}anasAiAppendMessage('ai',anasAiLocalFallback(question));return;}\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiOfflineAnchor,
-    "            if(!navigator.onLine){const localAnswer=anasAiLocalFallback(question),saved=await persistLocalAiTurn(localAnswer);if(fallback){fallback.style.display='block';fallback.textContent=localAnswer;}if(!saved){anasAiAppendMessage('user',question);anasAiAppendMessage('ai',localAnswer);}input.value='';return;}\\n",
+    "            if(!navigator.onLine){const localAnswer=anasAiLocalFallback(question),saved=await persistLocalAiTurn(localAnswer);if(fallback){fallback.style.display='block';fallback.textContent=localAnswer;}if(!saved){anasAiAppendMessage('user',question);anasAiAppendMessage('ai',localAnswer);}input.value='';return;}\n",
     'AI offline conversation persistence');
 
   const aiTokenFailureAnchor = "            }catch(err){\n                const local=anasAiLocalFallback(question);\n                if(fallback){fallback.style.display='block';fallback.textContent='تعذر بدء الاتصال السحابي؛ تم التحويل إلى الوضع المحلي. '+local;}\n";
