@@ -353,7 +353,6 @@ export async function buildStagingHosting(options = {}) {
   const aiAskEnd = aiAskBoundaryMatch ? aiAskBoundaryMatch.index : -1;
   if (aiAskEnd <= aiAskStart) throw new Error('Unable to isolate AI request function for single-write persistence');
   let aiAskSource = stagedHtml.slice(aiAskStart, aiAskEnd);
-  let aiAskSource = stagedHtml.slice(aiAskStart, aiAskEnd);
   aiAskSource = aiAskSource.replaceAll("anasAiAppendMessage(", "anasAiAppendMessageWithoutPersistence(");
   aiAskSource = aiAskSource.replace(
     "if(window.ANASAIConversations)window.ANASAIConversations.append('assistant',answer);",
