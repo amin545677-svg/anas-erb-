@@ -14,12 +14,17 @@ run(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
 const mainBlob = run(['rev-parse', 'origin/main:index.html']).trim();
 assert.equal(mainBlob, EXPECTED_MAIN_INDEX_BLOB, 'Production V42 index.html blob changed; audit refuses to continue.');
 const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'bd7800494ded74715072efa2b39e74bb62fa741a';
+const EXPECTED_CANDIDATE_INDEX_BLOB = '30143bc3e3c7fb651cf7d98a406a3f560bb6a0de';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed AI import safety and source-row provenance blob.');
 
 const mainHtml = run(['show', 'origin/main:index.html']);
 const candidateHtml = fs.readFileSync('index.html', 'utf8');
+assert.match(candidateHtml, /class="anas-ai-conversation-tools"/, 'Reviewed AI conversation controls container is missing.');
+assert.match(candidateHtml, /id="anasAiConversationSelect"/, 'Reviewed saved-conversation selector is missing.');
+assert.match(candidateHtml, /ANASAIConversations\?\.create\(\)/, 'New conversation action is not wired.');
+assert.match(candidateHtml, /ANASAIConversations\?\.renameCurrent\(\)/, 'Rename conversation action is not wired.');
+assert.match(candidateHtml, /ANASAIConversations\?\.removeCurrent\(\)/, 'Delete conversation action is not wired.');
 const extract = (source, pattern) => [...new Set([...source.matchAll(pattern)].map((match) => match[1]))];
 const mainIds = extract(mainHtml, /\bid\s*=\s*["']([^"']+)["']/g);
 const candidateIds = new Set(extract(candidateHtml, /\bid\s*=\s*["']([^"']+)["']/g));
