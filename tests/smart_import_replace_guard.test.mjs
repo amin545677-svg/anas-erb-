@@ -9,7 +9,7 @@ test('smart import keeps merge active and blocks destructive replace until separ
   assert.match(html, /value="replace" disabled/);
   assert.match(html, /requestedImportMode==='replace'/);
   assert.match(html, /const importMode='merge'/);
-  assert.match(html, /const protectedExisting=importMode==='replace'\?existing\.filter\(record=>isReferenced\(record,target\):\[\]/);
+  assert.match(html, /const protectedExisting=importMode==='replace'\?existing\.filter\(record=>isReferenced\(record,target\)\):\[\]/);
   assert.match(html, /const next=importMode==='replace'\?protectedExisting\.map\(record=>\(\{\.\.\.record\}\)\):JSON\.parse\(before\)/);
   assert.match(html, /warehouseBalances/);
   assert.match(html, /const productItemRef=item=>hasId\(item\?\.productId\)\|\|hasId\(item\?\.product_id\)\|\|hasId\(item\?\.product\?\.id\)\|\|hasId\(item\?\.id\)/,
