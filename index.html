@@ -13115,6 +13115,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     answer=await anasAiReadEventStream(resp,current=>{
                         if(streamMessage){streamMessage.content.textContent=current;streamMessage.log.scrollTop=streamMessage.log.scrollHeight;}
                     });
+                    if(window.ANASAIConversations)window.ANASAIConversations.append('assistant',answer);
                 }else{
                     const raw=await resp.text();let data;try{data=JSON.parse(raw)}catch(_){data={text:raw}};
                     if(data.error)throw new Error(data.error);

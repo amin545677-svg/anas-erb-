@@ -119,3 +119,10 @@ test("UI message writes are serialized and assistant answers complete the origin
  assert.match(source, /if\(role==='assistant'\)[\s\S]*const turn=pendingTurns\.shift\(\)/);
  assert.match(source, /return turn\?complete\(content,turn\):false/);
 });
+
+
+test("streamed assistant answers are persisted after the stream completes without duplicating the visible stream bubble", () => {
+ const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+ const stream = html.slice(html.indexOf("answer=await anasAiReadEventStream"), html.indexOf("}else{", html.indexOf("answer=await anasAiReadEventStream")));
+ assert.match(stream, /ANASAIConversations\)window\.ANASAIConversations\.append\('assistant',answer\)/);
+});
