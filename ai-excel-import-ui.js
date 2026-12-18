@@ -8,8 +8,12 @@
     ['invoices', 'فواتير', '▧'], ['inventory', 'مخزون', '▥']
   ];
   const ACCEPTED = new Set(['xlsx', 'xls', 'csv', 'pdf', 'jpg', 'jpeg', 'png']);
-  const MAX_TABLE_BYTES = 2 * 1024 * 1024;
+  const MAX_TABLE_BYTES = 20 * 1024 * 1024;
+  const MAX_ANDROID_TABLE_BYTES = 2 * 1024 * 1024;
   const MAX_IMAGE_PDF_BYTES = 10 * 1024 * 1024;
+  function isAndroidWebView() {
+    return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
+  }
 
   function mount() {
     const hub = document.getElementById('view-ai-excel-hub');
@@ -44,7 +48,7 @@
       '<div class="anas-ai-import-actions"><button type="button" data-import-action="camera"><span>▣</span> التقاط بالكاميرا</button>',
       '<button type="button" data-import-action="gallery"><span>▧</span> من المعرض</button></div>',
       '<div class="anas-ai-import-rules"><div><b>الصيغ المدعومة</b><span>XLSX · XLS · CSV · PDF · JPG · PNG</span></div>',
-      '<div><b>حدود الملف</b><span>2MB للجداول · 10MB للصور وPDF</span></div>',
+      '<div><b>حدود الملف</b><span>20MB للجداول على الحاسوب · 2MB على Android · 10MB للصور وPDF</span></div>',
       '<div><b>حماية البيانات</b><span>لا يتم حفظ أي سجل قبل المعاينة والتحقق</span></div></div>',
       '<div class="anas-ai-import-note"><span>✦</span><p><b>المساعد الذكي</b> يكتشف عناوين الأعمدة والتنسيقات ويقترح المطابقة. راجع التغييرات والتكرارات قبل اعتماد الاستيراد.</p></div>'
     ].join('');
@@ -86,7 +90,9 @@
       if (!file) return 'لم يتم اختيار ملف.';
       const extension = String(file.name || '').split('.').pop().toLowerCase();
       if (!ACCEPTED.has(extension)) return 'صيغة الملف غير مدعومة. اختر Excel أو CSV أو PDF أو صورة.';
-      const limit = ['pdf', 'jpg', 'jpeg', 'png'].includes(extension) ? MAX_IMAGE_PDF_BYTES : MAX_TABLE_BYTES;
+      const limit = ['pdf', 'jpg', 'jpeg', 'png'].includes(extension)
+        ? MAX_IMAGE_PDF_BYTES
+        : (isAndroidWebView() ? MAX_ANDROID_TABLE_BYTES : MAX_TABLE_BYTES);
       if (file.size > limit) return 'حجم الملف أكبر من الحد المسموح لهذا النوع.';
       if (!file.size) return 'الملف فارغ ولا يحتوي على بيانات.';
       return '';
@@ -100,7 +106,7 @@
         input.files = transfer.files;
         input.dataset.anasEntityHint = selectedType;
         input.dispatchEvent(new Event('change', { bubbles: true }));
-        announce('تم تمرير الصورة إلى محرك الاستيراد الحالي للتحليل.', 'success');
+        announce('تم اختيار الصورة وتمريرها إلى مسار التحليل؛ جارٍ التحقق من قراءتها.', 'info');
       } catch (_) {
         announce('تعذر تمرير الصورة تلقائياً على هذا الجهاز. استخدم زر اختيار الملف.', 'error');
       }
@@ -140,7 +146,7 @@
       const size = file.size < 1024 * 1024
         ? Math.max(1, Math.round(file.size / 1024)) + ' KB'
         : (file.size / (1024 * 1024)).toFixed(1) + ' MB';
-      announce('تم اختيار ' + file.name + ' (' + size + '). جارٍ تمريره إلى المعاينة والتحقق.', 'success');
+      announce('تم اختيار ' + file.name + ' (' + size + '). جارٍ قراءة الملف وتحليله؛ لم تُؤكد القراءة بعد.', 'info');
       window.dispatchEvent(new CustomEvent('anas:import-file-selected', {
         detail: { name: file.name, size: file.size, entityType: selectedType }
       }));
@@ -189,10 +195,40 @@
       }
       return false;
     }
+    function normalizeHeader(value) {
+      return String(value == null ? '' : value).normalize('NFKC').toLocaleLowerCase()
+        .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+        .replace(/[\\u064b-\\u065f\\u0670\\u0640]/g, '')
+        .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي')
+        .replace(/[^\\p{L}\\p{N}]+/gu, ' ').replace(/\\s+/g, ' ').trim();
+    }
+    const HEADER_ALIASES = [
+      'اسم المنتج','اسم العميل','اسم الزبون','اسم المورد','الاسم','المنتج','العميل','الزبون','المورد',
+      'الهاتف','رقم الهاتف','الهاتف المحمول','العنوان','الباركود','رمز المنتج','رقم المنتج','سعر البيع','سعر الشراء','سعر التكلفة','السعر','المخزون','الكمية','رقم الفاتورة','التاريخ','الإجمالي','المبلغ','رقم العميل','رقم المورد','المرجع',
+      'name','product name','productname','customer name','customername','supplier name','suppliername','client','customer','supplier','product','designation','phone','telephone','mobile','address','barcode','code barre','codebarres','reference','ref','purchase price','prix achat','prixachat','selling price','prix vente','prixvente','stock','quantity','qty','qte','debt','email'
+    ].map(normalizeHeader);
+    function normalizePreviewRows(rows) {
+      if (!Array.isArray(rows) || rows.length < 2) return rows;
+      let bestIndex = 0, bestScore = 0;
+      rows.slice(0, 20).forEach(function (row, index) {
+        if (!Array.isArray(row)) return;
+        const values = row.map(normalizeHeader).filter(Boolean);
+        const score = values.reduce(function (total, value) {
+          const matched = HEADER_ALIASES.some(function (alias) {
+            return value === alias || value.split(' ').includes(alias) || (alias.length >= 5 && value.includes(alias));
+          });
+          return total + (matched ? 1 : 0);
+        }, 0);
+        if (score > bestScore) { bestScore = score; bestIndex = index; }
+      });
+      return bestScore >= 2 && bestIndex > 0 ? rows.slice(bestIndex) : rows;
+    }
     if (typeof window.showSmartImportPreview === 'function' && !window.__ANAS_IMPORT_PREVIEW_HINT_HOOK__) {
       const originalPreview = window.showSmartImportPreview;
       window.showSmartImportPreview = function () {
-        const result = originalPreview.apply(this, arguments);
+        const args = Array.prototype.slice.call(arguments);
+        if (Array.isArray(args[1])) args[1] = normalizePreviewRows(args[1]);
+        const result = originalPreview.apply(this, args);
         Promise.resolve().then(applyEntityHintToPreview);
         return result;
       };

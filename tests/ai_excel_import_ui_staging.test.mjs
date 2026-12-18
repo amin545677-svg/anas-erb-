@@ -28,6 +28,13 @@ test('staging ERP builds the AI Excel import experience as local offline-first a
     assert.match(script, /new DataTransfer\(\)/);
     assert.match(script, /MAX_TABLE_BYTES/);
     assert.match(script, /MAX_IMAGE_PDF_BYTES/);
+    assert.match(script, /MAX_ANDROID_TABLE_BYTES/);
+    assert.match(script, /20MB للجداول على الحاسوب/);
+    assert.match(script, /function normalizePreviewRows/);
+    assert.match(script, /codebarres/);
+    assert.match(script, /prixvente/);
+    assert.match(script, /bestScore >= 2 && bestIndex > 0/);
+    assert.match(script, /لم تُؤكد القراءة بعد/);
     assert.match(script, /applyEntityHintToPreview/);
     assert.match(script, /window\.showSmartImportPreview/);
     assert.match(script, /entityType: selectedType/);
