@@ -334,6 +334,32 @@ export async function buildStagingHosting(options = {}) {
     aiResponseFailureAnchor + "                if(window.ANASAIConversations?.uid)await window.ANASAIConversations.complete('تعذر الحصول على إجابة سحابية: '+message+'\\n'+local+'\\nتحقق من الاتصال وإعدادات الخادم ثم أعد المحاولة.',aiConversationTurn);\n",
     'AI persisted failed response');
 
+  // Render-only UI helper: the conversation module's begin()/complete() calls
+  // are the single persistence owners for a cloud turn. Rendering must not append
+  // the same user/assistant messages a second time.
+  const aiRenderOnlyHelper = "function anasAiAppendMessageWithoutPersistence(role,text){\\n" +
+    "  const previous=window.__anasAiRenderingConversation;window.__anasAiRenderingConversation=true;\\n" +
+    "  try{anasAiAppendMessage(role,text);}finally{window.__anasAiRenderingConversation=previous;}\\n" +
+    "}\\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, "async function askAnasBusinessAI(){",
+    aiRenderOnlyHelper + "async function askAnasBusinessAI(){", 'AI conversation render-only persistence boundary');
+  const aiAskStart = stagedHtml.indexOf("async function askAnasBusinessAI(){");
+  const aiAskEnd = stagedHtml.indexOf("\\n        function ", aiAskStart);
+  if (aiAskStart < 0 || aiAskEnd <= aiAskStart) throw new Error('Unable to isolate AI request function for single-write persistence');
+  let aiAskSource = stagedHtml.slice(aiAskStart, aiAskEnd);
+  aiAskSource = aiAskSource.replaceAll("anasAiAppendMessage(", "anasAiAppendMessageWithoutPersistence(");
+  aiAskSource = aiAskSource.replace(
+    "if(window.ANASAIConversations)window.ANASAIConversations.append('assistant',answer);",
+    "/* The request-scoped complete() below persists the assistant answer exactly once. */"
+  );
+  if (aiAskSource.includes("anasAiAppendMessage(") ||
+      aiAskSource.includes("ANASAIConversations.append('assistant',answer)") ||
+      !aiAskSource.includes("anasAiAppendMessageWithoutPersistence('user',question)") ||
+      !aiAskSource.includes("window.ANASAIConversations.complete(answer,aiConversationTurn)")) {
+    throw new Error('AI conversation request still contains a duplicate persistence path');
+  }
+  stagedHtml = stagedHtml.slice(0, aiAskStart) + aiAskSource + stagedHtml.slice(aiAskEnd);
+
   const aiConversationScriptTag = '<script src="./core/ai-conversations.js"></script>';
   if (!stagedHtml.includes(aiConversationScriptTag)) {
     stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>', aiConversationScriptTag + '\\n');
