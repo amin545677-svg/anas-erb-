@@ -221,7 +221,12 @@
         }, 0);
         if (score > bestScore) { bestScore = score; bestIndex = index; }
       });
-      return bestScore >= 2 && bestIndex > 0 ? rows.slice(bestIndex) : rows;
+      if (!(bestScore >= 2 && bestIndex > 0)) return rows;
+      return rows.slice(bestIndex).map(function (row, index) {
+        return Array.isArray(row)
+          ? Object.assign(row.slice(), { __anasSourceRowNo: Number(row.__anasSourceRowNo) || bestIndex + index + 1 })
+          : row;
+      });
     }
     if (typeof window.showSmartImportPreview === 'function' && !window.__ANAS_IMPORT_PREVIEW_HINT_HOOK__) {
       const originalPreview = window.showSmartImportPreview;

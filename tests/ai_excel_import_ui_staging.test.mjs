@@ -31,6 +31,7 @@ test('staging ERP builds the AI Excel import experience as local offline-first a
     assert.match(script, /MAX_ANDROID_TABLE_BYTES/);
     assert.match(script, /20MB للجداول على الحاسوب/);
     assert.match(script, /function normalizePreviewRows/);
+    assert.match(script, /__anasSourceRowNo: Number\(row.__anasSourceRowNo\) \|\| bestIndex \+ index \+ 1/);
     assert.match(script, /codebarres/);
     assert.match(script, /prixvente/);
     assert.match(script, /bestScore >= 2 && bestIndex > 0/);

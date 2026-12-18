@@ -28,6 +28,8 @@ test('local product import auto-detects headers and persists a verified IndexedD
     'the backup must be written to the snapshots object store');
   assert.ok(preview.includes("tx.objectStore('snapshots').get(backupKey)"),
     'the backup must be read back and verified before import');
+  assert.ok(html.includes("__anasSourceRowNo:Number(r.__anasSourceRowNo)||index+1"),
+    'row validation must preserve the original source row number after header normalization');
   assert.ok(preview.includes("const hasExplicitId=explicitImportIds.has(item.id)") &&
     preview.includes("const byId=hasExplicitId?next.filter") &&
     preview.includes("const byBarcode=") && preview.includes("const byName=") &&

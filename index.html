@@ -13569,7 +13569,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
         }
 
         function anasValidateSmartImportRows(rows) {
-            rows=rows.map((r,index)=>Array.isArray(r)?Object.assign(r.slice(),{__anasSourceRowNo:index+1}):r)
+            rows=rows.map((r,index)=>Array.isArray(r)?Object.assign(r.slice(),{__anasSourceRowNo:Number(r.__anasSourceRowNo)||index+1}):r)
                 .filter(r=>Array.isArray(r)&&r.some(v=>String(v??'').trim()!==''));
             if(!rows.length) throw new Error('الملف فارغ أو لم أستطع قراءة محتواه.');
             const maxImportRows=100000,maxImportColumns=200;
