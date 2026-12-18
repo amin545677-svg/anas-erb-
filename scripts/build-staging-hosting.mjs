@@ -340,7 +340,7 @@ export async function buildStagingHosting(options = {}) {
   stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>', aiRequestLockScript + '\n');
   const aiConversationScriptTag = '<script src="./core/ai-conversations.js"></script>';
   if (stagedHtml.split(aiConversationScriptTag).length - 1 !== 1 ||
-      !stagedHtml.includes('id="anasAiConversationToolbar"') ||
+      !stagedHtml.includes('id="anasAiConversationSelect"') ||
       !stagedHtml.includes('payload.history=aiConversationStore.history()') ||
       !stagedHtml.includes('aiConversationTurn=await aiConversationStore.begin(question)') ||
       !stagedHtml.includes('window.ANASAIConversations.complete(answer,aiConversationTurn)') ||
