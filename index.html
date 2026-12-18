@@ -13586,10 +13586,41 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
             const types=[['suppliers','موردون'],['products','منتجات'],['customers','عملاء'],['invoices','فواتير']];
             const sheetRows={};
+            const headerAliases=[
+                'name','nom','nom client','nom du client','nom produit','designation','product','products','item',
+                'customer','client','supplier','vendor','fournisseur','phone','telephone','mobile','address',
+                'barcode','bar code','code barre','sku','reference','ref','price','prix','sale price','prix vente',
+                'purchase price','prix achat','cost','stock','quantity','qty','quantite','invoice','facture',
+                'invoice number','numero facture','date','total','amount','montant','nif','nis',
+                'الاسم','اسم','اسم العميل','اسم الزبون','اسم المنتج','العميل','الزبون','المورد','الهاتف',
+                'رقم الهاتف','العنوان','الباركود','رمز المنتج','رقم المنتج','سعر البيع','سعر الشراء',
+                'سعر التكلفة','السعر','المخزون','الكمية','كمية','رقم الفاتورة','تاريخ','الإجمالي','المبلغ',
+                'رقم العميل','رقم المورد','المرجع'
+            ];
+            const normalizeHeader=value=>String(value??'').normalize('NFKC').toLocaleLowerCase()
+                .normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
+                .replace(/[\\u064b-\\u065f\\u0670\\u0640]/g,'')
+                .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي')
+                .replace(/[^\\p{L}\\p{N}]+/gu,' ').replace(/\\s+/g,' ').trim();
+            const normalizedHeaderAliases=headerAliases.map(normalizeHeader);
+            const detectHeaderRow=rows=>{
+                let bestIndex=0,bestScore=0;
+                rows.slice(0,Math.min(rows.length,20)).forEach((row,index)=>{
+                    const values=row.map(normalizeHeader).filter(Boolean);
+                    const score=values.reduce((total,value)=>{
+                        const matched=normalizedHeaderAliases.some(alias=>value===alias||
+                            value.split(' ').includes(alias)||(alias.length>=5&&value.includes(alias)));
+                        return total+(matched?1:0);
+                    },0);
+                    if(score>bestScore){bestScore=score;bestIndex=index;}
+                });
+                return bestScore>=2?bestIndex:0;
+            };
             for(const sheet of sheets){
                 const checked=anasValidateSmartImportRows(sheet.rows);
-                const headers=(checked[0]||[]).map((value,index)=>String(value??'').trim()||('COLUMN_'+index));
-                sheetRows[sheet.name]=checked.slice(1).map(row=>{
+                const headerIndex=detectHeaderRow(checked);
+                const headers=(checked[headerIndex]||[]).map((value,index)=>String(value??'').trim()||('COLUMN_'+index));
+                sheetRows[sheet.name]=checked.slice(headerIndex+1).map(row=>{
                     const item={};
                     headers.forEach((header,index)=>{item[header]=row[index]??'';});
                     return item;

@@ -281,7 +281,12 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   // Real XLSX upload path: verify the current atomic multi-sheet review UI.
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook,
-    XLSX.utils.aoa_to_sheet([['name','stock','price'],['Widget XLSX',5,12]]), 'Products');
+    XLSX.utils.aoa_to_sheet([
+      ['تقرير المنتجات'],
+      ['تم التصدير قبل العناوين'],
+      ['name','stock','price','barcode'],
+      ['Preheader Multi XLSX',7,15,'PREHDR-001']
+    ]), 'Products');
   XLSX.utils.book_append_sheet(workbook,
     XLSX.utils.aoa_to_sheet([['memo'],['not an import sheet']]), 'Notes');
   const xlsxBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
@@ -299,7 +304,11 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   assert.match(multiSheetText, /Notes/);
   assert.equal(await page.locator('#smartImportMultiSheetPreview [data-multi-sheet-target]').count(), 2,
     'every non-empty sheet must expose an explicit target selector');
-  await page.locator('#smartImportMultiCancel').click();
+  await page.locator('#smartImportMultiSheetPreview [data-multi-sheet-target]').nth(1).selectOption('skip');
+  await page.locator('#smartImportMultiApplyAll').click();
+  await page.waitForFunction(() => window.ANASResilientStorage?.getCommittedSnapshot?.()
+    ?.products?.some(product => product.name === 'Preheader Multi XLSX' &&
+      Number(product.stock) === 7 && product.barcode === 'PREHDR-001'), { timeout: 15000 });
   await page.locator('#smartImportMultiSheetPreview').waitFor({ state: 'detached' });
 
   // Use a single-sheet workbook for the per-record review and backup proof.
