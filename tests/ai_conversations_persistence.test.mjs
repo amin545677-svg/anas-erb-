@@ -100,7 +100,7 @@ test("persisted conversation history is never silently truncated by the display 
 
 test("AI conversation UI is wired to saved conversation controls and the account-scoped persistence module", async () => {
  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
- assert.ok(html.includes("if(!window.__anasAiRenderingConversation&&window.ANASAIConversations"));
+ assert.match(html, /id="anasAiConversationSelect"/);
  assert.ok(html.includes("if(!window.__anasAiRenderingConversation&&window.ANASAIConversations"));
  assert.match(html, /ANASAIConversations\?\.create\(\)/);
  assert.match(html, /ANASAIConversations\?\.renameCurrent\(\)/);
@@ -112,7 +112,7 @@ test("restoring a saved conversation does not recursively append duplicate persi
  assert.match(source, /root\\.__anasAiRenderingConversation=true/);
  assert.match(source, /finally\\{root\\.__anasAiRenderingConversation=false;\\}/);
  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
- assert.match(html, /if\\(!window\\.__anasAiRenderingConversation&&window\\.ANASAIConversations/);
+ assert.ok(html.includes("if(!window.__anasAiRenderingConversation&&window.ANASAIConversations"));
 });
 
 test("UI message writes are serialized and assistant answers complete the original pending turn", () => {
