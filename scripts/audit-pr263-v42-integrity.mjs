@@ -60,7 +60,9 @@ const candidateFunctions = new Set(extract(candidateHtml, /(?:async\s+)?function
 // These four diagnostics helpers were intentionally replaced by the silent, console-only
 // startup handler: no persisted error log, toast, or diagnostic modal is allowed in the ERP UI.
 const intentionallyRemovedDiagnostics = new Set([
-  'anasModernInteractions', 'recordDiagnostic', 'showDiagnostics', 'notify'
+  'anasModernInteractions', 'recordDiagnostic', 'showDiagnostics', 'notify',
+  // Arbitrary-URL webhook validator retired with the unauthenticated transport.
+  'anasValidateSyncUrl'
 ]);
 // This is a DOM control, not a function: its removal is intentional because the
 // generic unauthenticated webhook transport has been retired.
