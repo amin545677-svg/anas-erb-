@@ -12,10 +12,11 @@ const MAX_BODY_BYTES_FOR_TEST = 700 * 1024;
 const env = { FIREBASE_API_KEY: "test-key", FIREBASE_PROJECT_ID: "anas-erb", ALLOWED_ORIGINS: "https://anas-erp-staging-a25e1.web.app,https://anas-erp-staging-a25e1.firebaseapp.com" };
 
 test("staging Wrangler config is isolated from production Worker identity and origins", async () => {
-  const [staging, production, deployWorkflow] = await Promise.all([
+  const [staging, production, deployWorkflow, liveAcceptance] = await Promise.all([
     readFile(resolve("cloudflare/wrangler-staging.toml"), "utf8"),
     readFile(resolve("cloudflare/wrangler.toml"), "utf8"),
-    readFile(resolve(".github/workflows/deploy-firebase-snapshot-staging.yml"), "utf8")
+    readFile(resolve(".github/workflows/deploy-firebase-snapshot-staging.yml"), "utf8"),
+    readFile(resolve("scripts/test-live-firebase-snapshot-staging.mjs"), "utf8")
   ]);
   assert.match(staging, /^name = "anas-erp-firebase-snapshot-staging"$/m);
   assert.match(staging, /^FIREBASE_PROJECT_ID = "anas-erp-staging-a25e1"$/m);
@@ -33,6 +34,13 @@ test("staging Wrangler config is isolated from production Worker identity and or
     "live health response must be parsed as JSON, not loaded as a JavaScript module.");
   assert.match(deployWorkflow, /Access-Control-Request-Method: POST/);
   assert.match(deployWorkflow, /Access-Control-Request-Headers: authorization,content-type/);
+  assert.match(deployWorkflow, /Run authenticated staging Snapshot upload, download and CAS acceptance/);
+  assert.match(deployWorkflow, /STAGING_SERVICE_ACCOUNT_JSON:\\s*\\$\\{\\{ secrets\\.STAGING_SERVICE_ACCOUNT_JSON \\}\\}/);
+  assert.match(liveAcceptance, /method: "POST"/);
+  assert.match(liveAcceptance, /method: "GET"/);
+  assert.match(liveAcceptance, /staleWrite.response.status !== 409/);
+  assert.match(liveAcceptance, /deleteSnapshotDocument/);
+  assert.match(liveAcceptance, /deleteTemporaryAuthUser/);
   assert.match(production, /^name = "anas-erp-firebase-snapshot"$/m);
   assert.match(production, /^FIREBASE_PROJECT_ID = "anas-erb"$/m);
   assert.match(production, /^ALLOWED_ORIGINS = "https:\/\/amin545677-svg\.github\.io"$/m);
