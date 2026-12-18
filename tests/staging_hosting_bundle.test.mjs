@@ -415,7 +415,7 @@ test('staging-only AI conversation UI and per-account history are built without 
     assert.match(built, /core\/ai-conversations\.js/);
     assert.match(helper, /index\('uid'\)\.getAll\(uidValue\)/);
     assert.doesNotMatch(helper, /conversation\.messages\s*=\s*conversation\.messages\.slice/, 'persisted conversation history must not be truncated');
-    assert.match(helper, /const selected=messages\.slice\(-12\)/, 'only the prompt context may be bounded independently of stored history');
+    assert.match(helper, /selected=messages\.slice\(-12\)/, 'only the prompt context may be bounded independently of stored history');
     assert.match(helper, /remaining=16000/, 'prompt context must retain an explicit token-safe character budget');
     assert.match(helper, /const DB_NAME='anas_erp_ai_conversations_v1'/);
     assert.match(helper, /const stored=await list\(uidValue\)/, 'a failed IndexedDB read must not poison the active Firebase UID state');

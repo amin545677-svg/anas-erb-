@@ -91,7 +91,7 @@ test("persisted conversation history is never silently truncated by the display 
   assert.doesNotMatch(source, /MAX_MESSAGES/);
   assert.doesNotMatch(source, /conversation\.messages\s*=\s*conversation\.messages\.slice/);
   assert.doesNotMatch(source, /content:String\((?:question|answer)\|\|'\'\)\.slice\(0,4000\)/);
-  assert.match(source, /const selected=messages\.slice\(-12\)/);
+  assert.match(source, /selected=messages\.slice\(-12\)/);
   assert.match(source, /let content=String\(message\.content\|\|''\)\.slice\(-4000\)/);
   assert.match(source, /remaining=16000/);
 });
