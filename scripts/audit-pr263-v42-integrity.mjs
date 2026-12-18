@@ -14,7 +14,8 @@ run(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
 const mainBlob = run(['rev-parse', 'origin/main:index.html']).trim();
 assert.equal(mainBlob, EXPECTED_MAIN_INDEX_BLOB, 'Production V42 index.html blob changed; audit refuses to continue.');
 const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
-const EXPECTED_CANDIDATE_INDEX_BLOB = '30143bc3e3c7fb651cf7d98a406a3f560bb6a0de';
+// Reviewed candidate shell includes the authenticated Firebase Worker allowlist and retires the unauthenticated webhook panel.
+const EXPECTED_CANDIDATE_INDEX_BLOB = '434071b5622ae71cd1746136009db20cb66fc785';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed AI import safety and source-row provenance blob.');
 
