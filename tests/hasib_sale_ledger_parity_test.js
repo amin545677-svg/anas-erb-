@@ -366,12 +366,17 @@ function assertAccountingIdentity(result, openingDebt = 0) {
 
 {
   const r=runSale({cart:[{id:'P-1',name:'Test product',qty:3,price:0.1}],paid:0.1});
-  const syncStart=html.indexOf('async function syncPushNow()');
-  const syncEnd=html.indexOf('\n        async function syncPullNow()',syncStart);
-  assert.ok(syncStart>=0&&syncEnd>syncStart,'actual cloud snapshot sender must be present and isolatable');
+  const syncStart=html.indexOf('window.anasFirebasePush=async function(){');
+  const syncEnd=html.indexOf('window.anasFirebasePull=async function(){',syncStart);
+  assert.ok(syncStart>=0&&syncEnd>syncStart,'authenticated Firebase cloud snapshot sender must be present and isolatable');
   const syncSource=html.slice(syncStart,syncEnd);
-  assert.ok(syncSource.includes('data: AppData'),'cloud snapshot must serialize the complete AppData object');
-  assert.ok(html.includes("'cashMovements'")&&html.includes("'stockMovements'"),'cloud validation must retain both financial and stock movement arrays');
+  assert.ok(syncSource.includes('const json=JSON.stringify(AppData)'),'Firebase snapshot must serialize the complete AppData object');
+  assert.ok(syncSource.includes("workerRequest('POST',{data:json,revision:metadata.revision??null})"),
+    'Firebase snapshot must use the authenticated Worker and optimistic cloud revision');
+  assert.match(html,/async function syncPushNow\\(\\)[\\s\\S]{0,500}window\\.anasFirebasePush\\(\\)/,
+    'legacy push compatibility entry point must delegate to the authenticated Firebase sender');
+  assert.ok(html.includes("'cashMovements'")&&html.includes("'stockMovements'"),
+    'cloud validation must retain both financial and stock movement arrays');
   const cloudSnapshot=JSON.parse(JSON.stringify(r.AppData));
   assert.equal(cloudSnapshot.cashMovements[0].referenceType,'sales_invoice');
   assert.equal(cloudSnapshot.cashMovements[0].amount,0.1);
