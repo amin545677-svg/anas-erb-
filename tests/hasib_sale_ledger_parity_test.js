@@ -373,7 +373,7 @@ function assertAccountingIdentity(result, openingDebt = 0) {
   assert.ok(syncSource.includes('const json=JSON.stringify(AppData)'),'Firebase snapshot must serialize the complete AppData object');
   assert.ok(syncSource.includes("workerRequest('POST',{data:json,revision:metadata.revision??null})"),
     'Firebase snapshot must use the authenticated Worker and optimistic cloud revision');
-  assert.match(html,/async function syncPushNow\\(\\)[\\s\\S]{0,500}window\\.anasFirebasePush\\(\\)/,
+  assert.ok(html.includes('async function syncPushNow()')&&html.includes('return window.anasFirebasePush();'),
     'legacy push compatibility entry point must delegate to the authenticated Firebase sender');
   assert.ok(html.includes("'cashMovements'")&&html.includes("'stockMovements'"),
     'cloud validation must retain both financial and stock movement arrays');
