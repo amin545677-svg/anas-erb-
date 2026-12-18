@@ -121,7 +121,7 @@ test("UI message writes are serialized and assistant answers complete the origin
 });
 
 
-test("streamed assistant answers are persisted after the stream completes without duplicating the visible stream bubble", () => {
+test("streamed assistant answers are persisted after the stream completes without duplicating the visible stream bubble", async () => {
  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
  const stream = html.slice(html.indexOf("answer=await anasAiReadEventStream"), html.indexOf("}else{", html.indexOf("answer=await anasAiReadEventStream")));
  assert.match(stream, /ANASAIConversations\)window\.ANASAIConversations\.append\('assistant',answer\)/);
