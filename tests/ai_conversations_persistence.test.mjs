@@ -83,7 +83,8 @@ test("an answer from an earlier login generation is rejected even if the same UI
 test("a pending AI turn is current only for the same UID, login generation and selected conversation", () => {
   assert.ok(source.includes("function isCurrentAccountTurn(turn){return !!(turn&&turn.uid===uid&&turn.generation===loadGeneration&&items.some(item=>item&&item.uid===turn.uid&&item.id===turn.conversationId));}"));
   assert.ok(source.includes("function isCurrentTurn(turn){return isCurrentAccountTurn(turn)&&currentId===turn.conversationId;}"));
-  assert.ok(source.includes("renderMessages,isCurrentAccountTurn,isCurrentTurn,get uid"));
+  assert.ok(source.includes("renderMessages,append,isCurrentAccountTurn,isCurrentTurn,get uid"),
+    "conversation API must expose the serialized UI append method and request guards");
 });
 
 
@@ -107,10 +108,11 @@ test("AI conversation UI is wired to saved conversation controls and the account
  assert.match(html, /ANASAIConversations\.append\(role==='user'\?'user':'assistant',content\)/);
 });
 
-test("restoring a saved conversation does not recursively append duplicate persisted messages", () => {
- assert.match(source, /root\.__anasAiRenderingConversation=true/);
- assert.match(source, /finally\{root\.__anasAiRenderingConversation=false;\}/);
- assert.match(source, /if\(!root\.__anasAiRenderingConversation/);
+test("restoring a saved conversation does not recursively append duplicate persisted messages", async () => {
+ const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+ assert.match(html, /window\\.__anasAiRenderingConversation=true/);
+ assert.match(html, /finally\\{window\\.__anasAiRenderingConversation=false;\\}/);
+ assert.match(html, /if\\(!window\\.__anasAiRenderingConversation&&window\\.ANASAIConversations/);
 });
 
 test("UI message writes are serialized and assistant answers complete the original pending turn", () => {

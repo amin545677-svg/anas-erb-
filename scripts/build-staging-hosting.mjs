@@ -228,7 +228,18 @@ export async function buildStagingHosting(options = {}) {
     "                            </div>\n" +
     "                            <div style=\"font-size:11px;color:var(--mp-text-muted,#64748b);margin:-3px 0 7px\">تُحفظ المحادثات محلياً على هذا الجهاز وتُفصل حسب حساب Firebase.</div>\n" +
     "                            <div id=\"anasAiChatLog\"";
-  stagedHtml = replaceStagingOnce(stagedHtml, aiConversationToolbarAnchor, aiConversationToolbarMarkup, 'AI conversation toolbar');
+  if (stagedHtml.includes('id="anasAiConversationSelect"')) {
+    // The current ERP shell already owns the conversation selector and its
+    // create/rename/delete controls. Add only the missing explicit restore
+    // action; never inject a second toolbar or duplicate element IDs.
+    const restoreButton = '                                <button id="anasAiRestoreConversationsBtn" type="button" class="anas-ai-text-button" onclick="window.ANASAIConversations?.restore()">استعادة</button>\\n';
+    const createButton = '                                <button type="button" class="anas-ai-text-button" onclick="window.ANASAIConversations?.create()">جديدة</button>';
+    if (!stagedHtml.includes('id="anasAiRestoreConversationsBtn"')) {
+      stagedHtml = replaceStagingOnce(stagedHtml, createButton, restoreButton + createButton, 'AI conversation restore action');
+    }
+  } else {
+    stagedHtml = replaceStagingOnce(stagedHtml, aiConversationToolbarAnchor, aiConversationToolbarMarkup, 'AI conversation toolbar');
+  }
 
   const aiAskUserAppend = "            anasAiAppendMessage('user',question); input.value='';\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiAskUserAppend, "            input.value='';\n", 'AI cloud user-message placement');
