@@ -13598,10 +13598,10 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 'رقم العميل','رقم المورد','المرجع'
             ];
             const normalizeHeader=value=>String(value??'').normalize('NFKC').toLocaleLowerCase()
-                .normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
-                .replace(/[\\u064b-\\u065f\\u0670\\u0640]/g,'')
+                .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+                .replace(/[\u064b-\u065f\u0670\u0640]/g,'')
                 .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي')
-                .replace(/[^\\p{L}\\p{N}]+/gu,' ').replace(/\\s+/g,' ').trim();
+                .replace(/[^\p{L}\p{N}]+/gu,' ').replace(/\s+/g,' ').trim();
             const normalizedHeaderAliases=headerAliases.map(normalizeHeader);
             const detectHeaderRow=rows=>{
                 let bestIndex=0,bestScore=0;
