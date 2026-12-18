@@ -13813,7 +13813,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
 <button type="button" data-smart-import-target="customers" class="btn-full-submit" style="padding:8px;background:var(--mp-card,#fff);color:var(--mp-text);border:1px solid var(--mp-border)">عملاء</button>
 <button type="button" data-smart-import-target="invoices" class="btn-full-submit" style="padding:8px;background:var(--mp-card,#fff);color:var(--mp-text);border:1px solid var(--mp-border)">فواتير</button>
 </div>
-<select id="smartImportTargetSelect" style="width:100%;padding:10px;margin:6px 0"><option value="">— اختر القسم الصحيح —</option><option value="products">المنتجات والمخزون</option><option value="customers">العملاء والديون</option><option value="suppliers">الموردون</option><option value="preview">المعاينة فقط دون استيراد</option></select><label for="smartImportMode" style="display:block;margin:10px 0 4px;font-weight:700">طريقة الاستيراد</label><select id="smartImportMode" style="width:100%;padding:10px;margin:4px 0;background:var(--mp-card,#fff);color:var(--mp-text)"><option value="merge" selected>دمج آمن: إضافة وتحديث المطابق فقط</option><option value="replace">استبدال آمن: استبدال القائمة مع الاحتفاظ بسجلات المخزون والديون والفواتير المرتبطة</option></select><small style="display:block;color:var(--mp-text-muted);line-height:1.6">الاستبدال لا يحذف سجلاً مرتبطاً بحركة مالية أو مخزون أو فاتورة.</small><div id="smartImportReview" style="margin:8px 0"></div><div id="smartImportValidation" role="status" style="font-size:13px;line-height:1.7;color:#92400e;margin:8px 0">لن يتم استيراد أي سجل قبل فحص الأعمدة والقيم. إذا اخترت قسمًا خاطئًا فسيُرفض الملف.</div><div id="smartImportBackupStatus" role="status" style="font-size:12px;line-height:1.7;color:#166534;margin:6px 0">ستُحفظ لقطة احتياطية محلية تلقائياً قبل اعتماد الاستيراد.</div><label style="display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:13px"><input id="smartImportBackupAck" type="checkbox" checked disabled style="margin-top:4px"> تُنشأ لقطة احتياطية محلية تلقائياً قبل الاستيراد</label><p style="font-size:12px;color:#92400e">يدعم الاستيراد الإضافة والتحديث (Upsert) بالكود أو الباركود أو اسم المنتج. تُرفض الصفوف غير الصالحة وتعارضات الهوية قبل الحفظ؛ لا تُستورد الفواتير من هذا المسار لتجنب إفساد الحسابات.</p><button id="smartImportConfirm" class="btn-full-submit" style="background:#0f766e">فحص الملف ثم تأكيد الاستيراد</button><button id="smartImportCancel" class="btn-full-submit" style="background:#64748b;margin-top:8px">إغلاق دون تغيير</button></div>`;
+<select id="smartImportTargetSelect" style="width:100%;padding:10px;margin:6px 0"><option value="">— اختر القسم الصحيح —</option><option value="products">المنتجات والمخزون</option><option value="customers">العملاء والديون</option><option value="suppliers">الموردون</option><option value="preview">المعاينة فقط دون استيراد</option></select><label for="smartImportMode" style="display:block;margin:10px 0 4px;font-weight:700">طريقة الاستيراد</label><select id="smartImportMode" style="width:100%;padding:10px;margin:4px 0;background:var(--mp-card,#fff);color:var(--mp-text)"><option value="merge" selected>دمج آمن: إضافة وتحديث المطابق فقط</option><option value="replace" disabled>استبدال القائمة — معطل حالياً لحماية جميع السجلات القائمة</option></select><small style="display:block;color:var(--mp-text-muted);line-height:1.6">الاستبدال لا يحذف سجلاً مرتبطاً بحركة مالية أو مخزون أو فاتورة.</small><div id="smartImportReview" style="margin:8px 0"></div><div id="smartImportValidation" role="status" style="font-size:13px;line-height:1.7;color:#92400e;margin:8px 0">لن يتم استيراد أي سجل قبل فحص الأعمدة والقيم. إذا اخترت قسمًا خاطئًا فسيُرفض الملف.</div><div id="smartImportBackupStatus" role="status" style="font-size:12px;line-height:1.7;color:#166534;margin:6px 0">ستُحفظ لقطة احتياطية محلية تلقائياً قبل اعتماد الاستيراد.</div><label style="display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:13px"><input id="smartImportBackupAck" type="checkbox" checked disabled style="margin-top:4px"> تُنشأ لقطة احتياطية محلية تلقائياً قبل الاستيراد</label><p style="font-size:12px;color:#92400e">يدعم الاستيراد الإضافة والتحديث (Upsert) بالكود أو الباركود أو اسم المنتج. تُرفض الصفوف غير الصالحة وتعارضات الهوية قبل الحفظ؛ لا تُستورد الفواتير من هذا المسار لتجنب إفساد الحسابات.</p><button id="smartImportConfirm" class="btn-full-submit" style="background:#0f766e">فحص الملف ثم تأكيد الاستيراد</button><button id="smartImportCancel" class="btn-full-submit" style="background:#64748b;margin-top:8px">إغلاق دون تغيير</button></div>`;
             document.body.appendChild(box);
             const persistentImportTarget = document.getElementById('smartImportTarget');
             const modalImportTarget = box.querySelector('#smartImportTargetSelect');
@@ -13987,8 +13987,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     }catch(err){errors.push('الصف '+rowNo+': '+(err.message||'خطأ غير معروف'));}
                 });
                 if(errors.length){
-                    validation.textContent='❌ أُوقف الاستيراد بالكامل: '+errors.length+' مشكلة. لم يتم حفظ أي سجل. '+errors.slice(0,8).join(' | ')+(errors.length>8?' | ومشكلات أخرى':'');
-                    return;
+                    validation.textContent='⚠️ تم استبعاد '+errors.length+' صف غير صالح فقط؛ ستتم مراجعة الصفوف السليمة بشكل مستقل. '+errors.slice(0,6).join(' | ')+(errors.length>6?' | ومشكلات أخرى':'');
                 }
                 if(!staged.length){validation.textContent='❌ لا توجد سجلات صالحة للاستيراد.';return;}
                 if(!window.ANASLocalOperations) throw new Error('محرك المطابقة المحلي غير متاح؛ أُلغي الاستيراد دون تغيير.');
@@ -14022,7 +14021,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     };
                     box.dataset.smartImportReviewReady='1';
                     box.querySelector('#smartImportConfirm').textContent='✓ تطبيق الكل بعد المراجعة ('+importMatches.length+')';
-                    validation.textContent='راجع قرارات المطابقة لكل بند، ثم اضغط «تطبيق الكل بعد المراجعة». لم تُحفظ أي بيانات بعد.';
+                    validation.textContent=(errors.length?'⚠️ الصفوف المستبعدة ('+errors.length+'): '+errors.slice(0,6).join(' | ')+' — ':'')+'راجع قرارات المطابقة لكل بند، ثم اضغط «تطبيق الكل بعد المراجعة». لم تُحفظ أي بيانات بعد.';
                     return;
                 }
                 const importDecisions={};
@@ -14035,7 +14034,13 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 // The preview confirm button is the single confirmation.
                 const arr=target==='products'?AppData.products:target==='customers'?AppData.customers:AppData.suppliers;
                 const before=JSON.stringify(arr||[]);
-                const importMode=box.querySelector('#smartImportMode')?.value==='replace'?'replace':'merge';
+                const requestedImportMode=box.querySelector('#smartImportMode')?.value==='replace'?'replace':'merge';
+                if(requestedImportMode==='replace'){
+                    validation.textContent='🛡️ تم إيقاف الاستبدال الجماعي لحماية جميع السجلات الحالية. استخدم الدمج الآمن؛ لا يُسمح بحذف سجلات من هذا المسار.';
+                    return;
+                }
+                const importMode='merge';
+                const rowErrors=errors.slice();
                 let added=0,updated=0,retainedProtected=0;
                 try{
                     const backupKey='ANAS_ERP_PRE_IMPORT_BACKUP_V1';
@@ -14061,7 +14066,11 @@ function anasGetAiHubKpiMetrics(tabKey) {
                         request.onerror=()=>reject(request.error||new Error('تعذر التحقق من اللقطة الاحتياطية'));
                     });
                     backupDb.close();
-                    if(!verified || !verified.payload || JSON.parse(verified.payload).recordCount!==(arr||[]).length) throw new Error('لم يتم التحقق من اللقطة الاحتياطية؛ أُلغي الاستيراد.');
+                    if(!verified || !verified.payload) throw new Error('لم يتم العثور على اللقطة الاحتياطية؛ أُلغي الاستيراد.');
+                    const verifiedPayload=JSON.parse(verified.payload);
+                    if(verifiedPayload.target!==target || verifiedPayload.recordCount!==(arr||[]).length ||
+                        JSON.stringify(verifiedPayload.data&&verifiedPayload.data[target]||[])!==before)
+                        throw new Error('لم تتطابق بيانات اللقطة الاحتياطية مع القسم الأصلي؛ أُلغي الاستيراد.');
                     const isReferenced=(record,kind)=>{
                         const id=String(record?.id??'');
                         if(!id)return false;
@@ -14119,6 +14128,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                         }).length;
                     }else if(target==='products'){
                         for(let stagedIndex=0;stagedIndex<staged.length;stagedIndex++){
+                          try{
                             const item=staged[stagedIndex];
                             const decision=importDecisions[stagedIndex];
                             if(decision==='ignore'||decision==='delete')continue;
@@ -14154,9 +14164,13 @@ function anasGetAiHubKpiMetrics(tabKey) {
                                 else if(importedBuyPrice!==undefined) existingProduct.buyPrice=importedBuyPrice;
                                 updated++;
                             }else{next.push(item);added++;}
+                          }catch(rowError){
+                            rowErrors.push('البند '+(stagedIndex+1)+': '+(rowError&&rowError.message||'تعذر تطبيق هذا السجل'));
+                          }
                         }
                     }else{
                         for(let stagedIndex=0;stagedIndex<staged.length;stagedIndex++){
+                          try{
                             const item=staged[stagedIndex],decision=importDecisions[stagedIndex],row=importMatches[stagedIndex];
                             if(decision==='ignore'||decision==='delete')continue;
                             if(decision==='insert'){next.push(item);added++;continue;}
@@ -14167,17 +14181,22 @@ function anasGetAiHubKpiMetrics(tabKey) {
                             const protectedFields=target==='customers'?['debt','balance','creditUsed',...(indexes.credit_limit<0?['credit_limit']:[])]:['balance','debt','openingBalance'];
                             const preserved={};for(const field of protectedFields)if(Object.prototype.hasOwnProperty.call(live,field))preserved[field]=live[field];
                             Object.assign(live,item,{id:live.id},preserved);updated++;
+                          }catch(rowError){
+                            rowErrors.push('البند '+(stagedIndex+1)+': '+(rowError&&rowError.message||'تعذر تطبيق هذا السجل'));
+                          }
                         }
                     }
                     if(target==='products') AppData.products=next;
                     else if(target==='customers') AppData.customers=next;
                     else AppData.suppliers=next;
-                    await saveDBDurably();
+                    if(added||updated){
+                        if(await saveDBDurably()!==true) throw new Error('لم يؤكد التخزين الدائم اعتماد الاستيراد؛ أُلغي التطبيق.');
+                    }
                 }catch(err){
                     const restored=JSON.parse(before);
                     if(target==='products')AppData.products=restored;else if(target==='customers')AppData.customers=restored;else AppData.suppliers=restored;
                     let rollbackNote='';
-                    try{await saveDBDurably();}catch(rollbackError){rollbackNote=' تعذر أيضاً تأكيد إعادة حفظ الحالة السابقة؛ احتفظ بالنسخة الاحتياطية المحلية ولا تكرر الاستيراد قبل فحص التخزين.';console.error('ANAS import rollback persistence failed:',rollbackError);}
+                    try{if(await saveDBDurably()!==true) throw new Error('لم يؤكد التخزين الدائم استعادة الحالة السابقة.');}catch(rollbackError){rollbackNote=' تعذر أيضاً تأكيد إعادة حفظ الحالة السابقة؛ احتفظ بالنسخة الاحتياطية المحلية ولا تكرر الاستيراد قبل فحص التخزين.';console.error('ANAS import rollback persistence failed:',rollbackError);}
                     validation.textContent='❌ فشل الحفظ، أُعيدت بيانات القسم إلى الحالة السابقة. السبب: '+(err.message||err)+rollbackNote;
                     return;
                 }
@@ -14191,8 +14210,11 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     console.error('ANAS ERP import saved; UI refresh failed:',err);
                     refreshWarning=' تم حفظ البيانات، لكن تعذّر تحديث إحدى الواجهات. أعد تحميل التطبيق للتحقق من العرض.';
                 }
-                const skipped=Object.values(importDecisions).filter(decision=>decision==='ignore'||decision==='delete').length;
-                const importSummary='اكتمل الاستيراد المحلي ('+(importMode==='replace'?'استبدال آمن':'دمج')+'): إجمالي '+staged.length+'، أضيف '+added+'، حُدث '+updated+'، تم تخطي '+skipped+'، احتُفظ تلقائياً بـ '+retainedProtected+' سجل مرتبط بالمخزون/الديون/الفواتير إلى قسم '+({products:'المنتجات',customers:'العملاء',suppliers:'الموردين'}[target])+'.'+refreshWarning;
+                const skipped=Object.values(importDecisions).filter(decision=>decision==='ignore'||decision==='delete').length+rowErrors.length;
+                const rejected=rowErrors.length;
+                const totalRows=staged.length+errors.length;
+                const rejectionDetails=rowErrors.length?' تفاصيل الاستبعاد: '+rowErrors.slice(0,6).join(' | ')+(rowErrors.length>6?' | ومشكلات أخرى':''):'';
+                const importSummary='اكتمل الاستيراد المحلي (دمج آمن): إجمالي '+totalRows+'، أضيف '+added+'، حُدث '+updated+'، تم تخطي '+skipped+'، رُفض '+rejected+'، احتُفظ تلقائياً بـ '+retainedProtected+' سجل مرتبط بالمخزون/الديون/الفواتير إلى قسم '+({products:'المنتجات',customers:'العملاء',suppliers:'الموردين'}[target])+'.'+rejectionDetails+refreshWarning;
                 const importStatus=document.getElementById('smartAiExcelStatus');
                 if(importStatus) importStatus.textContent='✅ '+importSummary;
                 console.info('ANAS ERP local import:',importSummary);
