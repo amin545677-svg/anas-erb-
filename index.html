@@ -15805,13 +15805,35 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
   window.anasFirebasePull=async function(){
     if(!confirm('سيتم استبدال بيانات التطبيق الحالية بالنسخة السحابية. أنشئ نسخة احتياطية محلية أولاً. هل تريد المتابعة؟'))return;
     if(typeof exportDataBackup!=='function'||!exportDataBackup()){alert('تعذر إنشاء نسخة احتياطية محلية؛ أُلغي الاسترجاع دون تغيير البيانات.');return;}
+    let localStateAtRequestStart;
+    try{
+      localStateAtRequestStart=JSON.stringify(AppData);
+      if(typeof localStateAtRequestStart!=='string')throw Error('تعذر إنشاء بصمة البيانات المحلية.');
+    }catch(snapshotError){
+      status('تعذر التحقق من البيانات المحلية؛ أُلغي الاسترجاع دون تغيير البيانات.');
+      alert('تعذر التحقق من البيانات المحلية قبل الاسترجاع. لم يتم تغيير البيانات.');
+      return;
+    }
     try{
       const result=await workerRequest('GET');
       const raw=JSON.parse(result.data||'');
       const restored=JSON.parse(JSON.stringify(raw));
+      if(typeof anasValidateIncomingSyncData!=='function')throw Error('مدقق مزامنة البيانات غير متاح؛ رُفض الاسترجاع الآمن.');
+      anasValidateIncomingSyncData(restored);
       if(typeof anasValidateBackupData!=='function')throw Error('مدقق النسخ الاحتياطية غير متاح؛ رُفض الاسترجاع الآمن.');
       anasValidateBackupData(restored);
       if(!confirm('تم التحقق من بنية النسخة السحابية وسلامة الحقول الأساسية. هل تؤكد استبدال بيانات هذا الجهاز؟'))return;
+      let currentLocalState;
+      try{currentLocalState=JSON.stringify(AppData);}catch(snapshotError){
+        status('تعذر إعادة التحقق من البيانات المحلية؛ أُلغي الاسترجاع دون تغيير البيانات.');
+        alert('تعذر إعادة التحقق من البيانات المحلية. لم يتم استبدالها.');
+        return;
+      }
+      if(currentLocalState!==localStateAtRequestStart){
+        status('أُلغي الاسترجاع لأن البيانات المحلية تغيرت أثناء جلب النسخة. لم يتم استبدال بياناتك.');
+        alert('أُلغي الاسترجاع لأن البيانات المحلية تغيرت أثناء جلب النسخة. احتُفظ بالتغييرات المحلية ولم يتم استبدالها.');
+        return;
+      }
       const previous=AppData,previousCart=posCart;
       const previousStartupIssues=anasStartupIntegrityIssues.slice();
       const previousFatalLoadError=anasStartupFatalLoadError;
@@ -15833,7 +15855,7 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
       alert('تم التحقق من النسخة السحابية وحفظها محليًا. سيُعاد تحميل التطبيق الآن.');
       location.reload();
     }catch(e){console.error(e);status('فشل الاسترجاع: '+(e.message||e));alert('فشل استرجاع البيانات: '+(e.message||e)+'\nلم يتم اعتماد بيانات غير صالحة.');}
-  };
+  };;
 })();
 </script>
 

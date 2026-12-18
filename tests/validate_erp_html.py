@@ -947,8 +947,8 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
     backup_start = source.find("function anasValidateBackupData(incoming)")
     backup_end = source.find("\n        function importDataBackup(e)", backup_start)
     backup_validator = source[backup_start:backup_end] if backup_start >= 0 and backup_end > backup_start else ""
-    restore_start = source.find("async function syncPullNow()")
-    restore_end = source.find("\n        function exportDataBackup()", restore_start)
+    restore_start = source.find("window.anasFirebasePull=async function()")
+    restore_end = source.find("\n  };", restore_start)
     cloud_restore = source[restore_start:restore_end] if restore_start >= 0 and restore_end > restore_start else ""
     backup_guards = [
         "Array.isArray(AppData[key]) && AppData[key].length",
@@ -976,7 +976,7 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
         "for (const [key, currentCart] of Object.entries(AppData.posScreensCarts))",
         "النسخة السحابية تفتقد سلة نقطة البيع ",
     ]
-    if not cloud_restore or "if (!exportDataBackup())" not in cloud_restore or not sync_validator or any(guard not in sync_validator for guard in sync_guards):
+    if not cloud_restore or "if(typeof exportDataBackup!=='function'||!exportDataBackup())" not in cloud_restore or "anasValidateIncomingSyncData(restored)" not in cloud_restore or not sync_validator or any(guard not in sync_validator for guard in sync_guards):
         errors.append("cloud restore must require a successful local backup and block loss of omitted history")
     else:
         print("PASS: cloud restore requires a local backup and preserves omitted local history")
@@ -993,9 +993,17 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
     ]
     if not file_restore or any(guard not in file_restore for guard in repair_guards):
         errors.append("file restore must clear startup fail-safe only for a validated save and restore guards on failure")
-    if not cloud_restore or any(guard not in cloud_restore for guard in repair_guards):
+    cloud_repair_guards = [
+        "const previousStartupIssues=anasStartupIntegrityIssues.slice()",
+        "const previousFatalLoadError=anasStartupFatalLoadError",
+        "anasStartupIntegrityIssues=[]",
+        "anasStartupFatalLoadError=false",
+        "anasStartupIntegrityIssues=previousStartupIssues",
+        "anasStartupFatalLoadError=previousFatalLoadError",
+    ]
+    if not cloud_restore or any(guard not in cloud_restore for guard in cloud_repair_guards):
         errors.append("cloud restore must clear startup fail-safe only for a validated save and restore guards on failure")
-    if file_restore and cloud_restore and all(guard in file_restore for guard in repair_guards) and all(guard in cloud_restore for guard in repair_guards):
+    if file_restore and cloud_restore and all(guard in file_restore for guard in repair_guards) and all(guard in cloud_restore for guard in cloud_repair_guards):
         print("PASS: validated restore can repair corrupt startup state and restores fail-safe guards if persistence fails")
 
     # The legacy Firebase pull button must use the same safe backup validator and transactional local save.
@@ -1406,9 +1414,9 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
             and "catch (saveErr) { restoreSaveError = saveErr; }"
             and "restoreSaved && anasBackupInventorySignature(AppData) !== expectedInventorySignature" in backup_import
             and "AppData = previous; posCart = previousCart" in backup_import,
-        "cloud restore aborts if local data changes while the network request is pending":
-            "localStateAtRequestStart = JSON.stringify(AppData)" in cloud_restore
-            and "currentLocalState !== localStateAtRequestStart" in cloud_restore
+        "Firebase cloud restore aborts if local data changes while the network request is pending":
+            "localStateAtRequestStart=JSON.stringify(AppData)" in cloud_restore
+            and "currentLocalState!==localStateAtRequestStart" in cloud_restore
             and "أُلغي الاسترجاع لأن البيانات المحلية تغيرت أثناء جلب النسخة" in cloud_restore,
     }
     for label, passed in transaction_checks.items():
