@@ -404,6 +404,8 @@ test('staging-only AI conversation UI and per-account history are built without 
     assert.match(built, /id="anasAiConversationToolbar"/);
     assert.match(built, /payload\.history=aiConversationStore\.history\(\)/);
     assert.match(built, /window\.ANASAIConversations\.complete\(answer,aiConversationTurn\)/);
+    assert.match(built, /persistLocalAiTurn=async\\(answer\\)/, 'local AI answers must persist for authenticated users');
+    assert.match(built, /await persistLocalAiTurn\\(localResult\\.text\\)/, 'hybrid-engine answers must enter local conversation history');
     assert.match(built, /window\.renderCustomersDebts = renderCustomersDebts/);
     assert.match(built, /window\.renderCustomerDirectory = renderCustomerDirectory/);
     assert.match(built, /aiConversationStore\.uidFromToken\(firebaseIdToken\)/);

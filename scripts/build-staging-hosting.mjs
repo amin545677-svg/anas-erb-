@@ -233,6 +233,21 @@ export async function buildStagingHosting(options = {}) {
   const aiAskUserAppend = "            anasAiAppendMessage('user',question); input.value='';\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiAskUserAppend, "            input.value='';\n", 'AI cloud user-message placement');
 
+  const aiLocalConversationAnchor = "            if(localResult&&localResult.handled){\n";
+  const aiLocalConversationReplacement =
+    "            const persistLocalAiTurn=async(answer)=>{\n" +
+    "                const store=window.ANASAIConversations;\n" +
+    "                if(!store||typeof window.anasGetAuthenticatedAiIdToken!=='function')return false;\n" +
+    "                try{const token=await window.anasGetAuthenticatedAiIdToken(12000);const uid=store.uidFromToken(token);if(!uid)return false;await store.ensure(uid);const saved=await store.record(question,answer);if(saved)store.renderMessages();return saved;}\n" +
+    "                catch(storageError){console.warn('ANAS local AI conversation persistence unavailable:',storageError);return false;}\n" +
+    "            };\n" +
+    "            if(localResult&&localResult.handled){\n" +
+    "                const localConversationSaved=await persistLocalAiTurn(localResult.text);\n" +
+    "                if(!localConversationSaved){anasAiAppendMessage('user',question);anasAiAppendMessage('ai',localResult.text);}\n" +
+    "                input.value='';\n";
+  stagedHtml = replaceStagingOnce(stagedHtml, aiLocalConversationAnchor, aiLocalConversationReplacement, 'AI local answer persistence');
+
+
   const aiTurnScopeAnchor = "            let firebaseIdToken=\"\";\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiTurnScopeAnchor, aiTurnScopeAnchor + "            let aiConversationTurn=null;\n            const aiConversationTurnIsCurrent=()=>!aiConversationTurn||!!(window.ANASAIConversations&&window.ANASAIConversations.isCurrentTurn(aiConversationTurn));\n            const aiConversationTurnIsSameAccount=()=>!aiConversationTurn||!!(window.ANASAIConversations&&window.ANASAIConversations.isCurrentAccountTurn(aiConversationTurn));\n", 'AI conversation request-scoped turn token and account/view guards');
   const aiTokenReadyAnchor = "                if(!firebaseIdToken)throw new Error('تعذر إصدار رمز جلسة Firebase.');\n";
