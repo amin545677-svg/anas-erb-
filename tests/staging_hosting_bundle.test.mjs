@@ -401,7 +401,11 @@ test('staging-only AI conversation UI and per-account history are built without 
     assert.equal(lockWindow.calls, 1, 'concurrent AI submissions must be collapsed to one active request');
     await lockWindow.askAnasBusinessAI();
     assert.equal(lockWindow.calls, 2, 'AI submission lock must release after the active request settles');
-    assert.match(built, /id="anasAiConversationToolbar"/);
+    assert.match(built, /class="anas-ai-conversation-tools"/, "built AI chat must retain the existing conversation controls container");
+    assert.match(built, /id="anasAiConversationSelect"/, "saved conversation selector must remain available");
+    assert.match(built, /ANASAIConversations\?\.create\(\)/, "new conversation action must remain wired");
+    assert.match(built, /ANASAIConversations\?\.renameCurrent\(\)/, "rename action must remain wired");
+    assert.match(built, /ANASAIConversations\?\.removeCurrent\(\)/, "delete action must remain wired");
     assert.match(built, /payload\.history=aiConversationStore\.history\(\)/);
     assert.match(built, /window\.ANASAIConversations\.complete\(answer,aiConversationTurn\)/);
     assert.ok(built.includes('const persistLocalAiTurn=async(answer)=>'), 'local AI answers must persist for authenticated users');
