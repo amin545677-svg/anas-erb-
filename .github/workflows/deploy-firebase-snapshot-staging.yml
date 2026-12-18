@@ -10,6 +10,12 @@ on:
       - "cloudflare/wrangler-staging.toml"
       - ".github/workflows/deploy-firebase-snapshot-staging.yml"
       - "tests/worker_firebase_snapshot_cors_test.mjs"
+      # Re-verify and redeploy the staging Worker whenever the ERP client transport contract changes.
+      - "index.html"
+      - "scripts/build-staging-hosting.mjs"
+      - "sync/v42_runtime_bootstrap.mjs"
+      - "sync/firebase_snapshot_transport.mjs"
+      - "tests/v42_worker_origin_guard.test.mjs"
 
 permissions:
   contents: read
