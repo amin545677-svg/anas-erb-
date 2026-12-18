@@ -283,6 +283,11 @@ jobs:
           test -f staging-site/erp/manifest.webmanifest
           ! grep -q 'projectId:"anas-erb"' staging-site/erp/index.html
           grep -q 'projectId":"anas-erp-staging-a25e1' staging-site/erp/index.html
+          short_sha="${GITHUB_SHA:0:7}"
+          grep -Fq "Build SHA: ${short_sha} | SW: r44 | Env: Staging" staging-site/erp/index.html
+          grep -Fq "SW: r44 | Build SHA: ${short_sha}" staging-site/erp/index.html
+          grep -Fq 'id="anasBuildStamp"' staging-site/erp/index.html
+          echo "PASS: generated ERP bundle contains the exact deployment SHA in both About-app and live status identities."
 
       - name: Deploy only the dedicated staging ERP and console
         run: npx --yes firebase-tools@14.22.0 deploy --only hosting --config firebase.staging.hosting.json --project anas-erp-staging-a25e1 --non-interactive
