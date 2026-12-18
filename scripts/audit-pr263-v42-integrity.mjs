@@ -40,6 +40,15 @@ assert.doesNotMatch(candidateHtml, /id="syncWebhookUrl"/,
   'Legacy unauthenticated generic webhook input must not return to cloud settings.');
 assert.match(candidateHtml, /تم إيقاف واجهة Webhook القديمة لحماية بيانات ANAS ERP/,
   'Cloud settings must explain why the unsafe generic webhook is retired.');
+assert.doesNotMatch(candidateHtml, /document\.getElementById\(['"]syncWebhookUrl['"]\)/,
+  'No navigation or runtime code may dereference the retired webhook input.');
+assert.doesNotMatch(candidateHtml, /function anasValidateSyncUrl\(/,
+  'The legacy arbitrary URL validator must be removed with the unauthenticated transport.');
+assert.match(candidateHtml, /async function syncPushNow\(\)[\s\S]{0,500}window\.anasFirebasePush\(\)/,
+  'Legacy push compatibility entry point must delegate to authenticated Firebase backup.');
+assert.match(candidateHtml, /async function syncPullNow\(\)[\s\S]{0,500}window\.anasFirebasePull\(\)/,
+  'Legacy pull compatibility entry point must delegate to authenticated Firebase restore.');
+
 
 const extract = (source, pattern) => [...new Set([...source.matchAll(pattern)].map((match) => match[1]))];
 const mainIds = extract(mainHtml, /\bid\s*=\s*["']([^"']+)["']/g);
