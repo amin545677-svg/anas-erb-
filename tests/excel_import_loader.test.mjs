@@ -39,12 +39,13 @@ test('smart import rejects duplicate customer/supplier IDs and reports complete 
   const html = await readFile('index.html', 'utf8');
   assert.match(html, /if\(\(target!=='products' && existingCodes\.has\(norm\(recordId\)\)\) \|\| seenIds\.has\(norm\(recordId\)\)\)/,
     'customer and supplier IDs already in local storage must not be silently duplicated');
-  assert.match(html, /const skipped=Object\.values\(importDecisions\)\.filter\(decision=>decision==='ignore'\|\|decision==='delete'\)\.length;/,
-    'ignored and deleted preview rows must be counted as skipped from the keyed decision map');
+  assert.match(html, /const skipped=Object\.values\(importDecisions\)\.filter\(decision=>decision==='ignore'\|\|decision==='delete'\)\.length\+rowErrors\.length;/,
+    'ignored, deleted and rejected rows must be included in the skipped total');
   assert.doesNotMatch(html, /const skipped=importDecisions\.filter\(/,
     'the old array-only counter must not return');
-  assert.match(html, /إجمالي '\+staged\.length\+'.*أضيف '\+added\+'.*حُدث '\+updated\+'.*تم تخطي '\+skipped/,
-    'the import summary must report total, added, updated, and skipped counts');
+  assert.match(html, /const totalRows=staged\.length\+errors\.length/);
+  assert.match(html, /إجمالي '\+totalRows\+'.*أضيف '\+added\+'.*حُدث '\+updated\+'.*تم تخطي '\+skipped\+'.*رُفض '\+rejected/,
+    'the import summary must report total, added, updated, skipped and rejected row counts');
 });
 
 test('Android document-provider uploads resolve Excel and CSV formats from MIME when filenames lack extensions', async () => {
