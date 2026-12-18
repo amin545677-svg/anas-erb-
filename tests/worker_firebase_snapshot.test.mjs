@@ -29,6 +29,10 @@ test("staging Wrangler config is isolated from production Worker identity and or
   assert.match(secretStep, /CLOUDFLARE_ACCOUNT_ID:\s*\$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
   assert.match(secretStep, /FIREBASE_STAGING_WEB_API_KEY:\s*\$\{\{ secrets\.FIREBASE_STAGING_WEB_API_KEY \}\}/);
   assert.match(secretStep, /wrangler@3\.90\.0 secret put FIREBASE_API_KEY/);
+  assert.match(deployWorkflow, /JSON\.parse\(fs\.readFileSync\(process\.argv\[1\],\s*"utf8"\)\)/,
+    "live health response must be parsed as JSON, not loaded as a JavaScript module.");
+  assert.match(deployWorkflow, /Access-Control-Request-Method: POST/);
+  assert.match(deployWorkflow, /Access-Control-Request-Headers: authorization,content-type/);
   assert.match(production, /^name = "anas-erp-firebase-snapshot"$/m);
   assert.match(production, /^FIREBASE_PROJECT_ID = "anas-erb"$/m);
   assert.match(production, /^ALLOWED_ORIGINS = "https:\/\/amin545677-svg\.github\.io"$/m);
