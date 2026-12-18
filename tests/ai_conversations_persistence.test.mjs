@@ -95,3 +95,27 @@ test("persisted conversation history is never silently truncated by the display 
   assert.match(source, /let content=String\(message\.content\|\|''\)\.slice\(-4000\)/);
   assert.match(source, /remaining=16000/);
 });
+
+
+test("AI conversation UI is wired to saved conversation controls and the account-scoped persistence module", async () => {
+ const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+ assert.match(html, /<script src="\.\/core\/ai-conversations\.js"><\/script>/);
+ assert.match(html, /id="anasAiConversationSelect"/);
+ assert.match(html, /ANASAIConversations\?\.create\(\)/);
+ assert.match(html, /ANASAIConversations\?\.renameCurrent\(\)/);
+ assert.match(html, /ANASAIConversations\?\.removeCurrent\(\)/);
+ assert.match(html, /ANASAIConversations\.append\(role==='user'\?'user':'assistant',content\)/);
+});
+
+test("restoring a saved conversation does not recursively append duplicate persisted messages", () => {
+ assert.match(source, /root\.__anasAiRenderingConversation=true/);
+ assert.match(source, /finally\{root\.__anasAiRenderingConversation=false;\}/);
+ assert.match(source, /if\(!root\.__anasAiRenderingConversation/);
+});
+
+test("UI message writes are serialized and assistant answers complete the original pending turn", () => {
+ assert.match(source, /appendChain=appendChain\.then\(async\(\)=>/);
+ assert.match(source, /if\(role==='user'\)[\s\S]*pendingTurns\.push\(turn\)/);
+ assert.match(source, /if\(role==='assistant'\)[\s\S]*const turn=pendingTurns\.shift\(\)/);
+ assert.match(source, /return turn\?complete\(content,turn\):false/);
+});

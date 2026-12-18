@@ -12236,6 +12236,12 @@ function anasGetAiHubKpiMetrics(tabKey) {
                             </div>
                         </section>
                         <div class="anas-ai-chat-card">
+                            <div class="anas-ai-conversation-tools" style="display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center">
+                                <select id="anasAiConversationSelect" aria-label="المحادثات المحفوظة" style="min-width:0;padding:9px;border:1px solid var(--mp-border,#dbe3ee);border-radius:9px;background:var(--mp-input-bg,#fff);color:var(--mp-text-dark,#172033)"><option value="">تحميل المحادثات بعد تسجيل الدخول</option></select>
+                                <button type="button" class="anas-ai-text-button" onclick="window.ANASAIConversations?.create()">جديدة</button>
+                                <button type="button" class="anas-ai-text-button" onclick="window.ANASAIConversations?.renameCurrent()">تسمية</button>
+                                <button type="button" class="anas-ai-text-button" onclick="window.ANASAIConversations?.removeCurrent()">حذف</button>
+                            </div>
                             <div id="anasAiChatLog" role="log" aria-live="polite"><div class="anas-ai-empty-state">ابدأ بسؤال عن المبيعات أو المخزون أو المشتريات أو الحسابات.</div></div>
                             <textarea id="anasAiQuestion" rows="3" placeholder="اكتب سؤالك التجاري هنا…" aria-label="سؤالك إلى Anas AI"></textarea>
                             <div class="anas-ai-chat-options">
@@ -12592,6 +12598,8 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const item=document.createElement('div'); item.style.cssText='padding:9px 10px;margin:7px 0;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;'+(role==='user'?'background:rgba(37,99,235,.10);':'background:rgba(124,58,237,.10);');
             const label=document.createElement('strong'); label.textContent=role==='user'?'أنت: ':'Anas AI: '; item.appendChild(label);
             const content=String(text??'');
+            if(!window.__anasAiRenderingConversation&&window.ANASAIConversations&&typeof window.ANASAIConversations.append==='function')
+                window.ANASAIConversations.append(role==='user'?'user':'assistant',content);
             if(role==='user'){item.appendChild(document.createTextNode(content));}
             else{
                 const parts=content.split(/(https:\/\/[^\s<>"']+)/g);
@@ -16597,5 +16605,6 @@ html[lang="ar"] .quick-product-btn, html[lang="ar"] .pill-select-btn {
   }
 </style>
 <script src="./core/ai-hybrid-engine.js"></script>
+<script src="./core/ai-conversations.js"></script>
 </body>
 </html>

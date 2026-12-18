@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const DB_NAME='anas_erp_ai_conversations_v1',STORE='conversations',MAX_CONVERSATIONS=20;
-let dbPromise=null,uid='',items=[],currentId='',loadGeneration=0;
+let dbPromise=null,uid='',items=[],currentId='',loadGeneration=0,appendChain=Promise.resolve(),pendingTurns=[];
 function randomId(){try{if(root.crypto&&typeof root.crypto.randomUUID==='function')return root.crypto.randomUUID();}catch(_){}return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
 function uidFromToken(token){
  try{
@@ -83,10 +83,13 @@ function renderMessages(){
   const empty=root.document.createElement('div');empty.className='anas-ai-empty-state';
   empty.textContent='ابدأ بسؤال عن المبيعات أو المخزون أو المشتريات أو الحسابات.';log.appendChild(empty);return;
  }
- for(const message of conversation.messages){
-  if(message&&['user','assistant'].includes(message.role)&&typeof message.content==='string')
-   root.anasAiAppendMessage(message.role==='user'?'user':'ai',message.content);
- }
+ root.__anasAiRenderingConversation=true;
+ try{
+  for(const message of conversation.messages){
+   if(message&&['user','assistant'].includes(message.role)&&typeof message.content==='string')
+    root.anasAiAppendMessage(message.role==='user'?'user':'ai',message.content);
+  }
+ }finally{root.__anasAiRenderingConversation=false;}
 }
 async function createInternal(){
  if(items.length>=MAX_CONVERSATIONS){
@@ -155,6 +158,23 @@ async function complete(answer,turn){
 async function record(question,answer){
  const turn=await begin(question);if(!turn)return false;return complete(answer,turn);
 }
+async function append(role,content){
+ appendChain=appendChain.then(async()=>{
+  if(!uid)await restore();
+  if(!uid)return false;
+  if(role==='user'){
+   const turn=await begin(content);
+   if(turn)pendingTurns.push(turn);
+   return !!turn;
+  }
+  if(role==='assistant'){
+   const turn=pendingTurns.shift();
+   return turn?complete(content,turn):false;
+  }
+  return false;
+ }).catch(error=>{status('تعذر حفظ رسالة المحادثة: '+String(error?.message||error));return false;});
+ return appendChain;
+}
 async function restore(){
  try{
   if(typeof root.anasGetAuthenticatedAiIdToken!=='function')throw new Error('سجّل الدخول إلى Firebase أولاً لاستعادة محادثات الحساب.');
@@ -177,7 +197,7 @@ async function rename(id,title){
  catch(error){status('تعذر إعادة تسمية المحادثة: '+String(error?.message||error));return false;}
 }
 function clear(){
- ++loadGeneration;uid='';items=[];currentId='';renderControls();renderMessages();
+ ++loadGeneration;uid='';items=[];currentId='';pendingTurns=[];appendChain=Promise.resolve();renderControls();renderMessages();
 }
 async function renameCurrent(){
  const conversation=current();if(!conversation||!uid)return;
@@ -197,7 +217,7 @@ async function removeCurrent(){
   if(!current())await createInternal();renderControls();renderMessages();
  }catch(error){status('تعذر حذف المحادثة: '+String(error?.message||error));}
 }
-const api=Object.freeze({uidFromToken,ensure,history,record,begin,complete,restore,create,select,removeCurrent,rename,renameCurrent,clear,renderMessages,isCurrentAccountTurn,isCurrentTurn,get uid(){return uid;},get currentId(){return currentId;}});
+const api=Object.freeze({uidFromToken,ensure,history,record,begin,complete,restore,create,select,removeCurrent,rename,renameCurrent,clear,renderMessages,append,isCurrentAccountTurn,isCurrentTurn,get uid(){return uid;},get currentId(){return currentId;}});
 root.ANASAIConversations=api;
 function bind(){
  const doc=root.document;
