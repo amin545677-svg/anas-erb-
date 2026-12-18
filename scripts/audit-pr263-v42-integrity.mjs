@@ -26,6 +26,21 @@ assert.match(candidateHtml, /id="anasAiConversationSelect"/, 'Reviewed saved-con
 assert.match(candidateHtml, /ANASAIConversations\?\.create\(\)/, 'New conversation action is not wired.');
 assert.match(candidateHtml, /ANASAIConversations\?\.renameCurrent\(\)/, 'Rename conversation action is not wired.');
 assert.match(candidateHtml, /ANASAIConversations\?\.removeCurrent\(\)/, 'Delete conversation action is not wired.');
+assert.match(candidateHtml, /const normalizeSnapshotWorkerUrl=raw=>/,
+  'Firebase Snapshot Worker origin allowlist is missing from the cloud settings UI.');
+const workerRequestStart = candidateHtml.indexOf('async function workerRequest(method,body,options={})');
+const workerRequestEnd = candidateHtml.indexOf('window.anasTestWorker=async function()', workerRequestStart);
+assert.ok(workerRequestStart >= 0 && workerRequestEnd > workerRequestStart,
+  'Authenticated Firebase Snapshot Worker request boundary is missing.');
+const workerRequestSource = candidateHtml.slice(workerRequestStart, workerRequestEnd);
+assert.ok(workerRequestSource.indexOf('normalizeSnapshotWorkerUrl(') >= 0 &&
+  workerRequestSource.indexOf('normalizeSnapshotWorkerUrl(') < workerRequestSource.indexOf('getIdToken'),
+  'Firebase Worker origin must be validated before requesting a bearer token.');
+assert.doesNotMatch(candidateHtml, /id="syncWebhookUrl"/,
+  'Legacy unauthenticated generic webhook input must not return to cloud settings.');
+assert.match(candidateHtml, /تم إيقاف واجهة Webhook القديمة لحماية بيانات ANAS ERP/,
+  'Cloud settings must explain why the unsafe generic webhook is retired.');
+
 const extract = (source, pattern) => [...new Set([...source.matchAll(pattern)].map((match) => match[1]))];
 const mainIds = extract(mainHtml, /\bid\s*=\s*["']([^"']+)["']/g);
 const candidateIds = new Set(extract(candidateHtml, /\bid\s*=\s*["']([^"']+)["']/g));
