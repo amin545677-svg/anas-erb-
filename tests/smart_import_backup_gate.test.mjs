@@ -20,7 +20,7 @@ test('local product import auto-detects headers and persists a verified IndexedD
     'the automatically verified IndexedDB backup must not require a manual checkbox gate');
   assert.ok(!preview.includes("if(!confirm('فحص الملف نجح"),
     'the primary preview confirmation must not be followed by a second native confirm dialog');
-  assert.ok(preview.includes("await saveDBDurably();"),
+  assert.ok(preview.includes("if(await saveDBDurably()!==true)"),
     'the single confirmation path must await durable IndexedDB persistence');
   assert.ok(preview.includes("indexedDB.open('anas_erp_v42_resilient_db',1)"),
     'the backup must be persisted in the application IndexedDB database');
@@ -49,7 +49,7 @@ test('local product import auto-detects headers and persists a verified IndexedD
     'catalog upsert must preserve posted stock and cost basis for existing inventory');
   assert.ok(!preview.includes('anasGetFirebaseIdToken') && !preview.includes('fetch(url'),
     'local header analysis must not require Firebase login or cloud AI');
-  assert.ok(preview.includes("await saveDBDurably();"),
+  assert.ok(preview.includes("if(await saveDBDurably()!==true)"),
     'the import must wait for the durable IndexedDB application save acknowledgement');
 });
 

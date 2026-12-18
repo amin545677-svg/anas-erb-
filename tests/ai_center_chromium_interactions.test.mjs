@@ -335,7 +335,7 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   await page.locator('#smartImportConfirm').click();
   await page.locator('#smartImportReview').getByText('Widget XLSX').waitFor({ state: 'visible' });
   assert.match(await page.locator('#smartImportReview').innerText(), /مطابقة كل البنود تلقائياً/);
-  assert.match(await page.locator('#smartImportValidation').innerText(), /تم استبعاد 1 صف غير صالح/,
+  assert.match(await page.locator('#smartImportValidation').innerText(), /الصفوف المستبعدة \(1\)/,
     'one invalid spreadsheet row must be reported without discarding the valid row');
   const preImportProductCount = await page.evaluate(() => window.ANASResilientStorage.getCommittedSnapshot().products.length);
   assert.equal(await page.locator('#smartImportReview .anas-import-review-card').count(), 1,
