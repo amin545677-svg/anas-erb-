@@ -35,7 +35,7 @@ test('invalid import rows are isolated while valid rows continue through one ver
   assert.match(html, /__anasSourceRowNo:index\+1/);
   assert.match(html, /Number\(r&&r\.__anasSourceRowNo\)\|\|ix\+2/);
   assert.match(html, /stagedRowNumbers\.push\(rowNo\)/);
-  assert.ok(html.includes("rowErrors.push('الصف '+(stagedRowNumbers[stagedIndex]||stagedIndex+2)+': '));
+  assert.ok(html.includes(String.raw`rowErrors.push('الصف '+(stagedRowNumbers[stagedIndex]||stagedIndex+2)+': ')`), 'row rejection message must retain the original source row number');
   assert.match(html, /if\(added\|\|updated\)\{\s*if\(await saveDBDurably\(\)!==true\)/);
   assert.match(html, /JSON\.stringify\(verifiedPayload\.data&&verifiedPayload\.data\[target\]\|\|\[\]\)!==before/);
 });
