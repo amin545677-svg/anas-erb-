@@ -628,6 +628,11 @@
             font-weight: 800;
             color: var(--mp-text-muted);
         }
+        /* Settings section headings must retain AA contrast on both semantic theme surfaces. */
+        #view-settings .field-group h3 {
+            color: var(--mp-text-dark, #0f172a) !important;
+            -webkit-text-fill-color: var(--mp-text-dark, #0f172a) !important;
+        }
 
         .field-input {
             width: 100%;
