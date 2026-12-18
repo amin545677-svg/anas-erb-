@@ -353,12 +353,46 @@ test('multi-sheet invoice rows with inconsistent centime totals are rejected bef
   assert.equal(calls, 0);
 });
 
-test('multi-sheet import blocks phone-only matches to existing customers before commit', async () => {
-  let repositoryCalls = 0;
-  await assert.rejects(() => executeSafeMultiSheetImport({
-    sheetsDataMap: { 'العملاء': [{ name: 'شخص آخر', phone: '0550123456' }] },
-    existingDB: { customers: [{ id: 'C-1', name: 'عميل أصلي', phone: '0550123456' }], suppliers: [], products: [], invoices: [] },
-    repository: { async saveMultiSheetBatchSafe() { repositoryCalls++; } }
-  }), /IMPORT_PARTY_PHONE_MATCH_REQUIRES_REVIEW/);
-  assert.equal(repositoryCalls, 0, 'ambiguous phone-only customer match must not commit');
+test('multi-sheet import skips ambiguous existing phone matches but commits independent new customers', async () => {
+  let savedBatches;
+  let savedBackup = '';
+  const result = await executeSafeMultiSheetImport({
+    sheetsDataMap: { 'العملاء': [
+      { name: 'عميل موجود في القاعدة', phone: '0550123456' },
+      { name: 'عميل جديد مستقل', phone: '0660123456' }
+    ] },
+    existingDB: {
+      customers: [{ id: 'C-1', name: 'عميل أصلي', phone: '0550123456', debt: 750 }],
+      suppliers: [], products: [], invoices: []
+    },
+    repository: { async saveMultiSheetBatchSafe(batches, backup) { savedBatches = batches; savedBackup = backup; } }
+  });
+  assert.equal(result.durable, true);
+  assert.equal(result.stats.customers.added, 1);
+  assert.equal(result.stats.customers.reviewSkipped, 1);
+  assert.equal(result.totalAdded, 1);
+  assert.equal(result.totalSkipped, 1);
+  assert.equal(savedBatches.customers.rows.length, 2);
+  assert.equal(savedBatches.customers.rows.find(row => row.id === 'C-1').debt, 750,
+    'existing customer debt must remain unchanged');
+  assert.ok(savedBatches.customers.rows.some(row => row.name === 'عميل جديد مستقل'));
+  assert.match(savedBackup, /ANAS_MULTI_SHEET_BACKUP_V1/);
+});
+
+test('multi-sheet import holds every row in an ambiguous repeated-phone group for review', async () => {
+  let savedBatches;
+  const result = await executeSafeMultiSheetImport({
+    sheetsDataMap: { 'العملاء': [
+      { id: 'C-A', name: 'شخص أول', phone: '0550123456' },
+      { id: 'C-B', name: 'شخص ثان', phone: '0550123456' },
+      { id: 'C-C', name: 'عميل مستقل', phone: '0770123456' }
+    ] },
+    existingDB: { customers: [], suppliers: [], products: [], invoices: [] },
+    repository: { async saveMultiSheetBatchSafe(batches) { savedBatches = batches; } }
+  });
+  assert.equal(result.stats.customers.added, 1);
+  assert.equal(result.stats.customers.reviewSkipped, 2);
+  assert.equal(result.totalSkipped, 2);
+  assert.equal(savedBatches.customers.rows.length, 1);
+  assert.equal(savedBatches.customers.rows[0].name, 'عميل مستقل');
 });

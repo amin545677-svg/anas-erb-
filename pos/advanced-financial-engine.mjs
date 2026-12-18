@@ -196,6 +196,55 @@ export function classifyAndStageWorkbookSheets(sheetsDataMap, existingDB = {}, t
   return staged;
 }
 
+/**
+ * Party phone collisions are review/skip conditions, not reasons to abort an
+ * otherwise valid workbook. Phone numbers are contact data; only a matching
+ * stable ID may update an existing party. Repeated phones inside the workbook
+ * are all held for review so neither person is silently collapsed.
+ */
+function partitionPartyImportRows(type, rows, existingRows = []) {
+  if (type !== 'customers' && type !== 'suppliers') {
+    return { rows: rows || [], reviewSkipped: 0, reviewReasons: [] };
+  }
+  const idAliases = type === 'customers'
+    ? ['id', 'customer_id', 'customerId', 'رقم العميل']
+    : ['id', 'supplier_id', 'supplierId', 'رقم المورد'];
+  const normalizePhone = value => {
+    const raw = text(value);
+    return raw ? (normalizeAlgeriaPhone(raw) || raw.toLocaleLowerCase().replace(/\\s+/g, '')) : '';
+  };
+  const phoneCounts = new Map();
+  for (const row of rows || []) {
+    const phone = normalizePhone(first(row, ['phone','الهاتف','mobile','telephone','رقم الهاتف']));
+    if (phone) phoneCounts.set(phone, (phoneCounts.get(phone) || 0) + 1);
+  }
+  const accepted = [];
+  const reviewReasons = [];
+  for (const row of rows || []) {
+    const phone = normalizePhone(first(row, ['phone','الهاتف','mobile','telephone','رقم الهاتف']));
+    if (phone && phoneCounts.get(phone) > 1) {
+      reviewReasons.push({ reason: 'duplicate_phone_in_file', name: text(first(row, ['name','الاسم','العميل','الزبون','المورد'])), phone });
+      continue;
+    }
+    const matches = phone ? (existingRows || []).filter(item =>
+      normalizePhone(first(item, ['phone','الهاتف','mobile','telephone','رقم الهاتف'])) === phone
+    ) : [];
+    if (matches.length > 1) {
+      reviewReasons.push({ reason: 'phone_matches_multiple_existing_records', name: text(first(row, ['name','الاسم','العميل','الزبون','المورد'])), phone });
+      continue;
+    }
+    if (matches.length === 1) {
+      const explicitId = text(first(row, idAliases));
+      if (!explicitId || explicitId !== text(matches[0].id)) {
+        reviewReasons.push({ reason: 'phone_matches_existing_record', name: text(first(row, ['name','الاسم','العميل','الزبون','المورد'])), phone });
+        continue;
+      }
+    }
+    accepted.push(row);
+  }
+  return { rows: accepted, reviewSkipped: reviewReasons.length, reviewReasons };
+}
+
 function decimalToUnits(value, digits = 6) {
   const raw = text(value === '' || value == null ? '0' : value).replace(/\s/g, '').replace(',', '.');
   if (!/^[+]?(?:\d+)(?:\.\d*)?$/.test(raw)) throw new TypeError('INVALID_QUANTITY');
@@ -469,13 +518,20 @@ export async function executeSafeMultiSheetImport({ sheetsDataMap, targetBySheet
     if (staged[type].some(row => row.identityConflict)) throw new Error('IMPORT_IDENTITY_CONFLICT:' + type);
     const existingRows = Array.isArray(existingDB[type]) ? existingDB[type] : [];
     if (existingDB[type] !== undefined && !Array.isArray(existingDB[type])) throw new Error('EXISTING_DATA_NOT_ARRAY:' + type);
-    assertPartyImportPhoneSafety(type, staged[type], existingRows, 'merge');
-    const sourceRows = type === 'invoices' ? staged[type].filter(row => !row.isDuplicate) : staged[type];
+    const partyReview = partitionPartyImportRows(type, staged[type], existingRows);
+    const sourceRows = type === 'invoices'
+      ? staged[type].filter(row => !row.isDuplicate)
+      : partyReview.rows;
     const normalizedRows = sourceRows.map((row, index) => normalizeMultiSheetImportRow(type, row, index, existingRows));
     const keys = type === 'products' ? ['id','barcode'] : type === 'customers' || type === 'suppliers' ? ['phone','id'] : ['id'];
     const plan = prepareBulkImport(existingRows, normalizedRows, 'merge', keys, { strictIdentity: type === 'products' });
     batches[type] = Object.freeze({ rows: plan.rows, stats: plan.stats });
-    stats[type] = Object.freeze({ ...plan.stats, duplicateSkipped: type === 'invoices' ? staged[type].length - sourceRows.length : 0 });
+    stats[type] = Object.freeze({
+      ...plan.stats,
+      duplicateSkipped: type === 'invoices' ? staged[type].length - sourceRows.length : 0,
+      reviewSkipped: partyReview.reviewSkipped,
+      reviewReasons: partyReview.reviewReasons
+    });
   }
   // Preserve the complete application snapshot, not only the four imported collections.
   // This lets the caller restore every dependent ledger/configuration collection if a durable write fails.
@@ -493,7 +549,7 @@ export async function executeSafeMultiSheetImport({ sheetsDataMap, targetBySheet
       unclassified: staged.unclassified, stats: Object.freeze(stats),
       totalAdded: types.reduce((sum, type) => sum + stats[type].added, 0),
       totalUpdated: types.reduce((sum, type) => sum + stats[type].updated, 0),
-      totalSkipped: types.reduce((sum, type) => sum + stats[type].skipped + stats[type].duplicateSkipped, 0)
+      totalSkipped: types.reduce((sum, type) => sum + stats[type].skipped + stats[type].duplicateSkipped + stats[type].reviewSkipped, 0)
     });
   } catch (error) {
     throw new Error('SAFE_MULTI_SHEET_IMPORT_ROLLED_BACK: ' + (error?.message || String(error)));
