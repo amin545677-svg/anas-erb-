@@ -89,7 +89,7 @@ test("a pending AI turn is current only for the same UID, login generation and s
 
 test("persisted conversation history is never silently truncated by the display or prompt-context limits", () => {
   assert.doesNotMatch(source, /MAX_MESSAGES/);
-  assert.doesNotMatch(source, /messages\.slice\(-/);
+  assert.doesNotMatch(source, /conversation\.messages\s*=\s*conversation\.messages\.slice/);
   assert.doesNotMatch(source, /content:String\((?:question|answer)\|\|'\'\)\.slice\(0,4000\)/);
   assert.match(source, /const selected=messages\.slice\(-12\)/);
   assert.match(source, /let content=String\(message\.content\|\|''\)\.slice\(-4000\)/);
