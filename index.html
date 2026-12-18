@@ -13940,7 +13940,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 if(!compatible){validation.textContent='❌ عناوين الملف لا تبدو مطابقة لقسم '+({products:'المنتجات',customers:'العملاء',suppliers:'الموردين'}[target])+'. استخدم القالب الخاص بالقسم ولا تتابع بملف مختلف.';return;}
                 const num=(v,field,rowNo)=>anasParseImportNumber(v,field,rowNo);
                 const val=(r,k)=>indexes[k]>=0?String(r[indexes[k]]??'').trim():'';
-                const staged=[], errors=[], seenNames=new Set(), seenIds=new Set(), explicitImportIds=new Set();
+                const staged=[], stagedRowNumbers=[], errors=[], seenNames=new Set(), seenIds=new Set(), explicitImportIds=new Set();
                 const existing=target==='products'?(AppData.products||[]):target==='customers'?(AppData.customers||[]):(AppData.suppliers||[]);
                 const existingNames=new Set(existing.map(x=>norm(x.name)));
                 const existingCodes=new Set(existing.map(x=>norm(x.id)));
@@ -13983,7 +13983,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                             const phone=val(r,'phone'); if(phone && staged.some(s=>norm(s.phone)===norm(phone))) throw new Error('رقم الهاتف موجود مسبقًا');
                             Object.assign(rec,{id:recordId,name,phone,address:val(r,'address'),email:val(r,'email'),nif:val(r,'nif'),nis:val(r,'nis'),rc:val(r,'rc')});
                         }
-                        seenNames.add(keyName); seenIds.add(norm(recordId)); if(id) explicitImportIds.add(recordId); staged.push(rec);
+                        seenNames.add(keyName); seenIds.add(norm(recordId)); if(id) explicitImportIds.add(recordId); staged.push(rec); stagedRowNumbers.push(rowNo);
                     }catch(err){errors.push('الصف '+rowNo+': '+(err.message||'خطأ غير معروف'));}
                 });
                 if(errors.length){
@@ -14165,7 +14165,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                                 updated++;
                             }else{next.push(item);added++;}
                           }catch(rowError){
-                            rowErrors.push('البند '+(stagedIndex+1)+': '+(rowError&&rowError.message||'تعذر تطبيق هذا السجل'));
+                            rowErrors.push('الصف '+(stagedRowNumbers[stagedIndex]||stagedIndex+2)+': '+(rowError&&rowError.message||'تعذر تطبيق هذا السجل'));
                           }
                         }
                     }else{
@@ -14182,7 +14182,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                             const preserved={};for(const field of protectedFields)if(Object.prototype.hasOwnProperty.call(live,field))preserved[field]=live[field];
                             Object.assign(live,item,{id:live.id},preserved);updated++;
                           }catch(rowError){
-                            rowErrors.push('البند '+(stagedIndex+1)+': '+(rowError&&rowError.message||'تعذر تطبيق هذا السجل'));
+                            rowErrors.push('الصف '+(stagedRowNumbers[stagedIndex]||stagedIndex+2)+': '+(rowError&&rowError.message||'تعذر تطبيق هذا السجل'));
                           }
                         }
                     }
