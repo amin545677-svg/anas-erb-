@@ -314,7 +314,7 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   // Use a single-sheet workbook for the per-record review and backup proof.
   const singleWorkbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(singleWorkbook,
-    XLSX.utils.aoa_to_sheet([['name','stock','price'],['Widget XLSX',5,12]]), 'Products');
+    XLSX.utils.aoa_to_sheet([['name','stock','price'],['Widget XLSX',5,12],['Rejected Negative Stock',-1,4]]), 'Products');
   const singleBuffer = XLSX.write(singleWorkbook, { type: 'buffer', bookType: 'xlsx' });
   const singleChooserPromise = page.waitForEvent('filechooser');
   await page.locator('[data-anas-ai-import-ui] button[data-import-action="file"]').click();
@@ -335,6 +335,9 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   await page.locator('#smartImportConfirm').click();
   await page.locator('#smartImportReview').getByText('Widget XLSX').waitFor({ state: 'visible' });
   assert.match(await page.locator('#smartImportReview').innerText(), /مطابقة كل البنود تلقائياً/);
+  assert.match(await page.locator('#smartImportValidation').innerText(), /تم استبعاد 1 صف غير صالح/,
+    'one invalid spreadsheet row must be reported without discarding the valid row');
+  const preImportProductCount = await page.evaluate(() => window.ANASResilientStorage.getCommittedSnapshot().products.length);
   assert.equal(await page.locator('#smartImportReview .anas-import-review-card').count(), 1,
     'review must render a dedicated card for every staged record');
   assert.equal(await page.locator('#smartImportReview .anas-import-review-card-actions button').count(), 3,
@@ -347,6 +350,8 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   await page.waitForFunction(() => /اكتمل الاستيراد المحلي/.test(
     document.querySelector('#smartAiExcelStatus')?.textContent || ''
   ), { timeout: 15000 });
+  assert.match(await page.locator('#smartAiExcelStatus').innerText(), /رُفض 1/,
+    'the final import report must include the rejected row');
   await page.waitForFunction(() => {
     const snapshot = window.ANASResilientStorage?.getCommittedSnapshot?.();
     return Array.isArray(snapshot?.products) &&
@@ -375,13 +380,15 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
       backupExists: !!payload,
       backupTarget: payload?.target,
       backupRecordCount: payload?.recordCount,
-      backupDidNotContainNewRow: !payload?.data?.products?.some(product => product.name === 'Widget XLSX')
+      backupDidNotContainNewRow: !payload?.data?.products?.some(product => product.name === 'Widget XLSX'),
+      rejectedRowNotImported: !snapshot.products.some(product => product.name === 'Rejected Negative Stock')
     };
   });
   assert.deepEqual(importProof, {
     imported: 1, stock: 5, price1: 12,
     backupExists: true, backupTarget: 'products',
-    backupRecordCount: 1, backupDidNotContainNewRow: true
+    backupRecordCount: preImportProductCount, backupDidNotContainNewRow: true,
+    rejectedRowNotImported: true
   }, 'XLSX import must persist exactly once and retain a verified pre-import backup');
   await page.locator('#smartImportPreviewModal').waitFor({ state: 'detached' });
 
