@@ -340,7 +340,6 @@ export async function buildStagingHosting(options = {}) {
   }
   const aiRequestLockScript = '<script id="anas-ai-request-lock">(function(root){const original=root.askAnasBusinessAI;if(typeof original!=="function"||root.__ANAS_AI_REQUEST_LOCK_INSTALLED__)return;root.__ANAS_AI_REQUEST_LOCK_INSTALLED__=true;let inFlight=false;root.askAnasBusinessAI=async function(){if(inFlight)return;inFlight=true;try{return await original.apply(this,arguments);}finally{inFlight=false;};};})(window);</script>';
   stagedHtml = insertBeforeLastDocumentTag(stagedHtml, '</body>', aiRequestLockScript + '\n');
-  const aiConversationScriptTag = '<script src="./core/ai-conversations.js"></script>';
   if (stagedHtml.split(aiConversationScriptTag).length - 1 !== 1 ||
       !stagedHtml.includes('id="anasAiConversationSelect"') ||
       !stagedHtml.includes('payload.history=aiConversationStore.history()') ||
