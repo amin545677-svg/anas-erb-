@@ -238,20 +238,14 @@ export async function buildStagingHosting(options = {}) {
     "            const persistLocalAiTurn=async(answer)=>{\n" +
     "                const store=window.ANASAIConversations;\n" +
     "                if(!store||typeof window.anasGetAuthenticatedAiIdToken!=='function')return false;\n" +
-    "                try{const token=await window.anasGetAuthenticatedAiIdToken(12000);const uid=store.uidFromToken(token);if(!uid)return false;await store.ensure(uid);const saved=await store.record(question,answer);if(saved)store.renderMessages();return saved;}\n" +
+    "                try{const token=await window.anasGetAuthenticatedAiIdToken(12000);const uid=store.uidFromToken(token);if(!uid)return false;await store.ensure(uid);return await store.record(question,answer);}\n" +
     "                catch(storageError){console.warn('ANAS local AI conversation persistence unavailable:',storageError);return false;}\n" +
     "            };\n" +
     "            if(localResult&&localResult.handled){\n" +
-    "                const localConversationSaved=await persistLocalAiTurn(localResult.text);\n" +
-    "                if(!localConversationSaved){anasAiAppendMessage('user',question);anasAiAppendMessage('ai',localResult.text);}\n" +
-    "                input.value='';\n";
+    "                await persistLocalAiTurn(localResult.text);\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiLocalConversationAnchor, aiLocalConversationReplacement, 'AI local answer persistence');
 
-  const aiLocalConversationAppendAnchor = [
-    "                anasAiAppendMessage('user',question);input.value='';",
-    "                anasAiAppendMessage('ai',localResult.text);"
-  ].join('\n')+'\n';
-  stagedHtml = replaceStagingOnce(stagedHtml, aiLocalConversationAppendAnchor, "", 'AI local answer duplicate UI prevention');
+
 
 
   const aiTurnScopeAnchor = "            let firebaseIdToken=\"\";\n";
@@ -285,12 +279,12 @@ export async function buildStagingHosting(options = {}) {
 
   const aiNoGatewayAnchor = "            if(!url){const local=anasAiLocalFallback(question);if(fallback){fallback.style.display='block';fallback.textContent='وضع محلي — لم يتم الاتصال بأي خدمة سحابية. '+local;}anasAiAppendMessage('ai','🟢 تحليل محلي دون Cloud Functions أو بوابة خارجية:\\n'+local);return;}\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiNoGatewayAnchor,
-    "            if(!url){const local=anasAiLocalFallback(question),localAnswer='🟢 تحليل محلي دون Cloud Functions أو بوابة خارجية:\\n'+local;const saved=await persistLocalAiTurn(localAnswer);if(fallback){fallback.style.display='block';fallback.textContent='وضع محلي — لم يتم الاتصال بأي خدمة سحابية. '+local;}if(!saved){anasAiAppendMessage('user',question);anasAiAppendMessage('ai',localAnswer);}input.value='';return;}\n",
+    "            if(!url){const local=anasAiLocalFallback(question),localAnswer='🟢 تحليل محلي دون Cloud Functions أو بوابة خارجية:\\n'+local;await persistLocalAiTurn(localAnswer);if(fallback){fallback.style.display='block';fallback.textContent='وضع محلي — لم يتم الاتصال بأي خدمة سحابية. '+local;}anasAiAppendMessage('user',question);anasAiAppendMessage('ai',localAnswer);input.value='';return;}\n",
     'AI local no-gateway conversation persistence');
 
   const aiOfflineAnchor = "            if(!navigator.onLine){if(fallback){fallback.style.display='block';fallback.textContent=anasAiLocalFallback(question);}anasAiAppendMessage('ai',anasAiLocalFallback(question));return;}\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiOfflineAnchor,
-    "            if(!navigator.onLine){const localAnswer=anasAiLocalFallback(question),saved=await persistLocalAiTurn(localAnswer);if(fallback){fallback.style.display='block';fallback.textContent=localAnswer;}if(!saved){anasAiAppendMessage('user',question);anasAiAppendMessage('ai',localAnswer);}input.value='';return;}\n",
+    "            if(!navigator.onLine){const localAnswer=anasAiLocalFallback(question);await persistLocalAiTurn(localAnswer);if(fallback){fallback.style.display='block';fallback.textContent=localAnswer;}anasAiAppendMessage('user',question);anasAiAppendMessage('ai',localAnswer);input.value='';return;}\n",
     'AI offline conversation persistence');
 
   const aiTokenFailureAnchor = "            }catch(err){\n                const local=anasAiLocalFallback(question);\n                if(fallback){fallback.style.display='block';fallback.textContent='تعذر بدء الاتصال السحابي؛ تم التحويل إلى الوضع المحلي. '+local;}\n";

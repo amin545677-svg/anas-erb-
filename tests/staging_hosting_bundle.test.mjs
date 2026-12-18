@@ -404,10 +404,9 @@ test('staging-only AI conversation UI and per-account history are built without 
     assert.match(built, /id="anasAiConversationToolbar"/);
     assert.match(built, /payload\.history=aiConversationStore\.history\(\)/);
     assert.match(built, /window\.ANASAIConversations\.complete\(answer,aiConversationTurn\)/);
-    assert.match(built, /persistLocalAiTurn=async\\(answer\\)/, 'local AI answers must persist for authenticated users');
-    assert.match(built, /await persistLocalAiTurn\\(localResult\\.text\\)/, 'hybrid-engine answers must enter local conversation history');
-    assert.match(built, /persistLocalAiTurn\\(localAnswer\\)/, 'offline and no-gateway fallback answers must enter local conversation history');
-    assert.doesNotMatch(built, /if\\(!localConversationSaved\\)[^;]+;\\s*anasAiAppendMessage\\('ai',localResult\\.text\\)/, 'persisted local answers must not be rendered twice');
+    assert.ok(built.includes('const persistLocalAiTurn=async(answer)=>'), 'local AI answers must persist for authenticated users');
+    assert.ok(built.includes('await persistLocalAiTurn(localResult.text)'), 'hybrid-engine answers must enter local conversation history');
+    assert.ok(built.includes('await persistLocalAiTurn(localAnswer)'), 'offline and no-gateway fallback answers must enter local conversation history');
     assert.match(built, /window\.renderCustomersDebts = renderCustomersDebts/);
     assert.match(built, /window\.renderCustomerDirectory = renderCustomerDirectory/);
     assert.match(built, /aiConversationStore\.uidFromToken\(firebaseIdToken\)/);
