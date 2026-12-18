@@ -85,3 +85,13 @@ test("a pending AI turn is current only for the same UID, login generation and s
   assert.ok(source.includes("function isCurrentTurn(turn){return isCurrentAccountTurn(turn)&&currentId===turn.conversationId;}"));
   assert.ok(source.includes("renderMessages,isCurrentAccountTurn,isCurrentTurn,get uid"));
 });
+
+
+test("persisted conversation history is never silently truncated by the display or prompt-context limits", () => {
+  assert.doesNotMatch(source, /MAX_MESSAGES/);
+  assert.doesNotMatch(source, /messages\.slice\(-/);
+  assert.doesNotMatch(source, /content:String\((?:question|answer)\|\|'\'\)\.slice\(0,4000\)/);
+  assert.match(source, /const selected=messages\.slice\(-12\)/);
+  assert.match(source, /let content=String\(message\.content\|\|''\)\.slice\(-4000\)/);
+  assert.match(source, /remaining=16000/);
+});

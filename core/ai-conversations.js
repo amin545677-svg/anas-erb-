@@ -1,6 +1,6 @@
 (function(root){
 'use strict';
-const DB_NAME='anas_erp_ai_conversations_v1',STORE='conversations',MAX_CONVERSATIONS=20,MAX_MESSAGES=40;
+const DB_NAME='anas_erp_ai_conversations_v1',STORE='conversations',MAX_CONVERSATIONS=20;
 let dbPromise=null,uid='',items=[],currentId='',loadGeneration=0;
 function randomId(){try{if(root.crypto&&typeof root.crypto.randomUUID==='function')return root.crypto.randomUUID();}catch(_){}return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
 function uidFromToken(token){
@@ -115,7 +115,7 @@ async function ensure(uidValue){
   // not replace the currently requested account's conversation collection.
   if(generation!==loadGeneration)throw new Error('تغير حساب Firebase أثناء استعادة المحادثات؛ أعد المحاولة.');
   const nextItems=stored.filter(item=>item&&item.uid===uidValue&&typeof item.id==='string'&&Array.isArray(item.messages))
-   .map(item=>({...item,messages:item.messages.filter(message=>message&&['user','assistant'].includes(message.role)&&typeof message.content==='string').slice(-MAX_MESSAGES)}))
+   .map(item=>({...item,messages:item.messages.filter(message=>message&&['user','assistant'].includes(message.role)&&typeof message.content==='string')}))
    .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
   uid=uidValue;items=nextItems;currentId=items[0]?.id||'';
  }
@@ -136,8 +136,8 @@ function history(){
 async function begin(question){
  const conversation=current();if(!conversation||!uid)return null;
  const turn={uid,conversationId:conversation.id,turnId:randomId(),generation:loadGeneration};
- conversation.messages.push({role:'user',content:String(question||'').slice(0,4000)});
- conversation.messages=conversation.messages.slice(-MAX_MESSAGES);
+ conversation.messages.push({role:'user',content:String(question||'')});
+ 
  if(conversation.title==='محادثة جديدة')conversation.title=String(question||'محادثة جديدة').replace(/\s+/g,' ').trim().slice(0,64)||'محادثة جديدة';
  conversation.updatedAt=new Date().toISOString();
  try{await put(conversation);renderControls();return turn;}catch(error){status('تعذر حفظ السؤال على هذا الجهاز: '+String(error?.message||error));return null;}
@@ -147,8 +147,8 @@ async function complete(answer,turn){
   ?items.find(item=>item.id===turn.conversationId&&item.uid===turn.uid)
   :null;
  if(!conversation){status('تعذر ربط الإجابة بالمحادثة الأصلية؛ لم تُحفظ في محادثة أخرى.');return false;}
- conversation.messages.push({role:'assistant',content:String(answer||'').slice(0,4000)});
- conversation.messages=conversation.messages.slice(-MAX_MESSAGES);
+ conversation.messages.push({role:'assistant',content:String(answer||'')});
+ 
  conversation.updatedAt=new Date().toISOString();items.sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
  try{await put(conversation);renderControls();return true;}catch(error){status('وصلت الإجابة، لكن تعذر حفظها على هذا الجهاز: '+String(error?.message||error));return false;}
 }
