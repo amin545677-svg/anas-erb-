@@ -516,7 +516,7 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
     return select?.value === firstId && /AI synthetic response: ما الفرق بين معدل الدوران/.test(log);
   }, firstConversationId, { timeout: 10000 });
   assert.equal(aiRequests.length, 1, 'restoring after reload must not send another AI request');
-  await page.locator('#anasAiNewConversationBtn').click();
+  await page.locator('.anas-ai-conversation-tools').getByRole('button', { name: 'جديدة', exact: true }).click();
   await page.waitForFunction(firstId => {
     const select = document.querySelector('#anasAiConversationSelect');
     return select?.value && select.value !== firstId &&
