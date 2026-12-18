@@ -12,14 +12,23 @@ const MAX_BODY_BYTES_FOR_TEST = 700 * 1024;
 const env = { FIREBASE_API_KEY: "test-key", FIREBASE_PROJECT_ID: "anas-erb", ALLOWED_ORIGINS: "https://anas-erp-staging-a25e1.web.app,https://anas-erp-staging-a25e1.firebaseapp.com" };
 
 test("staging Wrangler config is isolated from production Worker identity and origins", async () => {
-  const [staging, production] = await Promise.all([
+  const [staging, production, deployWorkflow] = await Promise.all([
     readFile(resolve("cloudflare/wrangler-staging.toml"), "utf8"),
-    readFile(resolve("cloudflare/wrangler.toml"), "utf8")
+    readFile(resolve("cloudflare/wrangler.toml"), "utf8"),
+    readFile(resolve(".github/workflows/deploy-firebase-snapshot-staging.yml"), "utf8")
   ]);
   assert.match(staging, /^name = "anas-erp-firebase-snapshot-staging"$/m);
   assert.match(staging, /^FIREBASE_PROJECT_ID = "anas-erp-staging-a25e1"$/m);
   assert.match(staging, /^ALLOWED_ORIGINS = "https:\/\/anas-erp-staging-a25e1\.web\.app,https:\/\/anas-erp-staging-a25e1\.firebaseapp\.com"$/m);
-  assert.match(staging, /^required = \["FIREBASE_API_KEY"\]$/m);
+  assert.doesNotMatch(staging, /^\[secrets\]$/m, "Wrangler secrets are provisioned through the authenticated deployment workflow, not an unsupported config table.");
+  const secretStepStart = deployWorkflow.indexOf("- name: Set Staging Firebase Web API key as Worker secret");
+  const secretStepEnd = deployWorkflow.indexOf("\n      - name:", secretStepStart + 10);
+  assert.ok(secretStepStart >= 0 && secretStepEnd > secretStepStart, "Firebase API key secret binding step must exist.");
+  const secretStep = deployWorkflow.slice(secretStepStart, secretStepEnd);
+  assert.match(secretStep, /CLOUDFLARE_API_TOKEN:\s*\$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
+  assert.match(secretStep, /CLOUDFLARE_ACCOUNT_ID:\s*\$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
+  assert.match(secretStep, /FIREBASE_STAGING_WEB_API_KEY:\s*\$\{\{ secrets\.FIREBASE_STAGING_WEB_API_KEY \}\}/);
+  assert.match(secretStep, /wrangler@3\.90\.0 secret put FIREBASE_API_KEY/);
   assert.match(production, /^name = "anas-erp-firebase-snapshot"$/m);
   assert.match(production, /^FIREBASE_PROJECT_ID = "anas-erb"$/m);
   assert.match(production, /^ALLOWED_ORIGINS = "https:\/\/amin545677-svg\.github\.io"$/m);
