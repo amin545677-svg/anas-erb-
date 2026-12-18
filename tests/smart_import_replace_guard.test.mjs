@@ -31,7 +31,9 @@ test('invalid import rows are isolated while valid rows continue through one ver
   assert.match(invalidGate, /تم استبعاد/);
   assert.doesNotMatch(invalidGate, /return;/, 'one invalid row must not abort all valid rows');
   assert.match(html, /const rowErrors=errors\.slice\(\)/);
-  assert.match(html, /rowErrors\.push\('البند '\+\(stagedIndex\+1\)/);
+  assert.match(html, /const stagedRowNumbers=\[\]/);
+  assert.match(html, /stagedRowNumbers\.push\(rowNo\)/);
+  assert.match(html, /rowErrors\.push\('الصف '\+\(stagedRowNumbers\[stagedIndex\]\|\|stagedIndex\+2\)\)/);
   assert.match(html, /if\(added\|\|updated\)\{\s*if\(await saveDBDurably\(\)!==true\)/);
   assert.match(html, /JSON\.stringify\(verifiedPayload\.data&&verifiedPayload\.data\[target\]\|\|\[\]\)!==before/);
 });
