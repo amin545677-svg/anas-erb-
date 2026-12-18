@@ -35,7 +35,8 @@ test("staging Wrangler config is isolated from production Worker identity and or
   assert.match(deployWorkflow, /Access-Control-Request-Method: POST/);
   assert.match(deployWorkflow, /Access-Control-Request-Headers: authorization,content-type/);
   assert.match(deployWorkflow, /Run authenticated staging Snapshot upload, download and CAS acceptance/);
-  assert.match(deployWorkflow, /STAGING_SERVICE_ACCOUNT_JSON:\\s*\\$\\{\\{ secrets\\.STAGING_SERVICE_ACCOUNT_JSON \\}\\}/);
+  assert.ok(deployWorkflow.includes("STAGING_SERVICE_ACCOUNT_JSON: ${{ secrets.STAGING_SERVICE_ACCOUNT_JSON }}"),
+    "live authenticated acceptance must receive the staging-only service account.");
   assert.match(liveAcceptance, /method: "POST"/);
   assert.match(liveAcceptance, /method: "GET"/);
   assert.match(liveAcceptance, /staleWrite.response.status !== 409/);
