@@ -109,8 +109,8 @@ test("AI conversation UI is wired to saved conversation controls and the account
 });
 
 test("restoring a saved conversation does not recursively append duplicate persisted messages", async () => {
- assert.match(source, /root\\.__anasAiRenderingConversation=true/);
- assert.match(source, /finally\\{root\\.__anasAiRenderingConversation=false;\\}/);
+ assert.ok(source.includes("root.__anasAiRenderingConversation=true"));
+ assert.ok(source.includes("finally{root.__anasAiRenderingConversation=false;}"));
  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
  assert.ok(html.includes("if(!window.__anasAiRenderingConversation&&window.ANASAIConversations"));
 });
