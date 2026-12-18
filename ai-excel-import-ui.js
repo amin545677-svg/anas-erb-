@@ -197,10 +197,10 @@
     }
     function normalizeHeader(value) {
       return String(value == null ? '' : value).normalize('NFKC').toLocaleLowerCase()
-        .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
-        .replace(/[\\u064b-\\u065f\\u0670\\u0640]/g, '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[\u064b-\u065f\u0670\u0640]/g, '')
         .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي')
-        .replace(/[^\\p{L}\\p{N}]+/gu, ' ').replace(/\\s+/g, ' ').trim();
+        .replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
     }
     const HEADER_ALIASES = [
       'اسم المنتج','اسم العميل','اسم الزبون','اسم المورد','الاسم','المنتج','العميل','الزبون','المورد',
