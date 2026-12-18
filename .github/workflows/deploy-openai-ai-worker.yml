@@ -110,3 +110,54 @@ jobs:
           set -euo pipefail
           response="$(curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-all-errors https://anas-erp-openai-ai.amin545677.workers.dev/health)"
           printf '%s' "$response" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);if(j.ok!==true||j.service!=="anas-erp-openai-ai"||j.configured!==true||j.rateLimitConfigured!==true){console.error("Worker health check failed: expected ok=true, configured=true, and rateLimitConfigured=true.");process.exit(1)}console.log("Worker health check passed. Service:",j.service,"Model:",j.model)}catch(e){console.error("Worker health endpoint returned invalid JSON.");process.exit(1)}})'
+      - name: Verify live AI Worker CORS and fail-closed authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const endpoint = 'https://anas-erp-openai-ai.amin545677.workers.dev/chat';
+          const allowedOrigin = 'https://anas-erp-staging-a25e1.web.app';
+          const deniedOrigin = 'https://untrusted.example';
+          const allowed = await fetch(endpoint, {
+            method: 'OPTIONS',
+            headers: {
+              Origin: allowedOrigin,
+              'Access-Control-Request-Method': 'POST',
+              'Access-Control-Request-Headers': 'authorization,content-type'
+            },
+            signal: AbortSignal.timeout(10000)
+          });
+          if (allowed.status !== 204 ||
+              allowed.headers.get('access-control-allow-origin') !== allowedOrigin ||
+              !String(allowed.headers.get('access-control-allow-methods') || '').includes('POST') ||
+              !String(allowed.headers.get('access-control-allow-headers') || '').toLowerCase().includes('authorization')) {
+            throw new Error('Allowed Staging CORS preflight failed or omitted the Authorization header contract.');
+          }
+          console.log('PASS: Staging origin receives the required AI Worker CORS preflight contract.');
+          const denied = await fetch(endpoint, {
+            method: 'OPTIONS',
+            headers: {
+              Origin: deniedOrigin,
+              'Access-Control-Request-Method': 'POST',
+              'Access-Control-Request-Headers': 'authorization,content-type'
+            },
+            signal: AbortSignal.timeout(10000)
+          });
+          if (denied.status !== 403 || denied.headers.has('access-control-allow-origin')) {
+            throw new Error('Untrusted origin was not rejected without an Access-Control-Allow-Origin header.');
+          }
+          console.log('PASS: untrusted browser origin is rejected.');
+          const unauthenticated = await fetch(endpoint, {
+            method: 'POST',
+            headers: { Origin: allowedOrigin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: 'ANAS AI live authentication smoke test' }),
+            signal: AbortSignal.timeout(10000)
+          });
+          let body = {};
+          try { body = await unauthenticated.json(); } catch {}
+          if (unauthenticated.status !== 401 ||
+              !String(body.error || '').includes('Authentication required')) {
+            throw new Error('AI Worker did not fail closed on a request without a Firebase bearer token.');
+          }
+          console.log('PASS: unauthenticated AI requests are rejected before provider processing.');
+          NODE
