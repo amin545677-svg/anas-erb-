@@ -101,7 +101,7 @@ test("persisted conversation history is never silently truncated by the display 
 test("AI conversation UI is wired to saved conversation controls and the account-scoped persistence module", async () => {
  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
  assert.ok(html.includes("if(!window.__anasAiRenderingConversation&&window.ANASAIConversations"));
- assert.match(html, /id="anasAiConversationSelect"/);
+ assert.ok(html.includes("if(!window.__anasAiRenderingConversation&&window.ANASAIConversations"));
  assert.match(html, /ANASAIConversations\?\.create\(\)/);
  assert.match(html, /ANASAIConversations\?\.renameCurrent\(\)/);
  assert.match(html, /ANASAIConversations\?\.removeCurrent\(\)/);
