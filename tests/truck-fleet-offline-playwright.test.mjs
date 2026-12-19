@@ -238,7 +238,21 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
    mockRequests.push({method,url,status});
   });
   await page.goto("http://127.0.0.1:"+port+"/erp/",{waitUntil:"domcontentloaded",timeout:30000});
-  await page.waitForFunction(()=>document.getElementById('anas-live-status-bar')?.dataset.buildIdentityState==='verified',null,{timeout:10000});
+  try {
+   await page.waitForFunction(()=>document.getElementById('anas-live-status-bar')?.dataset.buildIdentityState==='verified',null,{timeout:10000});
+  } catch (error) {
+   const identityDiagnostics=await page.evaluate(()=>({
+    buildStamp:document.getElementById('anasBuildStamp')?.textContent??null,
+    statusBadge:document.getElementById('anas-status-version-badge')?.textContent??null,
+    buildIdentityState:document.getElementById('anas-live-status-bar')?.dataset.buildIdentityState??null,
+    buildSha:document.getElementById('anas-live-status-bar')?.dataset.buildSha??null,
+    buildVersion:document.getElementById('anas-live-status-bar')?.dataset.buildVersion??null,
+    statusScriptGuard:window.__ANAS_LIVE_DURABILITY_STATUS_R46__??null,
+    statusScriptLoaded:[...document.scripts].some(script=>script.src.includes('anas-live-status.js'))
+   }));
+   console.error("[truck-offline] build identity diagnostics:",JSON.stringify(identityDiagnostics));
+   throw error;
+  }
   assert.equal(await page.locator('#anas-status-version-badge').innerText(),'SW: r45 | Build SHA: d3adb33');
   const runtimeReady=()=>window.ANASResilientStorage?.ready()===true&&window.ANASMutationSync?.status==="installed"&&document.getElementById("anasFleetEnginePanel");
   try{
