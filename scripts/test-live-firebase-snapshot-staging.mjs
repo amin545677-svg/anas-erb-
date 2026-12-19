@@ -46,11 +46,28 @@ async function exchangeCustomToken(customToken) {
     body: JSON.stringify({ token: customToken, returnSecureToken: true }),
     signal: AbortSignal.timeout(20000)
   }), "Firebase custom-token exchange");
-  if (!response.ok || !data.idToken || !data.localId) {
+  if (!response.ok || !data.idToken) {
     throw new Error("Firebase custom-token exchange failed with HTTP " + response.status +
       ": " + String(data.error?.message || "no ID token returned").slice(0, 180));
   }
   return data;
+}
+
+async function lookupFirebaseUser(idToken) {
+  const url = "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" +
+    encodeURIComponent(apiKey);
+  const { response, data } = await readJson(await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Referer": origin },
+    body: JSON.stringify({ idToken }),
+    signal: AbortSignal.timeout(20000)
+  }), "Firebase authenticated-user lookup");
+  const user = data.users?.[0];
+  if (!response.ok || !user?.localId) {
+    throw new Error("Firebase authenticated-user lookup failed with HTTP " + response.status +
+      ": " + String(data.error?.message || "no authenticated UID returned").slice(0, 180));
+  }
+  return user;
 }
 
 async function deleteSnapshotDocument(uid, idToken) {
@@ -112,8 +129,11 @@ async function main() {
   let primaryError = null;
   try {
     const auth = await exchangeCustomToken(customToken);
-    if (auth.localId !== uid) throw new Error("Firebase returned a different temporary test UID.");
     idToken = auth.idToken;
+    const authenticatedUser = await lookupFirebaseUser(idToken);
+    if (authenticatedUser.localId !== uid) {
+      throw new Error("Firebase returned a different temporary test UID.");
+    }
 
     const probe = "snapshot-e2e-" + randomBytes(10).toString("hex");
     const appData = {
