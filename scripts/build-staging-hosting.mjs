@@ -36,6 +36,7 @@ const ERP_FILES = [
   'core/ai-operations-engine.js',
   'core/ai-hybrid-engine.js',
   'core/ai-conversations.js',
+  'core/i18n.js',
   'core/pos-quick-sale-transaction-bridge.js',
   'sales-report-engine.js',
   'micro-pos-core.js',

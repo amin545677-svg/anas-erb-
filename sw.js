@@ -1,5 +1,5 @@
-const APP_VERSION = 'r44';
-const CACHE = 'anas-erp-v54-25-r44';
+const APP_VERSION = 'r45';
+const CACHE = 'anas-erp-v54-25-r45';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './icons/icon.svg',
   './anas-erp-ui-safe-enhancements.css',
@@ -15,6 +15,7 @@ const CORE = [
   './core/ai-operations-engine.js',
   './core/ai-hybrid-engine.js',
   './core/ai-conversations.js',
+  './core/i18n.js',
   './core/pos-quick-sale-transaction-bridge.js',
   './sales-report-engine.js',
   './micro-pos-core.js',
