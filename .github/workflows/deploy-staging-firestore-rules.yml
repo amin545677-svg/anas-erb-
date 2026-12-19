@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   deploy-and-verify-staging-rules:
-    if: github.ref == 'refs/heads/staging/unified-release-candidate'
+    if: github.ref == 'refs/heads/staging/unified-release-candidate' && github.event_name == 'workflow_dispatch'
     environment: staging
     runs-on: ubuntu-latest
     timeout-minutes: 30

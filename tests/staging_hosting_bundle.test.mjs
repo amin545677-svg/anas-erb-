@@ -135,9 +135,9 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     assert.match(erp, /ANASFinancialIntegerEngine = Object\.freeze/);
     assert.match(erp, /typeof window\.saveDBDurably === 'function'/, 'bridge readiness must require the durable persistence API');
     assert.match(erp, /anasCompareProductNames/);
-    assert.match(erp, /Build SHA: 1234567 \| SW: r44 \| Env: Staging/, 'explicit ANAS_BUILD_SHA must override runner checkout metadata and match the deployment SHA');
-    assert.match(erp, /data-build-version="r44"/, 'the static status bar must carry the generated r44 identity');
-    assert.match(erp, /<span id="anas-status-version-badge">SW: r44 \| Build SHA: 1234567<\/span>/, 'the status bar must expose the same build SHA as the About-app stamp');
+    assert.match(erp, /Build SHA: 1234567 \| SW: r45 \| Env: Staging/, 'explicit ANAS_BUILD_SHA must override runner checkout metadata and match the deployment SHA');
+    assert.match(erp, /data-build-version="r45"/, 'the static status bar must carry the generated r45 identity');
+    assert.match(erp, /<span id="anas-status-version-badge">SW: r45 \| Build SHA: 1234567<\/span>/, 'the status bar must expose the same build SHA as the About-app stamp');
     assert.doesNotMatch(erp.match(/<div id="anas-live-status-bar"[^>]*>[\s\S]*?<\/div>/)?.[0] || '', /r39/, 'the generated status bar must not retain the old r39 identity');
     assert.match(erp, /anas-pos-floating-cart\.js/);
     assert.match(erp, /anas-pos-floating-cart\.css/);
@@ -165,6 +165,10 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     const consoleConfig = await fs.readFile(path.join(outDir, 'config.js'), 'utf8');
     const consoleHtml = await fs.readFile(path.join(outDir, 'index.html'), 'utf8');
     const serviceWorker = await fs.readFile(path.join(outDir, 'erp/sw.js'), 'utf8');
+    const i18nEngine = await fs.readFile(path.join(outDir, 'erp/core/i18n.js'), 'utf8');
+    assert.match(erp, /<script src="\.\/core\/i18n\.js" defer><\/script>/, 'ERP shell must load the multilingual engine');
+    assert.match(serviceWorker, /\.\/core\/i18n\.js/, 'offline cache must include the multilingual engine');
+    assert.match(i18nEngine, /anas\.erp\.ui\.language\.v1/, 'packaged engine must persist the selected language');
     const visualCss = await fs.readFile(path.join(outDir, 'erp/anas-erp-ui-safe-enhancements.css'), 'utf8');
     const importCss = await fs.readFile(path.join(outDir, 'erp/ai-excel-import-ui.css'), 'utf8');
     assert.match(visualCss, /--anas-accent-primary:#1e3a8a/, 'visual repair must use a calm navy accent');
@@ -187,7 +191,7 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     assert.match(importCss, /\.anas-ai-import-head \{ background:linear-gradient\(115deg,#1e293b,#334155\)/,
       'AI import header must use a calm navy palette');
 
-    assert.match(serviceWorker, /anas-erp-v54-25-r44/, 'built PWA must install the r44 cache namespace');
+    assert.match(serviceWorker, /anas-erp-v54-25-r45/, 'built PWA must install the r45 cache namespace');
     assert.match(serviceWorker, /['"]\.\/sales-report-engine\.js['"]/, 'sales report engine must be included in the offline app-shell cache');
     const recoveryRuntime = await fs.readFile(path.join(outDir, 'erp/sync/v42-prepared-recovery-runtime.mjs'), 'utf8');
     assert.match(recoveryRuntime, /recoverPreparedMutationsOnBoot/);
@@ -346,7 +350,7 @@ test('includes App Check in the reverse-ledger console config only when a site k
 });
 
 
-test('live staging verification binds hosted ERP to the exact deployment SHA and r44 cache namespace', async () => {
+test('live staging verification binds hosted ERP to the exact deployment SHA and r45 cache namespace', async () => {
   const rootDir = path.resolve('.');
   const workflow = await fs.readFile(
     path.join(rootDir, '.github/workflows/deploy-reverse-ledger-console-staging.yml'),
@@ -357,11 +361,11 @@ test('live staging verification binds hosted ERP to the exact deployment SHA and
   assert.ok(workflow.includes('short_sha="${DEPLOY_SHA:0:7}"'),
     'live verification must derive the build stamp from the deployment SHA');
   assert.ok(workflow.includes(
-    'fetch_expect "/erp/" "exact deployed commit and r44 build stamp" "Build SHA: ${short_sha} | SW: r44 | Env: Staging"'
-  ), 'live ERP HTML must prove the exact deployed commit and r44 build stamp');
+    'fetch_expect "/erp/" "exact deployed commit and r45 build stamp" "Build SHA: ${short_sha} | SW: r45 | Env: Staging"'
+  ), 'live ERP HTML must prove the exact deployed commit and r45 build stamp');
   assert.ok(workflow.includes(
-    'fetch_expect "/erp/sw.js" "r44 service-worker cache namespace" "const CACHE = \'anas-erp-v54-25-r44\';"'
-  ), 'live service worker must prove the expected r44 cache namespace');
+    'fetch_expect "/erp/sw.js" "r45 service-worker cache namespace" "const CACHE = \'anas-erp-v54-25-r45\';"'
+  ), 'live service worker must prove the expected r45 cache namespace');
   assert.ok(workflow.includes(
     'fetch_expect "/erp/sales-report-engine.js" "sales report engine asset" "ANASSalesReports"'
   ), 'live staging verification must confirm the sales report engine is deployed');

@@ -84,6 +84,8 @@ jobs:
         run: node --test tests/sovereign-kernel-level11.test.mjs
       - name: Verify single-source live durability and network status bar
         run: node --test tests/anas_live_status.test.mjs
+      - name: Verify Arabic, English and French language engine
+        run: node --test tests/i18n.test.mjs
       - name: Verify persistent Firebase email and Google login contract
         run: node --test tests/firebase_persistent_login_contract.test.mjs
       - name: Syntax-check every repository script, POS engine and test module

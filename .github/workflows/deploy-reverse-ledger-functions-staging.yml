@@ -55,7 +55,7 @@ concurrency:
 
 jobs:
   staging-project-guard:
-    if: ${{ github.ref == 'refs/heads/staging/unified-release-candidate' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_staging_functions_deploy == 'DEPLOY_STAGING_FUNCTIONS')) }}
+    if: ${{ github.ref == 'refs/heads/staging/unified-release-candidate' && github.event_name == 'workflow_dispatch' && inputs.confirm_staging_functions_deploy == 'DEPLOY_STAGING_FUNCTIONS' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout exact staging candidate
@@ -66,7 +66,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Verify isolated project, V42 source, r44 build and canonical Functions bundles
+      - name: Verify isolated project, V42 source, r45 build and canonical Functions bundles
         env:
           GITHUB_REF: ${{ github.ref }}
         run: |
@@ -81,8 +81,8 @@ jobs:
           const production = fs.readFileSync('firebase.json', 'utf8');
           if (production !== '{\n  "firestore": {\n    "rules": "firebase/firestore.rules"\n  }\n}\n') throw new Error('Production Firebase config changed; refusing Staging deploy');
           if (!fs.readFileSync('index.html', 'utf8').includes('V42')) throw new Error('V42 shell identity missing');
-          if (!fs.readFileSync('sw.js', 'utf8').includes("const CACHE = 'anas-erp-v54-25-r44';")) throw new Error('Expected canonical r44 Service Worker');
-          if (!fs.readFileSync('scripts/build-staging-hosting.mjs', 'utf8').includes(" | SW: r44 | Env: Staging")) throw new Error('Staging build stamp and Service Worker generation disagree');
+          if (!fs.readFileSync('sw.js', 'utf8').includes("const CACHE = 'anas-erp-v54-25-r45';")) throw new Error('Expected canonical r45 Service Worker');
+          if (!fs.readFileSync('scripts/build-staging-hosting.mjs', 'utf8').includes(" | SW: r45 | Env: Staging")) throw new Error('Staging build stamp and Service Worker generation disagree');
           NODE
           node scripts/verify-reverse-ledger-core-parity.mjs
           cmp reverse-ledger/authorization.js functions/lib/authorization.js
@@ -111,7 +111,7 @@ jobs:
   # Manual dispatch remains available behind the explicit DEPLOY_STAGING_FUNCTIONS confirmation.
   deploy-reverse-ledger-staging:
     needs: staging-project-guard
-    if: ${{ github.ref == 'refs/heads/staging/unified-release-candidate' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_staging_functions_deploy == 'DEPLOY_STAGING_FUNCTIONS')) }}
+    if: ${{ github.ref == 'refs/heads/staging/unified-release-candidate' && github.event_name == 'workflow_dispatch' && inputs.confirm_staging_functions_deploy == 'DEPLOY_STAGING_FUNCTIONS' }}
     permissions:
       contents: read
       actions: read
