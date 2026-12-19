@@ -22,6 +22,7 @@ test("staging Wrangler config is isolated from production Worker identity and or
   assert.match(staging, /^FIREBASE_PROJECT_ID = "anas-erp-staging-a25e1"$/m);
   assert.match(staging, /^ALLOWED_ORIGINS = "https:\/\/anas-erp-staging-a25e1\.web\.app,https:\/\/anas-erp-staging-a25e1\.firebaseapp\.com"$/m);
   assert.doesNotMatch(staging, /^\[secrets\]$/m, "Wrangler secrets are provisioned through the authenticated deployment workflow, not an unsupported config table.");
+  assert.ok(deployWorkflow.includes("if: github.ref == 'refs/heads/staging/unified-release-candidate' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')"), "Staging Snapshot Worker must deploy on the protected staging branch after push-gate verification, while retaining manual dispatch.");
   const secretStepStart = deployWorkflow.indexOf("- name: Set Staging Firebase Web API key as Worker secret");
   const secretStepEnd = deployWorkflow.indexOf("\n      - name:", secretStepStart + 10);
   assert.ok(secretStepStart >= 0 && secretStepEnd > secretStepStart, "Firebase API key secret binding step must exist.");
