@@ -144,6 +144,28 @@ test("first snapshot upload uses an atomic create-only precondition", async () =
 });
 
 
+test("snapshot writes without an observed revision are rejected before Firestore writes", async () => {
+  const oldFetch = globalThis.fetch;
+  let firestoreCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("identitytoolkit.googleapis.com")) return mockFirebaseLookup();
+    firestoreCalls++;
+    throw new Error("revision-less snapshot must not reach Firestore");
+  };
+  try {
+    const response = await worker.fetch(request("/snapshot", {
+      method: "POST",
+      body: { data: JSON.stringify({ products: [], customers: [] }) }
+    }), env);
+    assert.equal(response.status, 428);
+    assert.deepEqual(await response.json(), {
+      error: "Snapshot revision is required. Read the latest cloud metadata and retry.",
+      code: "SNAPSHOT_REVISION_REQUIRED"
+    });
+    assert.equal(firestoreCalls, 0, "revision-less writes must never reach Firestore");
+  } finally { globalThis.fetch = oldFetch; }
+});
+
 test("financial sub-ledgers are accepted and preserved in an atomic snapshot", async () => {
   const oldFetch = globalThis.fetch;
   let persistedPayload = "";

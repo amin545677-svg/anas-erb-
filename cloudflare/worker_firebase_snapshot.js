@@ -288,6 +288,15 @@ async function handleSnapshot(request, env, origin) {
     try { appData = JSON.parse(body.data); } catch (_) { return json({ error: "Snapshot data is not valid JSON" }, 400, origin); }
     try { validateSnapshotData(appData); }
     catch (e) { return json({ error: "Snapshot failed integrity validation", details: String(e.message || e).slice(0, 300) }, 400, origin); }
+    // Every write must be based on a revision observed by this client. Without
+    // this precondition, a delayed or legacy client could silently replace a
+    // newer financial snapshot even though newer clients use compare-and-swap.
+    if (!Object.prototype.hasOwnProperty.call(body, "revision")) {
+      return json({
+        error: "Snapshot revision is required. Read the latest cloud metadata and retry.",
+        code: "SNAPSHOT_REVISION_REQUIRED"
+      }, 428, origin);
+    }
     const payload = body.data;
     const qs = new URLSearchParams();
     qs.append("updateMask.fieldPaths", "payload");
