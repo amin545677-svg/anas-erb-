@@ -796,7 +796,7 @@
       'جارٍ حساب المؤشرات…':'Calcul des indicateurs…','تحديث المؤشرات':'Actualiser les indicateurs',
       '🌅 الملخص الصباحي':'🌅 Résumé du matin','جارٍ تجهيز الملخص…':'Préparation du résumé…',
       '💡 التنبيهات الاستباقية':'💡 Alertes proactives','جارٍ فحص المؤشرات المحلية…':'Vérification des indicateurs locaux…',
-      ,'النظام التجاري الذكي Anas ERP (يعمل دون إنترنت على هذا الجهاز)':'Système de gestion intelligent Anas ERP (fonctionne hors ligne sur cet appareil)',
+      'النظام التجاري الذكي Anas ERP (يعمل دون إنترنت على هذا الجهاز)':'Système de gestion intelligent Anas ERP (fonctionne hors ligne sur cet appareil)',
       'أنشئ جلسة جرد، أدخل الكميات الفعلية، راجع الفروقات ثم اعتمدها. لا يتغير المخزون إلا بعد الاعتماد.':'Créez une session d’inventaire, saisissez les quantités réelles, vérifiez les écarts puis validez. Le stock ne change qu’après validation.',
       'الاعتماد ينشئ حركات تسوية موثقة ويمنع اعتماد الجلسة مرتين. خذ نسخة احتياطية قبل الاستخدام على بيانات فعلية.':'La validation crée des mouvements d’ajustement audités et empêche une double validation. Effectuez une sauvegarde avant toute utilisation sur des données réelles.',
       'مطابقة سندات التحويل مع حركتي الخروج والدخول، وكشف التكرار والحركات اليتيمة دون تعديل الأرصدة.':'Rapprocher les bons de transfert avec les mouvements de sortie et d’entrée, détecter les doublons et mouvements orphelins sans modifier les soldes.',
