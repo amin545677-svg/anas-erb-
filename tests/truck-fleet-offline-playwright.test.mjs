@@ -239,7 +239,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   });
   await page.goto("http://127.0.0.1:"+port+"/erp/",{waitUntil:"domcontentloaded",timeout:30000});
   await page.waitForFunction(()=>document.getElementById('anas-live-status-bar')?.dataset.buildIdentityState==='verified',null,{timeout:10000});
-  assert.equal(await page.locator('#anas-status-version-badge').innerText(),'SW: r44 | Build SHA: d3adb33');
+  assert.equal(await page.locator('#anas-status-version-badge').innerText(),'SW: r45 | Build SHA: d3adb33');
   const runtimeReady=()=>window.ANASResilientStorage?.ready()===true&&window.ANASMutationSync?.status==="installed"&&document.getElementById("anasFleetEnginePanel");
   try{
    await page.waitForFunction(runtimeReady,null,{timeout:30000});
