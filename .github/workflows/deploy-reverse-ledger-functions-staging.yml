@@ -55,7 +55,7 @@ concurrency:
 
 jobs:
   staging-project-guard:
-    if: ${{ github.ref == 'refs/heads/staging/unified-release-candidate' && github.event_name == 'workflow_dispatch' && inputs.confirm_staging_functions_deploy == 'DEPLOY_STAGING_FUNCTIONS' }}
+    if: ${{ github.ref == 'refs/heads/staging/unified-release-candidate' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_staging_functions_deploy == 'DEPLOY_STAGING_FUNCTIONS')) }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout exact staging candidate
@@ -111,7 +111,7 @@ jobs:
   # Manual dispatch remains available behind the explicit DEPLOY_STAGING_FUNCTIONS confirmation.
   deploy-reverse-ledger-staging:
     needs: staging-project-guard
-    if: ${{ github.ref == 'refs/heads/staging/unified-release-candidate' && github.event_name == 'workflow_dispatch' && inputs.confirm_staging_functions_deploy == 'DEPLOY_STAGING_FUNCTIONS' }}
+    if: ${{ github.ref == 'refs/heads/staging/unified-release-candidate' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_staging_functions_deploy == 'DEPLOY_STAGING_FUNCTIONS')) }}
     permissions:
       contents: read
       actions: read
