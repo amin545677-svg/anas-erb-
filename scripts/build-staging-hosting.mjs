@@ -284,10 +284,11 @@ export async function buildStagingHosting(options = {}) {
   stagedHtml = replaceStagingOnce(stagedHtml, aiStreamUpdateAnchor,
     "                        if(streamMessage&&aiConversationTurnIsCurrent()){streamMessage.content.textContent=current;streamMessage.log.scrollTop=streamMessage.log.scrollHeight;}\n",
     'AI stream chunk account and conversation guard');
-  const aiLocalHandledAnchor = "                anasAiAppendMessage('ai',localResult.text);\n";
-  stagedHtml = replaceStagingOnce(stagedHtml, aiLocalHandledAnchor,
-    aiLocalHandledAnchor + "                if(window.ANASAIConversations?.uid)void window.ANASAIConversations.record(question,localResult.text);\n",
-    'AI local business answer persistence');
+  // persistLocalAiTurn above is the sole persistence owner for hybrid-engine local answers.
+  // The render-only wrapper below displays the user/assistant pair without a second IndexedDB write.
+  if (stagedHtml.includes("record(question,localResult.text)")) {
+    throw new Error('AI hybrid local answer has a duplicate conversation persistence path');
+  }
 
   const aiNoGatewayAnchor = "            if(!url){const local=anasAiLocalFallback(question);if(fallback){fallback.style.display='block';fallback.textContent='وضع محلي — لم يتم الاتصال بأي خدمة سحابية. '+local;}anasAiAppendMessage('ai','🟢 تحليل محلي دون Cloud Functions أو بوابة خارجية:\\n'+local);return;}\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiNoGatewayAnchor,

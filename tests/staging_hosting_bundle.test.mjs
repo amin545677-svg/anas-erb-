@@ -414,6 +414,12 @@ test('staging-only AI conversation UI and per-account history are built without 
     assert.match(built, /window\.ANASAIConversations\.complete\(answer,aiConversationTurn\)/);
     assert.ok(built.includes('const persistLocalAiTurn=async(answer)=>'), 'local AI answers must persist for authenticated users');
     assert.ok(built.includes('await persistLocalAiTurn(localResult.text)'), 'hybrid-engine answers must enter local conversation history');
+    assert.doesNotMatch(built, /record\(question,localResult\.text\)/,
+      'hybrid-engine local answer must be persisted exactly once by persistLocalAiTurn');
+    assert.equal((built.match(/await persistLocalAiTurn\(localResult\.text\)/g) || []).length, 1,
+      'hybrid-engine local turn must have one explicit persistence call');
+    assert.match(built, /function anasAiAppendMessageWithoutPersistence\(/,
+      'conversation UI rendering must not write messages a second time');
     assert.ok(built.includes('await persistLocalAiTurn(localAnswer)'), 'offline and no-gateway fallback answers must enter local conversation history');
     assert.match(built, /window\.renderCustomersDebts = renderCustomersDebts/);
     assert.match(built, /window\.renderCustomerDirectory = renderCustomerDirectory/);
