@@ -53,37 +53,12 @@ async function exchangeCustomToken(customToken) {
   return data;
 }
 
-async function mintFirestoreAccessToken(serviceAccount) {
-  const now = Math.floor(Date.now() / 1000);
-  const assertion = signJwt({
-    iss: serviceAccount.client_email,
-    scope: "https://www.googleapis.com/auth/datastore",
-    aud: "https://oauth2.googleapis.com/token",
-    iat: now,
-    exp: now + 3600
-  }, serviceAccount.private_key);
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion
-    }),
-    signal: AbortSignal.timeout(20000)
-  });
-  const { data } = await readJson(response, "Google service-account OAuth exchange");
-  if (!response.ok || !data.access_token) {
-    throw new Error("Could not mint staging Firestore cleanup token (HTTP " + response.status + ")");
-  }
-  return data.access_token;
-}
-
-async function deleteSnapshotDocument(uid, accessToken) {
+async function deleteSnapshotDocument(uid, idToken) {
   const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(PROJECT_ID) +
     "/databases/(default)/documents/users/" + encodeURIComponent(uid) + "/snapshots/latest";
   const response = await fetch(url, {
     method: "DELETE",
-    headers: { Authorization: "Bearer " + accessToken },
+    headers: { Authorization: "Bearer " + idToken },
     signal: AbortSignal.timeout(20000)
   });
   if (!response.ok && response.status !== 404) {
@@ -121,7 +96,6 @@ async function main() {
     throw new Error("Refusing live snapshot acceptance outside the canonical staging service account.");
   }
 
-  const firestoreAccessToken = await mintFirestoreAccessToken(serviceAccount);
   const uid = "ci-snapshot-" + Date.now() + "-" + randomBytes(8).toString("hex");
   const now = Math.floor(Date.now() / 1000);
   const customToken = signJwt({
@@ -134,6 +108,7 @@ async function main() {
   }, serviceAccount.private_key);
 
   let idToken = "";
+  let snapshotWriteAttempted = false;
   let primaryError = null;
   try {
     const auth = await exchangeCustomToken(customToken);
@@ -171,6 +146,7 @@ async function main() {
       "Content-Type": "application/json"
     };
 
+    snapshotWriteAttempted = true;
     const upload = await readJson(await fetch(workerBase + "/snapshot", {
       method: "POST",
       headers,
@@ -212,8 +188,10 @@ async function main() {
     primaryError = error;
   } finally {
     const cleanupErrors = [];
-    try { await deleteSnapshotDocument(uid, firestoreAccessToken); }
-    catch (error) { cleanupErrors.push(error.message); }
+    if (snapshotWriteAttempted && idToken) {
+      try { await deleteSnapshotDocument(uid, idToken); }
+      catch (error) { cleanupErrors.push(error.message); }
+    }
     if (idToken) {
       try { await deleteTemporaryAuthUser(idToken); }
       catch (error) { cleanupErrors.push(error.message); }

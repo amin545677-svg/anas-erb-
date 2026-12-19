@@ -36,7 +36,13 @@ test("staging Wrangler config is isolated from production Worker identity and or
   assert.match(deployWorkflow, /Access-Control-Request-Headers: authorization,content-type/);
   assert.match(deployWorkflow, /scripts\/audit-pr263-v42-integrity\.mjs/,
     "Snapshot Worker deployment must rerun when the exact-candidate integrity audit changes.");
+  assert.match(deployWorkflow, /scripts\/resolve-staging-web-api-key\.mjs/, "Snapshot deployment must resolve the live Staging Firebase key.");
+  assert.match(deployWorkflow, /Resolve and validate Firebase Staging Web API key/);
+  assert.doesNotMatch(deployWorkflow, /FIREBASE_STAGING_WEB_API_KEY: \$\{\{ secrets\.FIREBASE_STAGING_WEB_API_KEY \}\}[\s\S]{0,180}secret put/, "Worker secret upload must consume the validated GITHUB_ENV value.");
   assert.match(deployWorkflow, /Run authenticated staging Snapshot upload, download and CAS acceptance/);
+  assert.match(liveAcceptance, /snapshotWriteAttempted = true/);
+  assert.match(liveAcceptance, /if \(snapshotWriteAttempted && idToken\)/, "Snapshot cleanup must be conditional on successful owner authentication.");
+  assert.match(liveAcceptance, /deleteSnapshotDocument\(uid, idToken\)/, "Snapshot cleanup must use the owner ID token.");
   assert.ok(deployWorkflow.includes("STAGING_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT || secrets.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_STAGING_SERVICE_ACCOUNT_V2 }}"),
     "live authenticated acceptance must use the same staging service-account secret fallback as Hosting deployment.");
   assert.match(liveAcceptance, /method: "POST"/);
