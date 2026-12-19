@@ -28,7 +28,9 @@ test("staging Wrangler config is isolated from production Worker identity and or
   const secretStep = deployWorkflow.slice(secretStepStart, secretStepEnd);
   assert.match(secretStep, /CLOUDFLARE_API_TOKEN:\s*\$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
   assert.match(secretStep, /CLOUDFLARE_ACCOUNT_ID:\s*\$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
-  assert.match(secretStep, /FIREBASE_STAGING_WEB_API_KEY:\s*\$\{\{ secrets\.FIREBASE_STAGING_WEB_API_KEY \}\}/);
+  assert.doesNotMatch(secretStep, /FIREBASE_STAGING_WEB_API_KEY:\s*\$\{\{ secrets\.FIREBASE_STAGING_WEB_API_KEY \}\}/, "Worker secret upload must not bypass the validated GITHUB_ENV value.");
+  assert.match(deployWorkflow, /Resolve and validate Firebase Staging Web API key[\s\S]*?FIREBASE_STAGING_WEB_API_KEY:\s*\$\{\{ secrets\.FIREBASE_STAGING_WEB_API_KEY \}\}[\s\S]*?scripts\/resolve-staging-web-api-key\.mjs/,
+    "The repository secret may only enter the validation step; the resolved value is exported for subsequent deployment steps.");
   assert.match(secretStep, /wrangler@3\.90\.0 secret put FIREBASE_API_KEY/);
   assert.match(deployWorkflow, /JSON\.parse\(fs\.readFileSync\(process\.argv\[1\],\s*"utf8"\)\)/,
     "live health response must be parsed as JSON, not loaded as a JavaScript module.");
