@@ -14879,7 +14879,13 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const modal=document.getElementById('invoiceOcrModal'),input=modal?.querySelector('#invoiceOcrFile'),cameraInput=modal?.querySelector('#invoiceOcrCamera'),file=(cameraInput?.files?.[0]||input?.files?.[0]);
             const status=modal?.querySelector('#invoiceOcrStatus'),out=modal?.querySelector('#invoiceOcrText'),btn=modal?.querySelector('#invoiceOcrStartBtn');
             if(!file){alert('اختر صورة الفاتورة أولاً.');return;}
-            if(!/^image\\//i.test(file.type)||file.size>15*1024*1024){status.textContent='اختر صورة صالحة لا يتجاوز حجمها 15 ميغابايت.';return;}
+            const mime=String(file.type||'').trim().toLowerCase(),name=String(file.name||'').trim().toLowerCase();
+            const supportedImage=['image/jpeg','image/png','image/webp'].includes(mime)||/\\.(?:jpe?g|png|webp)$/i.test(name);
+            if(!supportedImage||!Number.isFinite(file.size)||file.size<=0||file.size>15*1024*1024){
+                if(status)status.textContent='الصورة غير مدعومة أو حجمها غير صالح. استخدم JPG أو PNG أو WEBP بحجم لا يتجاوز 15 ميغابايت.';
+                if(status)status.scrollIntoView({behavior:'smooth',block:'center'});
+                return;
+            }
             btn.disabled=true;btn.textContent='جارٍ تهيئة محرك OCR المحلي…';out.value='';
             try{
                 const worker=await anasGetInvoiceOcrWorker(status);
@@ -14887,7 +14893,8 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 const result=await worker.recognize(file);
                 out.value=(result.data?.text||'').trim();
                 status.textContent=out.value?'انتهت القراءة محلياً. راجع الأسماء والأرقام يدوياً لأن دقة OCR ليست مضمونة.':'لم يتم التعرف على نص واضح؛ جرّب صورة أوضح وإضاءة أفضل.';
-            }catch(e){status.textContent='تعذر استخراج النص محلياً: '+(e.message||e);}
+                if(out)out.scrollIntoView({behavior:'smooth',block:'center'});
+            }catch(e){if(status){status.textContent='تعذر استخراج النص محلياً: '+(e.message||e);status.scrollIntoView({behavior:'smooth',block:'center'});}}
             finally{btn.disabled=false;btn.textContent='استخراج النص من الصورة';}
         }
         async function copyInvoiceOcrText(){const el=document.getElementById('invoiceOcrText');if(!el||!el.value.trim()){alert('لا يوجد نص لنسخه.');return;}try{await navigator.clipboard.writeText(el.value);alert('تم نسخ النص.');}catch(e){el.focus();el.select();try{document.execCommand('copy');alert('تم نسخ النص.');}catch(_){alert('حدد النص وانسخه يدويًا.');}}}

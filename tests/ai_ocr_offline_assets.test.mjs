@@ -30,3 +30,21 @@ test('AI invoice OCR uses only locally bundled Arabic, English and French runtim
   assert.ok(worker.includes('Promise.allSettled(OCR_ASSETS.map(path => cache.add(path)))'));
   assert.ok(worker.includes('.then(() => self.skipWaiting())'));
 });
+
+
+test('invoice OCR accepts supported image MIME types and Android filenames with empty MIME', async () => {
+  const html = await readFile('index.html', 'utf8');
+  const start = html.indexOf('async function runInvoiceOcr()');
+  const end = html.indexOf('async function copyInvoiceOcrText()', start);
+  assert.ok(start >= 0 && end > start, 'invoice OCR handler must exist');
+  const handler = html.slice(start, end);
+  const match = handler.match(/const supportedImage=([^;]+);/);
+  assert.ok(match, 'OCR handler must validate supported image types');
+  const isSupported = new Function('mime', 'name', 'return ' + match[1]);
+  assert.equal(isSupported('image/jpeg', 'receipt.jpg'), true);
+  assert.equal(isSupported('image/png', 'receipt.png'), true);
+  assert.equal(isSupported('', 'receipt.JPG'), true);
+  assert.equal(isSupported('application/pdf', 'receipt.pdf'), false);
+  assert.ok(handler.includes('if(!supportedImage'));
+  assert.ok(handler.includes('out.scrollIntoView'));
+});
