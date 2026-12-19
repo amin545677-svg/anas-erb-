@@ -395,7 +395,7 @@
       'الموقع الجغرافي / إحداثيات GPS:':'Emplacement / coordonnées GPS :',
       '📍 التقاط الموقع الجغرافي الحالي تلقائياً':'📍 Capturer automatiquement la position actuelle',
       '58 ملم (طابعة بلوتوث محمولة)':'58 mm (imprimante Bluetooth portable)',
-      '80 ملم (طابعة فواتures مكتبية)':'80 mm (imprimante de reçus de bureau)','تذييل الفاتورة:':'Pied de facture :',
+      '80 ملم (طابعة فواتير مكتبية)':'80 mm (imprimante de reçus de bureau)','تذييل الفاتورة:':'Pied de facture :',
       '☁️ ربط خادم الذكاء الاصطناعي':'☁️ Connecter le serveur IA',
       'الصق هنا رابط Cloudflare Worker الذي ينتهي بـ workers.dev. لا تضع مفتاح Gemini هنا.':'Collez ici l’URL du Cloudflare Worker se terminant par workers.dev. Ne placez pas de clé Gemini ici.',
       'رابط خادم الذكاء الاصطناعي':'URL du serveur IA','💾 حفظ رابط الخادم':'💾 Enregistrer l’URL du serveur',
