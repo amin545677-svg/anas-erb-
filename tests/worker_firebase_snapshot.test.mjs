@@ -34,6 +34,8 @@ test("staging Wrangler config is isolated from production Worker identity and or
     "live health response must be parsed as JSON, not loaded as a JavaScript module.");
   assert.match(deployWorkflow, /Access-Control-Request-Method: POST/);
   assert.match(deployWorkflow, /Access-Control-Request-Headers: authorization,content-type/);
+  assert.match(deployWorkflow, /scripts\/audit-pr263-v42-integrity\.mjs/,
+    "Snapshot Worker deployment must rerun when the exact-candidate integrity audit changes.");
   assert.match(deployWorkflow, /Run authenticated staging Snapshot upload, download and CAS acceptance/);
   assert.ok(deployWorkflow.includes("STAGING_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT || secrets.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_STAGING_SERVICE_ACCOUNT_V2 }}"),
     "live authenticated acceptance must use the same staging service-account secret fallback as Hosting deployment.");

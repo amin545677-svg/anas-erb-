@@ -12,6 +12,7 @@ on:
       - "tests/worker_firebase_snapshot_cors_test.mjs"
       - "tests/worker_firebase_snapshot.test.mjs"
       - "scripts/test-live-firebase-snapshot-staging.mjs"
+      - "scripts/audit-pr263-v42-integrity.mjs"
       # Re-verify and redeploy the staging Worker whenever the ERP client transport contract changes.
       - "index.html"
       - "scripts/build-staging-hosting.mjs"
