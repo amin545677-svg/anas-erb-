@@ -96,6 +96,7 @@
   let language = 'ar';
   const originalText = new WeakMap();
   const originalAttributes = new WeakMap();
+  const originalDirections = new WeakMap();
 
   function safeStorageRead() {
     try {
@@ -151,16 +152,33 @@
       state[name].applied = next;
     }
   }
+  function applyElementDirection(element) {
+    if (!element || element.nodeType !== 1 || !element.hasAttribute('dir') ||
+        element.hasAttribute('data-anas-preserve-dir')) return;
+    let state = originalDirections.get(element);
+    const current = element.getAttribute('dir');
+    if (!state || current !== state.applied) {
+      state = { source: current, applied: current };
+      originalDirections.set(element, state);
+    }
+    if (state.source !== 'rtl' && state.source !== 'ltr') return;
+    let next = state.source;
+    if (state.source === 'rtl' && language !== 'ar') {
+      next = element.matches && element.matches('input,textarea,select') ? 'auto' : 'ltr';
+    }
+    if (current !== next) element.setAttribute('dir', next);
+    state.applied = next;
+  }
   function walk(rootNode) {
     const doc = root.document;
     if (!doc || !rootNode) return;
     if (rootNode.nodeType === 3) { translateTextNode(rootNode); return; }
-    if (rootNode.nodeType === 1) translateAttributes(rootNode);
+    if (rootNode.nodeType === 1) { translateAttributes(rootNode); applyElementDirection(rootNode); }
     if (!doc.createTreeWalker) return;
     const walker = doc.createTreeWalker(rootNode, 4);
     let node;
     while ((node = walker.nextNode())) translateTextNode(node);
-    if (rootNode.querySelectorAll) rootNode.querySelectorAll('*').forEach(translateAttributes);
+    if (rootNode.querySelectorAll) rootNode.querySelectorAll('*').forEach(element => { translateAttributes(element); applyElementDirection(element); });
   }
   function addLanguageControl() {
     const doc = root.document;
@@ -212,6 +230,10 @@
   function formatDate(value, options) {
     return new Intl.DateTimeFormat(language === 'ar' ? 'ar-DZ' : language === 'fr' ? 'fr-DZ' : 'en-GB', options || { year:'numeric', month:'2-digit', day:'2-digit' }).format(value instanceof Date ? value : new Date(value));
   }
+  function formatCurrency(value, currency, options) {
+    const locale = language === 'ar' ? 'ar-DZ' : language === 'fr' ? 'fr-DZ' : 'en-GB';
+    return new Intl.NumberFormat(locale, Object.assign({ style:'currency', currency: currency || 'DZD' }, options || {})).format(value);
+  }
   function getCoverage() {
     const doc = root.document;
     if (!doc || !doc.body) return { language, direction: DIRECTIONS[language], translated: 0, untranslatedArabic: null, note: 'DOM unavailable' };
@@ -239,6 +261,7 @@
     setLanguage,
     formatNumber,
     formatDate,
+    formatCurrency,
     getCoverage,
     storageKey: STORAGE_KEY
   });

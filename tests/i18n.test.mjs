@@ -55,9 +55,10 @@ test('translates known static labels and preserves unknown business text', () =>
   assert.equal(api.translate('المبيعات', 'ar'), 'المبيعات');
 });
 
-test('formats numbers and dates using the active interface locale', () => {
+test('formats numbers, dates and currency using the active interface locale', () => {
   const { api } = createRuntime();
   api.setLanguage('en', { persist:false });
   assert.equal(api.formatNumber(1234.5), new Intl.NumberFormat('en-GB').format(1234.5));
   assert.equal(api.formatDate(new Date('2026-12-19T00:00:00Z')), new Intl.DateTimeFormat('en-GB', {year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date('2026-12-19T00:00:00Z')));
+  assert.equal(api.formatCurrency(1234.5, 'DZD'), new Intl.NumberFormat('en-GB', {style:'currency',currency:'DZD'}).format(1234.5));
 });
