@@ -45,9 +45,9 @@ test("staging Wrangler config is isolated from production Worker identity and or
   assert.match(deployWorkflow, /Run authenticated staging Snapshot upload, download and CAS acceptance/);
   assert.match(liveAcceptance, /snapshotWriteAttempted = true/);
   assert.match(liveAcceptance, /if \(snapshotWriteAttempted && idToken\)/, "Snapshot cleanup must be conditional on successful owner authentication.");
-  assert.match(liveAcceptance, /accounts:lookup\\?key=/, "Custom-token identity must be verified through the documented accounts:lookup endpoint.");
-  assert.doesNotMatch(liveAcceptance, /data\\.localId/, "Custom-token exchange response must not be assumed to contain localId.");
-  assert.match(liveAcceptance, /authenticatedUser\\.localId !== uid/, "The returned ID token must resolve to the exact temporary test UID.");
+  assert.match(liveAcceptance, /accounts:lookup\?key=/, "Custom-token identity must be verified through the documented accounts:lookup endpoint.");
+  assert.doesNotMatch(liveAcceptance, /data\.localId/, "Custom-token exchange response must not be assumed to contain localId.");
+  assert.match(liveAcceptance, /authenticatedUser\.localId !== uid/, "The returned ID token must resolve to the exact temporary test UID.");
     assert.match(liveAcceptance, /deleteSnapshotDocument\(uid, idToken\)/, "Snapshot cleanup must use the owner ID token.");
   assert.ok(deployWorkflow.includes("STAGING_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_STAGING_SERVICE_ACCOUNT || secrets.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_STAGING_SERVICE_ACCOUNT_V2 }}"),
     "live authenticated acceptance must use the same staging service-account secret fallback as Hosting deployment.");
