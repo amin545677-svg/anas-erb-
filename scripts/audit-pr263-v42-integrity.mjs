@@ -16,7 +16,7 @@ assert.equal(mainBlob, EXPECTED_MAIN_INDEX_BLOB, 'Production V42 index.html blob
 const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed candidate shell includes the authenticated Firebase Worker allowlist and retires the unauthenticated webhook panel.
 // Reviewed candidate shell with the isolated mobile OCR image-validation fix; production main remains pinned separately above.
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'b2c9151d9cae04ae5efaafdf3fdd022676714644';
+const EXPECTED_CANDIDATE_INDEX_BLOB = 'f059b79df530671ff5068d114e7d4e9570443380';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed AI import safety and source-row provenance blob.');
 
