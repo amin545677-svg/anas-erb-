@@ -14880,7 +14880,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const status=modal?.querySelector('#invoiceOcrStatus'),out=modal?.querySelector('#invoiceOcrText'),btn=modal?.querySelector('#invoiceOcrStartBtn');
             if(!file){alert('اختر صورة الفاتورة أولاً.');return;}
             const mime=String(file.type||'').trim().toLowerCase(),name=String(file.name||'').trim().toLowerCase();
-            const supportedImage=['image/jpeg','image/png','image/webp'].includes(mime)||/\\.(?:jpe?g|png|webp)$/i.test(name);
+            const supportedImage=['image/jpeg','image/png','image/webp'].includes(mime)||/\.(?:jpe?g|png|webp)$/i.test(name);
             if(!supportedImage||!Number.isFinite(file.size)||file.size<=0||file.size>15*1024*1024){
                 if(status)status.textContent='الصورة غير مدعومة أو حجمها غير صالح. استخدم JPG أو PNG أو WEBP بحجم لا يتجاوز 15 ميغابايت.';
                 if(status)status.scrollIntoView({behavior:'smooth',block:'center'});
