@@ -62,7 +62,8 @@ function documentId(tenantId, suffix) {
   return tenantId + '__' + suffix;
 }
 function currencyToCents(value, label) {
-  const match = String(value ?? '0').trim().match(/^(0|[1-9][0-9]*)(?:\.([0-9]{1,2}))?$/);
+  if (value === null || value === undefined || value === '') fail('failed-precondition', label + ' is missing.');
+  const match = String(value).trim().match(/^(0|[1-9][0-9]*)(?:\.([0-9]{1,2}))?$/);
   if (!match) fail('failed-precondition', label + ' is not a valid non-negative DZD amount.');
   const cents = BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0'));
   if (cents > BigInt(Number.MAX_SAFE_INTEGER)) fail('failed-precondition', label + ' exceeds the safe range.');

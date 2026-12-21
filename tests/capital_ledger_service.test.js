@@ -132,6 +132,13 @@ test('requires the GL cash account to reconcile with the authoritative cashbox b
   await assert.rejects(() => h.invoke(baseRequest()), e => e.code === 'failed-precondition');
 });
 
+test('rejects a missing cashbox balance instead of assuming zero', async () => {
+  const seed = seedBase();
+  seed['users/owner-1/snapshots/latest'].payload = JSON.stringify({ cashMovements: [] });
+  const h = createHarness(seed);
+  await assert.rejects(() => h.invoke(baseRequest()), e => e.code === 'failed-precondition');
+});
+
 test('requires a provisioned chart account and never fabricates opening balances', async () => {
   const seed = seedBase(); delete seed['capitalLedgerAccounts/TENANT-A__3000'];
   const h = createHarness(seed);
