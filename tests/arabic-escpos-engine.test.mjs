@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import engine from "../printing/arabic-escpos-engine.js";
 test("standard paper widths are 384 and 576 dots",()=>{assert.equal(engine.PAPER_WIDTHS["58mm"],384);assert.equal(engine.PAPER_WIDTHS["80mm"],576);});
@@ -20,3 +21,5 @@ test("58mm and 80mm rendering hard-wraps long tokens and normalizes Arabic digit
 
 test("auto transport recognizes an Android raw-print bridge without requiring transport override",()=>{const oldAndroid=globalThis.Android,oldStorage=globalThis.localStorage;const values=new Map();globalThis.localStorage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)};globalThis.Android={printEscPosBase64:async()=>({ok:true})};try{engine.saveSettings({paper:"58mm",transport:"auto"});assert.equal(engine.isPhysicalPrinterConnected(),true);}finally{if(oldAndroid===undefined)delete globalThis.Android;else globalThis.Android=oldAndroid;if(oldStorage===undefined)delete globalThis.localStorage;else globalThis.localStorage=oldStorage;}});
 test("RawBT handoff is not falsely recorded as printed and requires explicit confirmation",async()=>{const values=new Map(),storage={getItem:k=>values.get(k)||null,setItem:async(k,v)=>values.set(k,v),flushDurableItems:async()=>{}};const q=engine.createPrintQueue({storage,send:async()=>({status:"RAWBT_HANDOFF_REQUESTED"}),now:()=>"2026-12-22T00:00:00.000Z"});const enq=await q.enqueue(new Uint8Array([1]),{idempotencyKey:"rawbt-1"});const handoff=await q.retry(enq.id);assert.equal(handoff.status,"HANDED_OFF");assert.equal((await q.list())[0].status,"HANDED_OFF");assert.equal((await q.retry(enq.id)).confirmationRequired,true);assert.equal((await q.confirmPrinted(enq.id)).status,"PRINTED");});
+
+test("invoice thermal actions return and use the ESC/POS engine instead of browser print fallback",()=>{const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");assert.match(html,/if\(window\.ANASArabicEscPos&&window\.ANASResilientStorage\)return printThermalReceiptWithEngine\(lastConfirmedInvoice,paper\)/);assert.match(html,/return printThermalReceiptWithEngine\(inv,paper\)/);assert.match(html,/printThermalReceiptWithEngine\(inv,AppData\.storeConfig\?\.printerWidth\|\|'58mm'\)/);});
