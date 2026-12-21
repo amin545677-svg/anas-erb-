@@ -467,11 +467,21 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
       await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ text: 'PRIVATE_ACCOUNT_A_RESPONSE' }) });
       return;
     }
+    const syntheticText = 'AI synthetic response: ' + String(body.message || '').slice(0, 80);
+    if (body.stream === true) {
+      await route.fulfill({
+        status: 200,
+        headers: { 'access-control-allow-origin': '*' },
+        contentType: 'text/event-stream; charset=utf-8',
+        body: 'data: ' + JSON.stringify({ delta: syntheticText }) + '\\n\\ndata: [DONE]\\n\\n'
+      });
+      return;
+    }
     await route.fulfill({
       status: 200,
       headers: { 'access-control-allow-origin': '*' },
       contentType: 'application/json',
-      body: JSON.stringify({ text: 'AI synthetic response: ' + String(body.message || '').slice(0, 80) })
+      body: JSON.stringify({ text: syntheticText })
     });
   });
   const tokenFor = uid => 'eyJhbGciOiJSUzI1NiJ9.' +
@@ -497,6 +507,7 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   await page.waitForFunction(() => [...(document.querySelector('#anasAiConversationSelect')?.options || [])]
     .some(option => option.textContent.includes('ما الفرق بين معدل الدوران')), { timeout: 10000 });
   assert.equal(aiRequests.length, 1);
+  assert.equal(aiRequests[0].stream, true, 'ordinary text chat must exercise the streaming response path');
   assert.deepEqual(aiRequests[0].history, [], 'a new conversation must not inherit another thread');
 
   const firstConversationId = await page.locator('#anasAiConversationSelect').inputValue();
@@ -528,6 +539,7 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   await page.waitForFunction(() => [...(document.querySelector('#anasAiConversationSelect')?.options || [])]
     .some(option => option.textContent.includes('اشرح هامش الربح الإجمالي')), { timeout: 10000 });
   assert.equal(aiRequests.length, 2);
+  assert.equal(aiRequests[1].stream, true, 'a new thread must also use streaming for ordinary text chat');
   assert.deepEqual(aiRequests[1].history, [], 'a newly created thread must start with empty context');
 
   await page.locator('#anasAiConversationSelect').selectOption(firstConversationId);
