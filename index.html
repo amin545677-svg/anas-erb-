@@ -6171,7 +6171,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             if (!lastConfirmedInvoice) { alert('أكد الفاتورة أولًا. للطباعة لاحقًا بعد إغلاق النافذة، افتح سجل الفواتير واختر الفاتورة.'); return; }
             if (type === 'legalA4') return printLegalA4Invoice(lastConfirmedInvoice);
             const paper=type==='thermal80'?'80mm':'58mm';
-            if(window.ANASArabicEscPos&&window.ANASResilientStorage){printThermalReceiptWithEngine(lastConfirmedInvoice,paper);return;}
+            if(window.ANASArabicEscPos&&window.ANASResilientStorage)return printThermalReceiptWithEngine(lastConfirmedInvoice,paper);
             return printThermalReceipt(lastConfirmedInvoice);
         }
 
@@ -6186,7 +6186,9 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                         items:(Array.isArray(inv.items)?inv.items:[]).map(item=>({name:item.name,quantity:String(item.qty??0),unitPriceMinor:toMinor(item.price??0),
                             totalMinor:toMinor(item.total??anasCentsToCurrency(anasLineTotalCents(anasToQtyUnits(item.qty??0),anasToCents(item.price??0))))})),footer:store.footer||'شكراً لثقتكم'});
                     const result=await thermal.printDocument(doc,{printer:{paper},idempotencyKey:'ANAS-SALE-'+String(inv.id)+'-'+paper});
-                    if(result.status==='QUEUED_FOR_RETRY')alert('تم حفظ الوصل الحراري في قائمة الطباعة لإعادة المحاولة: '+result.queuedId);
+                    if(result.status==='QUEUED_FOR_RETRY')alert('تعذر الاتصال بالطابعة. تم حفظ الوصل في قائمة الطباعة لإعادة المحاولة: '+result.queuedId+' — السبب: '+(result.error||'غير محدد'));
+                    else if(result.status==='HANDED_OFF')alert('تم تحويل الوصل إلى تطبيق RawBT. تحقق من خروج الورقة فعلياً قبل تأكيد الطباعة؛ لن يُعاد إرسال الوصل تلقائياً لتجنب التكرار.');
+                    else if(result.status!=='PRINTED')alert('حالة الطباعة: '+String(result.status||'غير معروفة'));
                     return result;
                 }catch(error){alert('تعذرت الطباعة الحرارية: '+String(error?.message||error));return null;}
             }
@@ -6430,7 +6432,11 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
         }
 
         function reprintLastInvoice() {
-            if(AppData.invoices.length > 0) printThermalReceipt(AppData.invoices[0]);
+            if(AppData.invoices.length > 0) {
+                const inv=AppData.invoices[0],paper=AppData.storeConfig?.printerWidth||'58mm';
+                if(window.ANASArabicEscPos&&window.ANASResilientStorage)return printThermalReceiptWithEngine(inv,paper);
+                return printThermalReceipt(inv);
+            }
             else alert('لا توجد فواتير سابقة لإعادة طباعتها');
         }
 
@@ -8705,7 +8711,9 @@ function renderPurchasesTable() {
                 const actions = document.createElement('div');
                 actions.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
                 const thermal = document.createElement('button'); thermal.className='btn-pos-hasib'; thermal.style.cssText='padding:4px 10px;font-size:.78rem'; thermal.textContent='وصل';
-                thermal.addEventListener('click', () => printThermalReceipt(inv));
+                thermal.addEventListener('click', () => window.ANASArabicEscPos&&window.ANASResilientStorage
+                    ? printThermalReceiptWithEngine(inv,AppData.storeConfig?.printerWidth||'58mm')
+                    : printThermalReceipt(inv));
                 const edit = document.createElement('button'); edit.className='btn-pos-hasib'; edit.style.cssText='background:#b45309;padding:4px 10px;font-size:.78rem'; edit.textContent='✏️ تعديل';
                 edit.addEventListener('click', () => editSalesInvoice(inv.id));
                 const preview = document.createElement('button'); preview.className='btn-pos-hasib'; preview.style.cssText='background:#0f766e;padding:4px 10px;font-size:.78rem'; preview.textContent='👁️ عرض قبل الطباعة';
