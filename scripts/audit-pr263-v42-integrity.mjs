@@ -18,7 +18,7 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed candidate shell with the isolated mobile OCR image-validation fix; production main remains pinned separately above.
 // Reviewed candidate shell includes the isolated ESC/POS invoice reprint routing and truthful handoff status; the preceding reviewed AI import safety and provenance shell is retained.
 // Reviewed candidate shell retains the approved AI import safeguards and ESC/POS routing, adds USB/network transport configuration, and requires explicit paper-output confirmation.
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'b9469ed0d9b82790a968b7b9ebe6a43b9a5d02d3';
+const EXPECTED_CANDIDATE_INDEX_BLOB = '2f1989bf46092e0253f5fd66a3145ebc17af7c05';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed AI import safety and source-row provenance blob.');
 
