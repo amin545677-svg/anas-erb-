@@ -188,6 +188,7 @@ jobs:
           node tests/supplier_statement_ui_test.js
           node --test tests/cashbox_readonly_ledger_test.js
           node --test tests/user-rbac-policy.test.mjs
+          node --test tests/capital_ledger.test.js
       - name: Verify deployable Functions bundle matches canonical ledger modules
         run: |
           node scripts/verify-reverse-ledger-core-parity.mjs
