@@ -29,6 +29,15 @@ function requirePattern(file, pattern, label) {
 }
 
 const functionsIndex = requireText('functions/index.js', 'exports.executeSettlementAllocation', 'Callable is exported');
+requireText('functions/index.js', 'exports.postCapitalLedgerOperation', 'Capital ledger callable is exported');
+requirePattern('functions/index.js', /exports\.postCapitalLedgerOperation\s*=\s*onCall\(\{\s*\.\.\.CALLABLE_BASE_OPTIONS/, 'Capital ledger callable enforces App Check');
+const capitalService = requireText('functions/capital-ledger-service.js', 'db.runTransaction', 'Capital posting uses Firestore transaction');
+requireText('functions/capital-ledger-service.js', 'request.auth.uid', 'Capital posting requires Firebase Auth');
+requireText('functions/capital-ledger-service.js', 'request.app', 'Capital posting validates App Check context');
+requireText('functions/capital-ledger-service.js', 'authorizeFinancialScope', 'Capital posting checks trusted financial grant');
+requireText('functions/capital-ledger-service.js', 'capitalLedgerEntries', 'Capital journal entries are immutable server records');
+requireText('functions/capital-ledger-service.js', 'Cashbox balance and capital cash control account do not reconcile', 'Capital posting fails closed on cashbox/GL mismatch');
+requireText('functions/capital-ledger-service.js', 'Asset and period-close postings are blocked', 'Unintegrated asset and period-close sources remain blocked');
 requirePattern('functions/index.js', /CALLABLE_BASE_OPTIONS[\s\S]*?enforceAppCheck:\s*true/, 'Shared callable options enforce App Check');
 requirePattern('functions/index.js', /exports\.executeSettlementAllocation\s*=\s*onCall\(\{\s*\.\.\.CALLABLE_BASE_OPTIONS/, 'Settlement allocation uses shared callable options');
 const service = requireText('functions/settlement-allocation-service.js', 'db.runTransaction', 'Allocation uses Firestore transaction');
@@ -51,6 +60,7 @@ requirePattern('reverse-ledger/settlement-allocation-modal.js', /async function 
 if (/saveDB\s*\(/.test(modal)) throw new Error('Staging readiness contract failed: modal must not persist allocations through saveDB().');
 checks.push({ label: 'Allocation modal has no local saveDB posting', file: 'reverse-ledger/settlement-allocation-modal.js', ok: true });
 const deploy = requireText('.github/workflows/deploy-reverse-ledger-functions-staging.yml', 'functions:executeSettlementAllocation', 'Staging deployment allowlists allocation callable');
+requireText('.github/workflows/deploy-reverse-ledger-functions-staging.yml', 'functions:postCapitalLedgerOperation', 'Staging deployment allowlists capital ledger callable');
 requireText('.github/workflows/deploy-reverse-ledger-functions-staging.yml', 'anas-erp-staging-a25e1', 'Deployment targets isolated Staging project');
 const consoleDeploy = requireText('.github/workflows/deploy-reverse-ledger-console-staging.yml', 'FIREBASE_STAGING_WEB_API_KEY', 'Console deploy requires dedicated staging runtime configuration');
 const forbiddenBootstrapFallback = 'secrets.FIREBASE_STAGING_SERVICE_ACCOUNT || secrets.FIREBASE_STAGING_BOOTSTRAP_SERVICE_ACCOUNT';
@@ -70,6 +80,7 @@ const report = {
   ok: true,
   projectId: 'anas-erp-staging-a25e1',
   callable: 'executeSettlementAllocation',
+  capitalCallable: 'postCapitalLedgerOperation',
   checks: checks.length,
   passed: checks.filter(x => x.ok).length,
   failed: checks.filter(x => !x.ok).length,
