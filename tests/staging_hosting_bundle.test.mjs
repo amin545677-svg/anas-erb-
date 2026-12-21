@@ -21,6 +21,16 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
       }
     });
     const erp = await fs.readFile(path.join(outDir, 'erp/index.html'), 'utf8');
+    assert.ok(erp.includes('id="anasAiStopBtn"'),
+      'Staging AI Center must expose a dedicated stop-generation control');
+    assert.ok(erp.includes('window.__anasAiAbortController'),
+      'stop control must abort the active browser request');
+    assert.ok(erp.includes('activeInvoices=invoices.filter('),
+      'AI business context must exclude cancelled/reversed invoices from its gross active total');
+    assert.ok(erp.includes('activeInvoices:activeInvoices.length,cancelledInvoices:invoices.length-activeInvoices.length'),
+      'AI business context must disclose active and excluded invoice counts');
+    assert.ok(erp.includes('serverVerified:false') && erp.includes('storeScoped:false') && erp.includes('warehouseScoped:false'),
+      'AI business context must disclose its unverified local source and unscoped data boundary');
     const actualHeadClose = erp.indexOf('</head>');
     const actualBodyClose = erp.lastIndexOf('</body>');
     const safeCssLink = erp.lastIndexOf('<link rel="stylesheet" href="./anas-erp-ui-safe-enhancements.css">');
@@ -453,4 +463,51 @@ test('staging debt rollback preserves the monotonic local mutation sequence high
   const builder = await fs.readFile(new URL('../scripts/build-staging-hosting.mjs', import.meta.url), 'utf8');
   assert.match(builder, /debtRollbackSequenceHighWater/);
   assert.match(builder, /anasLocalMutationSequence = Math\.max\(Number\(AppData\.anasLocalMutationSequence\) \|\| 0, debtRollbackSequenceHighWater\)/);
+});
+
+
+test('Staging AI snapshot excludes known cancelled invoices and labels local scope honestly', async () => {
+  const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'anas-ai-snapshot-scope-'));
+  try {
+    await buildStagingHosting({
+      rootDir: path.resolve('.'),
+      outDir,
+      env: {
+        FIREBASE_STAGING_WEB_API_KEY: 'STAGING_PUBLIC_API_KEY',
+        FIREBASE_STAGING_WEB_APP_ID: '1:123456:web:staging'
+      }
+    });
+    const erp = await fs.readFile(path.join(outDir, 'erp/index.html'), 'utf8');
+    const start = erp.indexOf('function anasBuildBusinessSnapshot(){');
+    const end = erp.indexOf('function anasAiAppendMessage', start);
+    assert.ok(start >= 0 && end > start, 'built Staging snapshot builder must remain extractable');
+    const helper = erp.slice(start, end) + '\\nthis.buildSnapshot=anasBuildBusinessSnapshot;';
+    const sandbox = {
+      AppData: {
+        invoices: [
+          { total: 100, status: 'paid' },
+          { total: 50, status: 'cancelled' },
+          { total: 25, isCancelled: true },
+          { total: 75, status: 'reversed' }
+        ]
+      },
+      anasInventoryCostAggregateCents: () => ({ totalCentimes: 0, validRecords: 0, invalidRecords: 0 }),
+      anasPurchaseCentsToCurrency: value => value / 100,
+      anasPurchaseToCents: value => typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 100) : NaN,
+      anasPurchaseLineTotalForRecordCents: () => 0
+    };
+    vm.runInNewContext(helper, sandbox);
+    const snapshot = sandbox.buildSnapshot();
+    assert.equal(snapshot.totals.invoiceTotalsDZD, 100);
+    assert.equal(snapshot.counts.invoices, 4);
+    assert.equal(snapshot.counts.activeInvoices, 1);
+    assert.equal(snapshot.counts.cancelledInvoices, 3);
+    assert.equal(snapshot.source.serverVerified, false);
+    assert.equal(snapshot.source.lastServerSyncAt, null);
+    assert.equal(snapshot.scope.storeScoped, false);
+    assert.equal(snapshot.scope.warehouseScoped, false);
+    assert.match(snapshot.salesBasis, /not cash collected/);
+  } finally {
+    await fs.rm(outDir, { recursive: true, force: true });
+  }
 });

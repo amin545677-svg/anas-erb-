@@ -140,6 +140,28 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   await page.locator('#aiHubTabContent [data-ai-workspace-tab="assistant"]').click();
   await page.locator('#aiHubTabContent [data-ai-workspace-panel="assistant"]').waitFor({ state: 'visible' });
   await page.locator('#anasAiQuickAuthPanel').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#anasAiStopBtn').count(), 1,
+    'the AI assistant must expose a dedicated stop-generation button');
+  assert.equal(await page.locator('#anasAiStopBtn').isVisible(), false,
+    'the stop-generation button must remain hidden while no request is active');
+  await page.evaluate(() => {
+    window.__anasAiAbortController = { abort() { window.__anasAiAbortCalled = true; } };
+    window.__anasAiStopRequested = false;
+    document.getElementById('anasAiStopBtn').style.display = 'inline-flex';
+  });
+  await page.locator('#anasAiStopBtn').click();
+  const stopState = await page.evaluate(() => ({
+    requested: window.__anasAiStopRequested,
+    aborted: window.__anasAiAbortCalled === true
+  }));
+  assert.deepEqual(stopState, { requested: true, aborted: true },
+    'clicking Stop must abort the active request instead of merely hiding the loading state');
+  await page.evaluate(() => {
+    window.__anasAiAbortController = null;
+    window.__anasAiStopRequested = false;
+    window.__anasAiAbortCalled = false;
+    document.getElementById('anasAiStopBtn').style.display = 'none';
+  });
   assert.equal(await page.locator('#anasAiQuickEmail').isVisible(), true,
     'the assistant must expose an inline email field when Firebase has no session');
   assert.equal(await page.locator('#anasAiQuickPassword').getAttribute('type'), 'password',

@@ -358,4 +358,8 @@ test('Staging AI streams standard text chat and keeps web research opt-in', () =
     'Staging build must use the isolated AI Worker hostname');
   assert.ok(stagingBuilder.includes("saved.replace(") && stagingBuilder.includes("productionAiWorkerHost") && stagingBuilder.includes("stagingAiWorkerHost"),
     'Staging build must migrate the previous saved production Worker URL to the isolated Worker');
+  assert.ok(stagingBuilder.includes("anasAiStopBtn") && stagingBuilder.includes("window.__anasAiAbortController"),
+    'Staging AI Center must expose a real stop-generation action wired to AbortController');
+  assert.ok(stagingBuilder.includes("activeInvoices=invoices.filter(") && stagingBuilder.includes("serverVerified:false"),
+    'Staging AI context must exclude known cancelled invoices and disclose its unverified local source');
 });
