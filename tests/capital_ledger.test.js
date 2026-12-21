@@ -94,8 +94,8 @@ test('rejects unknown operation and account types', () => {
 });
 
 test('rejects malformed dates and non-DZD currency', () => {
-  assert.throws(() => plan({ effectiveDate: '2026-02-30' }), error => error.code === 'INVALID_EFFECTIVE_DATE');
-  assert.throws(() => plan({ currency: 'EUR' }), error => error.code === 'UNSUPPORTED_CAPITAL_CURRENCY');
+  assert.throws(() => plan({ operationType: 'cash_contribution', sourceAccount: 'cash', effectiveDate: '2026-02-30' }), error => error.code === 'INVALID_EFFECTIVE_DATE');
+  assert.throws(() => plan({ operationType: 'cash_contribution', sourceAccount: 'cash', currency: 'EUR' }), error => error.code === 'UNSUPPORTED_CAPITAL_CURRENCY');
 });
 
 test('requires tenant, owner, operation ID and date', () => {
