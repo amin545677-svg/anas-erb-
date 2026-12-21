@@ -60,12 +60,12 @@ function createQueue({storage,send,now=()=>new Date().toISOString()}={}){
     item.attempts++;
     try{
      const sent=await send(un64(item.payloadBase64),item.metadata);
-     if(sent&&sent.status==="RAWBT_HANDOFF_REQUESTED"){
-      item.status="HANDED_OFF";item.handedOffAt=now();await saveQueue(storage,q);
-      return{id:item.id,status:item.status,confirmationRequired:true};
+     if(sent&&sent.status==="PRINT_CONFIRMED"){
+      item.status="PRINTED";item.printedAt=now();await saveQueue(storage,q);
+      return{id:item.id,status:item.status};
      }
-     item.status="PRINTED";item.printedAt=now();await saveQueue(storage,q);
-     return{id:item.id,status:item.status};
+     item.status="HANDED_OFF";item.handedOffAt=now();item.transportResult=sent?.status||"SUBMITTED_TO_TRANSPORT";await saveQueue(storage,q);
+     return{id:item.id,status:item.status,confirmationRequired:true,transportResult:item.transportResult};
     }catch(error){
      item.status="PENDING";item.lastError=String(error?.message||error);await saveQueue(storage,q);throw error;
     }
