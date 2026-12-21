@@ -352,6 +352,6 @@ test('streaming AI message factory declares and returns one mutable content node
 test('Staging AI streams standard text chat and keeps web research opt-in', () => {
   assert.ok(stagingBuilder.includes("payload.stream=!webSearch&&outputFormat==='text';"),
     'ordinary text chat must use the already-supported SSE transport; web research and workbooks remain non-streaming');
-  assert.ok(stagingBuilder.includes("'<input id=\\"anasAiWebSearch\\" type=\\"checkbox\\">'"),
+  assert.ok(stagingBuilder.includes("'<input id=\"anasAiWebSearch\" type=\"checkbox\">'"),
     'web search must remain an explicit opt-in rather than consuming web-search calls by default');
 });
