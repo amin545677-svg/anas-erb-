@@ -473,7 +473,7 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
         status: 200,
         headers: { 'access-control-allow-origin': '*' },
         contentType: 'text/event-stream; charset=utf-8',
-        body: 'data: ' + JSON.stringify({ delta: syntheticText }) + '\\n\\ndata: [DONE]\\n\\n'
+        body: 'data: ' + JSON.stringify({ delta: syntheticText }) + '\n\ndata: [DONE]\n\n'
       });
       return;
     }
