@@ -9,6 +9,15 @@ const v42Source = readFileSync(new URL("../index.html", import.meta.url), "utf8"
 const reverseLedgerSource = readFileSync(new URL("../reverse-ledger/reverse-ledger.js", import.meta.url), "utf8");
 const auditTrailHelperSource = extractFunction("anasAppendAuditTrailEvent", "event");
 const activeInvoiceEligibilitySource = extractFunction("anasIsCollectibleSalesInvoice", "invoice, customerId");
+const durableSaleHelpers = [
+  extractFunction("anasDecimalToScaledInteger", "value, decimalPlaces"),
+  extractFunction("anasToCents", "value"),
+  extractFunction("anasCentsToCurrency", "cents"),
+  extractFunction("anasToQtyUnits", "value"),
+  extractFunction("anasQtyFromUnits", "units"),
+  extractFunction("anasLineTotalCents", "qtyUnits, priceCents"),
+  extractFunction("anasGetPosCartDiscountCents", "")
+].join("\n");
 
 function extractFunction(name, signature) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -58,7 +67,7 @@ function fixedDateContext() {
 }
 
 /**
- * Test-only transactional hook around the actual V42 saveDB call.
+ * Test-only transactional hook around the active durable V42 sale and saveDB path.
  * The hook captures the real just-created invoice or cash movement, persists
  * its opId marker with AppData, and promotes PREPARED only after storage accepts.
  * A false save result is followed by V42's own rollback and then queue abort.
@@ -71,12 +80,14 @@ async function runV42WithCapture({ kind, initial, paid, amount, failSave = false
   const alerts = [];
   const elements = {
     hasibCustomerSelect: { value: "cust_1" },
-    hasibPaidAmount: { value: String(paid ?? 1000) }
+    hasibPaidAmount: { value: String(paid ?? 1000) },
+    hasibPaymentChannel: { value: "cash" }
   };
   const context = {
     AppData: structuredClone(initial),
     posCart: [{ id: "item_a", name: "صنف اختبار", qty: 2, price: 500 }],
     lastConfirmedInvoice: null,
+    hasibPaymentInFlight: false,
     Date: FixedDate, Math: fixedMath,
     Number, String, Set, Map, Array, Object, JSON,
     document: { getElementById: id => elements[id] || null },
@@ -155,9 +166,13 @@ async function runV42WithCapture({ kind, initial, paid, amount, failSave = false
 
   vm.createContext(context);
   const fn = kind === "sale"
-    ? extractFunction("confirmHasibPayment", "")
+    ? extractFunction("confirmHasibPaymentDurable", "")
     : extractFunction("collectCustDebt", "cId");
-  vm.runInContext([reverseLedgerSource, auditTrailHelperSource, activeInvoiceEligibilitySource, extractFunction("anasDecimalToScaledInteger", "value, decimalPlaces"), extractFunction("anasToCents", "value"), extractFunction("anasToQtyUnits", "value"), extractFunction("anasCentsToCurrency", "cents"), extractFunction("anasQtyFromUnits", "units"), "const ANAS_QTY_SCALE = 1000000;", fn, kind === "sale" ? "globalThis.__run = confirmHasibPayment;" : "globalThis.__run = collectCustDebt;"].join("\n"), context);
+  vm.runInContext([
+    reverseLedgerSource, auditTrailHelperSource, activeInvoiceEligibilitySource,
+    durableSaleHelpers, "const ANAS_QTY_SCALE = 1000000;", fn,
+    kind === "sale" ? "globalThis.__run = confirmHasibPaymentDurable;" : "globalThis.__run = collectCustDebt;"
+  ].join("\n"), context);
 
   let threw = false;
   try {
