@@ -6183,9 +6183,44 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
         function printLastConfirmedInvoice(type) {
             if (!lastConfirmedInvoice) { alert('أكد الفاتورة أولًا. للطباعة لاحقًا بعد إغلاق النافذة، افتح سجل الفواتير واختر الفاتورة.'); return; }
             if (type === 'legalA4') return printLegalA4Invoice(lastConfirmedInvoice);
-            const paper=type==='thermal80'?'80mm':'58mm';
-            if(window.ANASArabicEscPos&&window.ANASResilientStorage)return printThermalReceiptWithEngine(lastConfirmedInvoice,paper);
-            return printThermalReceipt(lastConfirmedInvoice);
+
+            const invoice = lastConfirmedInvoice;
+            const paper = type === 'thermal80' ? '80mm' : '58mm';
+            const thermal = window.ANASArabicEscPos;
+            if (!thermal || !window.ANASResilientStorage ||
+                typeof thermal.printDocument !== 'function') {
+                return printThermalReceipt(invoice);
+            }
+
+            const store = AppData.storeConfig || {};
+            const printerSettings = typeof thermal.getSettings === 'function' ? thermal.getSettings() : {};
+            const transport = String(store.printerTransport || printerSettings.transport || 'auto').toLowerCase();
+            const networkUrl = String(store.printerGatewayUrl || printerSettings.networkUrl || '').trim();
+
+            // Explicit transports must be allowed to prompt for first-time pairing.
+            // In auto mode, use ESC/POS only when a usable printer/bridge is actually present.
+            if (transport !== 'auto' || networkUrl) {
+                return printThermalReceiptWithEngine(invoice, paper);
+            }
+            if (typeof thermal.isPhysicalPrinterConnected !== 'function') {
+                return printThermalReceipt(invoice);
+            }
+
+            const route = connected => connected === true
+                ? printThermalReceiptWithEngine(invoice, paper)
+                : printThermalReceipt(invoice);
+            try {
+                const connection = thermal.isPhysicalPrinterConnected();
+                return connection && typeof connection.then === 'function'
+                    ? connection.then(route).catch(error => {
+                        console.warn('Printer discovery failed; using system print dialog:', error);
+                        return printThermalReceipt(invoice);
+                    })
+                    : route(connection);
+            } catch (error) {
+                console.warn('Printer discovery failed; using system print dialog:', error);
+                return printThermalReceipt(invoice);
+            }
         }
 
         async function printThermalReceiptWithEngine(inv,paper='58mm') {
