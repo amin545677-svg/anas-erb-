@@ -30,3 +30,5 @@ test("successful adapter submission is not falsely marked printed until paper is
 test("thermal router does not require a previously paired device before first-time transport discovery",()=>{const source=readFileSync(new URL("../printing/arabic-escpos-engine.js",import.meta.url),"utf8");assert.match(source,/Never gate discovery behind a pre-existing paired-device check/);});
 
 test("thermal invoice flow offers operating-system print dialog as a universal installed-printer fallback",()=>{const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");assert.match(html,/value="system">طباعة النظام/);assert.match(html,/configuredStore\.printerTransport==="system"\)\{printThermalReceipt\(inv\)/);});
+
+test("each explicit invoice print attempt gets a distinct idempotency key so reprints are not suppressed",()=>{const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");assert.match(html,/attemptSuffix=Date\.now\(\)\.toString\(36\)/);assert.match(html,/idempotencyKey:'ANAS-SALE-'\+String\(inv\.id\)\+'-'\+paper\+'-'\+attemptSuffix/);});
