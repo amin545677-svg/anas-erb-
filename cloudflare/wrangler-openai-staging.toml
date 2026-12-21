@@ -2,6 +2,7 @@ name = "anas-erp-openai-ai-staging"
 main = "worker_openai_ai.js"
 compatibility_date = "2026-10-22"
 workers_dev = true
+preview_urls = false
 
 [vars]
 OPENAI_MODEL = "gpt-4.1-mini"

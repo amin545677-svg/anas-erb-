@@ -88,9 +88,17 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           const worker = 'https://anas-erp-openai-ai-staging.amin545677.workers.dev';
-          const health = await fetch(worker + '/health');
-          if (!health.ok) throw new Error('Staging AI Worker health endpoint returned HTTP ' + health.status);
-          const data = await health.json();
+          let data = null;
+          let lastStatus = 0;
+          for (let attempt = 0; attempt < 15; attempt++) {
+            try {
+              const health = await fetch(worker + '/health');
+              lastStatus = health.status;
+              if (health.ok) { data = await health.json(); break; }
+            } catch {}
+            await new Promise(resolve => setTimeout(resolve, 2000));
+          }
+          if (!data) throw new Error('Staging AI Worker health did not become available after deployment propagation; last HTTP status: ' + lastStatus);
           if (data.ok !== true || data.service !== 'anas-erp-openai-ai-staging' || data.configured !== true || data.rateLimitConfigured !== true) {
             throw new Error('Staging AI Worker health/configuration contract failed.');
           }
