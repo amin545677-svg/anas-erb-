@@ -97,7 +97,12 @@ test("client users receive permission-denied for every root and nested reverse-l
     ["reverseLedgerOperations", "REV-OP-00000001"],
     ["reverseLedgerApprovals", "REV-APP-00000001"],
     ["reverseLedgerState", uid],
-    ["reverseLedgerEntries", "REV-ENTRY-00000001"]
+    ["reverseLedgerEntries", "REV-ENTRY-00000001"],
+    ["capitalLedgerGrants", uid],
+    ["capitalLedgerPeriods", "CAP-FY-2026"],
+    ["capitalLedgerOperations", "CAP-OP-00000001"],
+    ["capitalLedgerEntries", "CAP-ENTRY-00000001"],
+    ["capitalLedgerAccounts", "TENANT-A_3000"]
   ];
   for (const [collection, id] of rootCollections) {
     const ref = doc(db, collection, id);
@@ -110,7 +115,12 @@ test("client users receive permission-denied for every root and nested reverse-l
     ["financialPeriods", "period-1"],
     ["reverseLedgerOperations", "operation-1"],
     ["reverseLedgerState", "state-1"],
-    ["reverseLedgerEntries", "entry-1"]
+    ["reverseLedgerEntries", "entry-1"],
+    ["capitalLedgerGrants", "grant-1"],
+    ["capitalLedgerPeriods", "period-1"],
+    ["capitalLedgerOperations", "operation-1"],
+    ["capitalLedgerEntries", "entry-1"],
+    ["capitalLedgerAccounts", "account-1"]
   ];
   for (const [collection, id] of nestedCollections) {
     const ref = doc(db, "users", uid, collection, id);

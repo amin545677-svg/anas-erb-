@@ -39,6 +39,12 @@ service cloud.firestore {
     match /reverseLedgerEntries/{entryId} {
       allow read, write: if false;
     }
+    // Capital ledger control plane and immutable journal are server-only.
+    match /capitalLedgerGrants/{uid} { allow read, write: if false; }
+    match /capitalLedgerPeriods/{periodId} { allow read, write: if false; }
+    match /capitalLedgerOperations/{operationId} { allow read, write: if false; }
+    match /capitalLedgerEntries/{entryId} { allow read, write: if false; }
+    match /capitalLedgerAccounts/{accountId} { allow read, write: if false; }
 
     // Keep legacy nested control-plane paths closed as well.
     match /users/{uid}/reverseLedgerGrants/{grantId} {
@@ -56,5 +62,10 @@ service cloud.firestore {
     match /users/{uid}/reverseLedgerEntries/{entryId} {
       allow read, write: if false;
     }
+    match /users/{uid}/capitalLedgerGrants/{grantId} { allow read, write: if false; }
+    match /users/{uid}/capitalLedgerPeriods/{periodId} { allow read, write: if false; }
+    match /users/{uid}/capitalLedgerOperations/{operationId} { allow read, write: if false; }
+    match /users/{uid}/capitalLedgerEntries/{entryId} { allow read, write: if false; }
+    match /users/{uid}/capitalLedgerAccounts/{accountId} { allow read, write: if false; }
   }
 }

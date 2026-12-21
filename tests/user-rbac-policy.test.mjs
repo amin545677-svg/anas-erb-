@@ -56,3 +56,11 @@ test("prevents self disable", () => {
 test("does not infer tenant-wide access from an empty store list", () => {
   assert.equal(decide({ resource: { tenantId: "tenant-a", storeId: "store-a" }, membership: { ...membership, storeIds: [] } }).reason, "store_scope_denied");
 });
+
+test("capital permissions are recognized and remain individually enforced", () => {
+  const capitalMembership = { ...membership, permissions: ["capital.read", "capital.contribute"] };
+  assert.equal(authorizeUserOperation({ auth, membership: capitalMembership, action: "capital.read" }).allowed, true);
+  assert.equal(authorizeUserOperation({ auth, membership: capitalMembership, action: "capital.contribute" }).allowed, true);
+  assert.equal(authorizeUserOperation({ auth, membership: capitalMembership, action: "capital.withdraw" }).reason, "permission_denied");
+  assert.equal(authorizeUserOperation({ auth, membership: capitalMembership, action: "capital.close_period" }).reason, "permission_denied");
+});
