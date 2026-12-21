@@ -16,7 +16,8 @@ function createHarness(seed = {}) {
         async getAll(...refs) {
           return refs.map(ref => {
             const value = records.get(ref.path);
-            return { exists: value !== undefined, data: () => value === undefined ? undefined : structuredClone(value) };
+            return { exists: value !== undefined, data: () => value === undefined ? undefined : structuredClone(value),
+              get: key => value === undefined ? undefined : value[key] };
           });
         },
         create(ref, data) { writes.push({ kind: 'create', path: ref.path, data: structuredClone(data) }); },
@@ -43,19 +44,16 @@ function createHarness(seed = {}) {
   return { records, invoke, handler };
 }
 function seedBase({ permissions = ['capital.contribute'], cashDebit = 100000, cashCredit = 0,
-  capitalDebit = 0, capitalCredit = 500000, resultDebit = 0, resultCredit = 0 } = {}) {
+  capitalDebit = 0, capitalCredit = 500000 } = {}) {
   const tenantId = 'TENANT-A', id = suffix => tenantId + '__' + suffix;
+  const snapshot = { caisseBalance: Number(((cashDebit - cashCredit) / 100).toFixed(2)), cashMovements: [] };
   return {
     'reverseLedgerGrants/owner-1': { uid: 'owner-1', tenantId, status: 'ACTIVE', schemaVersion: 1, permissions, storeIds: [] },
+    'users/owner-1/snapshots/latest': { payload: JSON.stringify(snapshot) },
     ['capitalLedgerPeriods/' + id('FY-2026')]: { tenantId, periodId: 'FY-2026', status: 'OPEN' },
     ['capitalLedgerAccounts/' + id('1010')]: { tenantId, accountCode: '1010', currency: 'DZD', normalBalance: 'DEBIT', debitCents: cashDebit, creditCents: cashCredit },
-    ['capitalLedgerAccounts/' + id('1020')]: { tenantId, accountCode: '1020', currency: 'DZD', normalBalance: 'DEBIT', debitCents: 0, creditCents: 0 },
-    ['capitalLedgerAccounts/' + id('1300')]: { tenantId, accountCode: '1300', currency: 'DZD', normalBalance: 'DEBIT', debitCents: 0, creditCents: 0 },
-    ['capitalLedgerAccounts/' + id('1500')]: { tenantId, accountCode: '1500', currency: 'DZD', normalBalance: 'DEBIT', debitCents: 0, creditCents: 0 },
     ['capitalLedgerAccounts/' + id('3000')]: { tenantId, accountCode: '3000', currency: 'DZD', normalBalance: 'CREDIT', debitCents: capitalDebit, creditCents: capitalCredit },
-    ['capitalLedgerAccounts/' + id('3100')]: { tenantId, accountCode: '3100', currency: 'DZD', normalBalance: 'DEBIT', debitCents: 0, creditCents: 0 },
-    ['capitalLedgerAccounts/' + id('3200')]: { tenantId, accountCode: '3200', currency: 'DZD', normalBalance: 'CREDIT', debitCents: 0, creditCents: 0 },
-    ['capitalLedgerAccounts/' + id('3300')]: { tenantId, accountCode: '3300', currency: 'DZD', normalBalance: 'CREDIT', debitCents: resultDebit, creditCents: resultCredit }
+    ['capitalLedgerAccounts/' + id('3100')]: { tenantId, accountCode: '3100', currency: 'DZD', normalBalance: 'DEBIT', debitCents: 0, creditCents: 0 }
   };
 }
 const baseRequest = overrides => ({
@@ -64,7 +62,7 @@ const baseRequest = overrides => ({
   reason: 'Owner contribution', ...overrides
 });
 
-test('posts balanced cash contribution atomically and returns stable idempotent replay', async () => {
+test('posts cash contribution atomically to balanced journal and existing cashbox snapshot', async () => {
   const h = createHarness(seedBase());
   const first = await h.invoke(baseRequest());
   assert.equal(first.status, 'POSTED');
@@ -72,6 +70,11 @@ test('posts balanced cash contribution atomically and returns stable idempotent 
   assert.equal(h.records.get('capitalLedgerAccounts/TENANT-A__1010').debitCents, 102500);
   assert.equal(h.records.get('capitalLedgerAccounts/TENANT-A__3000').creditCents, 502500);
   assert.equal(h.records.get('capitalLedgerEntries/TENANT-A__CAP-OP-00000001__0').amountCents, 2500);
+  const snapshot = JSON.parse(h.records.get('users/owner-1/snapshots/latest').payload);
+  assert.equal(snapshot.caisseBalance, 1025);
+  assert.equal(snapshot.cashMovements[0].type, 'add');
+  assert.equal(snapshot.cashMovements[0].referenceType, 'manual_adjustment');
+  assert.equal(snapshot.cashMovements[0].capitalOperationId, 'CAP-OP-00000001');
   assert.deepEqual(await h.invoke(baseRequest()), first);
 });
 
@@ -94,16 +97,33 @@ test('denies client-supplied tenant or owner identity', async () => {
   await assert.rejects(() => h.invoke(baseRequest({ ownerUid: 'someone-else' })), e => e.code === 'permission-denied');
 });
 
-test('rejects insufficient cash for owner withdrawal without changing ledger documents', async () => {
+test('rejects insufficient cash without changing the snapshot or account balances', async () => {
   const h = createHarness(seedBase({ permissions: ['capital.withdraw'], cashDebit: 100, cashCredit: 0 }));
+  const before = h.records.get('users/owner-1/snapshots/latest').payload;
   await assert.rejects(() => h.invoke(baseRequest({ operationType: 'owner_withdrawal', sourceAccount: 'cash', amountCents: 101 })), e => e.code === 'failed-precondition');
   assert.equal(h.records.get('capitalLedgerAccounts/TENANT-A__1010').debitCents, 100);
+  assert.equal(h.records.get('users/owner-1/snapshots/latest').payload, before);
 });
 
-test('rejects capital reduction above the trusted capital account balance', async () => {
+test('rejects capital reduction above the trusted capital balance', async () => {
   const h = createHarness(seedBase({ permissions: ['capital.reduce'], capitalDebit: 0, capitalCredit: 500 }));
   await assert.rejects(() => h.invoke(baseRequest({ operationType: 'capital_reduction', destinationAccount: 'cash', amountCents: 501 })), e => e.code === 'failed-precondition');
   assert.equal(h.records.get('capitalLedgerAccounts/TENANT-A__3000').creditCents, 500);
+});
+
+test('blocks bank, asset and period-close posting until their subledgers are integrated', async () => {
+  const h = createHarness(seedBase({ permissions: ['capital.contribute','capital.close_period'] }));
+  await assert.rejects(() => h.invoke(baseRequest({ sourceAccount: 'bank' })), e => e.code === 'failed-precondition');
+  await assert.rejects(() => h.invoke(baseRequest({ operationType: 'asset_contribution', assetType: 'inventory' })), e => e.code === 'failed-precondition');
+  const close = baseRequest({ operationType: 'close_profit' }); delete close.amountCents;
+  await assert.rejects(() => h.invoke(close), e => e.code === 'failed-precondition');
+});
+
+test('requires the GL cash account to reconcile with the authoritative cashbox balance', async () => {
+  const seed = seedBase();
+  seed['users/owner-1/snapshots/latest'].payload = JSON.stringify({ caisseBalance: 999, cashMovements: [] });
+  const h = createHarness(seed);
+  await assert.rejects(() => h.invoke(baseRequest()), e => e.code === 'failed-precondition');
 });
 
 test('requires a provisioned chart account and never fabricates opening balances', async () => {
@@ -117,17 +137,6 @@ test('rejects closed financial periods', async () => {
   const seed = seedBase(); seed['capitalLedgerPeriods/TENANT-A__FY-2026'].status = 'CLOSED';
   const h = createHarness(seed);
   await assert.rejects(() => h.invoke(baseRequest()), e => e.code === 'failed-precondition');
-});
-
-test('period close derives profit from trusted current-year result and closes period', async () => {
-  const h = createHarness(seedBase({ permissions: ['capital.close_period'], resultDebit: 100, resultCredit: 900 }));
-  const request = baseRequest({ operationType: 'close_profit' }); delete request.amountCents;
-  const result = await h.invoke(request);
-  assert.equal(result.amountCents, 800);
-  assert.equal(h.records.get('capitalLedgerAccounts/TENANT-A__3300').debitCents, 900);
-  assert.equal(h.records.get('capitalLedgerAccounts/TENANT-A__3300').creditCents, 900);
-  assert.equal(h.records.get('capitalLedgerAccounts/TENANT-A__3200').creditCents, 800);
-  assert.equal(h.records.get('capitalLedgerPeriods/TENANT-A__FY-2026').status, 'CLOSED');
 });
 
 test('requires App Check and authenticated Firebase identity', async () => {

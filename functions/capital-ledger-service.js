@@ -40,15 +40,13 @@ function normalizeCapitalRequest(input) {
   });
 }
 function requiredAccountCodes(request) {
-  if (request.operationType === 'cash_contribution') return [request.sourceAccount === 'cash' ? ACCOUNT.CASH : ACCOUNT.BANK, ACCOUNT.OWNER_CAPITAL];
-  if (request.operationType === 'asset_contribution') return [request.assetType === 'inventory' ? ACCOUNT.INVENTORY : ACCOUNT.FIXED_ASSETS, ACCOUNT.OWNER_CAPITAL];
-  if (request.operationType === 'owner_withdrawal') return [ACCOUNT.OWNER_WITHDRAWALS, request.sourceAccount === 'cash' ? ACCOUNT.CASH : ACCOUNT.BANK];
-  if (request.operationType === 'capital_reduction') return [ACCOUNT.OWNER_CAPITAL, request.destinationAccount === 'cash' ? ACCOUNT.CASH : ACCOUNT.BANK];
-  if (request.operationType === 'close_profit' || request.operationType === 'close_loss') return [ACCOUNT.CURRENT_YEAR_RESULT, ACCOUNT.RETAINED_EARNINGS];
-  fail('invalid-argument', 'Unsupported capital operation.');
+  if (request.operationType === 'cash_contribution') return [ACCOUNT.CASH, ACCOUNT.OWNER_CAPITAL];
+  if (request.operationType === 'owner_withdrawal') return [ACCOUNT.OWNER_WITHDRAWALS, ACCOUNT.CASH];
+  if (request.operationType === 'capital_reduction') return [ACCOUNT.OWNER_CAPITAL, ACCOUNT.CASH];
+  fail('failed-precondition', 'This capital operation is not enabled until its operational subledger is integrated and reconciled.');
 }
 function expectedNormalBalance(code) {
-  return [ACCOUNT.CASH, ACCOUNT.BANK, ACCOUNT.INVENTORY, ACCOUNT.FIXED_ASSETS, ACCOUNT.OWNER_WITHDRAWALS].includes(code) ? 'DEBIT' : 'CREDIT';
+  return [ACCOUNT.CASH, ACCOUNT.OWNER_WITHDRAWALS].includes(code) ? 'DEBIT' : 'CREDIT';
 }
 function safeCounter(value, label) {
   if (!Number.isSafeInteger(value) || value < 0) fail('failed-precondition', label + ' is missing or malformed.');
@@ -62,6 +60,13 @@ function safeAdd(a, b, label) {
 function documentId(tenantId, suffix) {
   if (typeof tenantId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(tenantId)) fail('failed-precondition', 'Trusted tenant ID is malformed.');
   return tenantId + '__' + suffix;
+}
+function currencyToCents(value, label) {
+  const match = String(value ?? '0').trim().match(/^(0|[1-9][0-9]*)(?:\.([0-9]{1,2}))?$/);
+  if (!match) fail('failed-precondition', label + ' is not a valid non-negative DZD amount.');
+  const cents = BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0'));
+  if (cents > BigInt(Number.MAX_SAFE_INTEGER)) fail('failed-precondition', label + ' exceeds the safe range.');
+  return Number(cents);
 }
 
 function createCapitalLedgerHandler({ db, getUser, FieldValue, HttpsError }) {
@@ -84,7 +89,19 @@ function createCapitalLedgerHandler({ db, getUser, FieldValue, HttpsError }) {
     catch (_) { throw new HttpsError('permission-denied', 'Firebase account is unavailable.'); }
     if (!authUser || authUser.disabled) throw new HttpsError('permission-denied', 'Firebase account is disabled or unavailable.');
 
+    // Only cash movements are enabled until bank, inventory/fixed-asset and
+    // income-statement subledgers have explicit atomic integration contracts.
+    if ((normalized.operationType === 'cash_contribution' && normalized.sourceAccount !== 'cash') ||
+        (normalized.operationType === 'owner_withdrawal' && normalized.sourceAccount !== 'cash') ||
+        (normalized.operationType === 'capital_reduction' && normalized.destinationAccount !== 'cash')) {
+      throw new HttpsError('failed-precondition', 'Bank movements are blocked until the bank subledger is integrated.');
+    }
+    if (['asset_contribution','close_profit','close_loss'].includes(normalized.operationType)) {
+      throw new HttpsError('failed-precondition', 'Asset and period-close postings are blocked until their source subledgers are integrated and reconciled.');
+    }
+
     const grantRef = db.collection('reverseLedgerGrants').doc(uid);
+    const snapshotRef = db.collection('users').doc(uid).collection('snapshots').doc('latest');
     const intentHash = crypto.createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
     try {
       return await db.runTransaction(async transaction => {
@@ -92,10 +109,8 @@ function createCapitalLedgerHandler({ db, getUser, FieldValue, HttpsError }) {
         if (!grantSnap.exists) fail('permission-denied', 'No trusted financial authorization grant exists.');
         const grant = grantSnap.data();
         const tenantId = requiredText(grant.tenantId, 'trusted tenantId', 128);
-        const action = normalized.operationType === 'cash_contribution' || normalized.operationType === 'asset_contribution'
-          ? 'capital.contribute'
-          : normalized.operationType === 'owner_withdrawal' ? 'capital.withdraw'
-            : normalized.operationType === 'capital_reduction' ? 'capital.reduce' : 'capital.close_period';
+        const action = normalized.operationType === 'cash_contribution' ? 'capital.contribute' :
+          normalized.operationType === 'owner_withdrawal' ? 'capital.withdraw' : 'capital.reduce';
         try { authorizeFinancialScope({ uid, grant, action, resource: { tenantId }, state: {} }); }
         catch (error) { fail('permission-denied', String(error.message || 'Capital permission denied.')); }
 
@@ -113,12 +128,25 @@ function createCapitalLedgerHandler({ db, getUser, FieldValue, HttpsError }) {
         const periodRef = db.collection('capitalLedgerPeriods').doc(documentId(tenantId, normalized.periodId));
         const codes = requiredAccountCodes(normalized);
         const accountRefs = codes.map(code => db.collection('capitalLedgerAccounts').doc(documentId(tenantId, code)));
-        const [periodSnap, ...accountSnaps] = await transaction.getAll(periodRef, ...accountRefs);
+        const [periodSnap, ...accountAndSnapshot] = await transaction.getAll(periodRef, ...accountRefs, snapshotRef);
+        const accountSnaps = accountAndSnapshot.slice(0, accountRefs.length);
+        const snapshotSnap = accountAndSnapshot[accountRefs.length];
         if (!periodSnap.exists) fail('failed-precondition', 'The tenant financial period is not configured.');
         const period = periodSnap.data();
         if (period.tenantId !== tenantId || period.periodId !== normalized.periodId || period.status !== 'OPEN') {
           fail('failed-precondition', 'The tenant financial period is not OPEN or its identity is inconsistent.');
         }
+        if (!snapshotSnap || !snapshotSnap.exists || typeof snapshotSnap.get('payload') !== 'string') {
+          fail('failed-precondition', 'A valid owner cloud snapshot is required for cash-integrated capital posting.');
+        }
+        const snapshotPayload = snapshotSnap.get('payload');
+        if (Buffer.byteLength(snapshotPayload, 'utf8') > 700 * 1024) fail('resource-exhausted', 'Cloud snapshot exceeds the 700 KiB transaction safety limit.');
+        let state;
+        try { state = JSON.parse(snapshotPayload); } catch (_) { fail('failed-precondition', 'Cloud snapshot payload is not valid JSON.'); }
+        if (!state || typeof state !== 'object' || Array.isArray(state) || !Array.isArray(state.cashMovements)) {
+          fail('failed-precondition', 'Cloud snapshot is missing a valid cash movement ledger.');
+        }
+        const snapshotCashCents = currencyToCents(state.caisseBalance, 'Cloud cash balance');
 
         const accountByCode = new Map();
         for (let index = 0; index < codes.length; index++) {
@@ -133,27 +161,19 @@ function createCapitalLedgerHandler({ db, getUser, FieldValue, HttpsError }) {
             debitCents: safeCounter(account.debitCents, 'Account ' + code + ' debitCents'),
             creditCents: safeCounter(account.creditCents, 'Account ' + code + ' creditCents') });
         }
-
-        let amountCents = normalized.amountCents;
-        if (normalized.operationType === 'close_profit' || normalized.operationType === 'close_loss') {
-          const resultAccount = accountByCode.get(ACCOUNT.CURRENT_YEAR_RESULT);
-          const profit = resultAccount.creditCents - resultAccount.debitCents;
-          const loss = resultAccount.debitCents - resultAccount.creditCents;
-          amountCents = normalized.operationType === 'close_profit' ? profit : loss;
-          if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
-            fail('failed-precondition', 'Current-year result does not contain the requested profit or loss balance.');
-          }
+        const cashAccount = accountByCode.get(ACCOUNT.CASH);
+        const ledgerCashCents = cashAccount.debitCents - cashAccount.creditCents;
+        if (!Number.isSafeInteger(ledgerCashCents) || ledgerCashCents < 0 || ledgerCashCents !== snapshotCashCents) {
+          fail('failed-precondition', 'Cashbox balance and capital cash control account do not reconcile; posting is blocked.');
         }
 
-        let plan;
-        try {
-          plan = createCapitalJournalPlan({ operationId: normalized.operationId, tenantId, ownerUid: uid,
-            operationType: normalized.operationType, effectiveDate: normalized.effectiveDate,
-            amountCents, currency: 'DZD', sourceAccount: normalized.sourceAccount,
-            destinationAccount: normalized.destinationAccount, assetType: normalized.assetType,
-            reference: normalized.reference, memo: normalized.memo || normalized.reason });
-        } catch (error) { fail('invalid-argument', String(error.message || error)); }
-
+        const plan = createCapitalJournalPlan({
+          operationId: normalized.operationId, tenantId, ownerUid: uid,
+          operationType: normalized.operationType, effectiveDate: normalized.effectiveDate,
+          amountCents: normalized.amountCents, currency: 'DZD',
+          sourceAccount: normalized.sourceAccount, destinationAccount: normalized.destinationAccount,
+          reference: normalized.reference, memo: normalized.memo || normalized.reason
+        });
         const nextBalances = new Map();
         for (const entry of plan.lines) {
           const current = accountByCode.get(entry.accountCode);
@@ -163,17 +183,39 @@ function createCapitalLedgerHandler({ db, getUser, FieldValue, HttpsError }) {
           else next.creditCents = safeAdd(next.creditCents, entry.amountCents, 'Credit balance');
           nextBalances.set(entry.accountCode, next);
         }
-        for (const [code, next] of nextBalances) {
-          if ([ACCOUNT.CASH, ACCOUNT.BANK].includes(code) && next.debitCents < next.creditCents) {
-            fail('failed-precondition', 'Insufficient available balance in cash/bank account ' + code + '.');
-          }
-          if (code === ACCOUNT.OWNER_CAPITAL && next.creditCents < next.debitCents) {
-            fail('failed-precondition', 'Capital reduction exceeds the posted owner-capital balance.');
-          }
-          if (code === ACCOUNT.CURRENT_YEAR_RESULT && next.debitCents !== next.creditCents) {
-            fail('failed-precondition', 'Period closing does not fully settle the current-year result.');
-          }
+        const cashNext = nextBalances.get(ACCOUNT.CASH);
+        if (cashNext.debitCents < cashNext.creditCents) fail('failed-precondition', 'Insufficient available cash for this capital operation.');
+        if (normalized.operationType === 'capital_reduction') {
+          const capitalNext = nextBalances.get(ACCOUNT.OWNER_CAPITAL);
+          if (capitalNext.creditCents < capitalNext.debitCents) fail('failed-precondition', 'Capital reduction exceeds the posted owner-capital balance.');
         }
+        const cashLine = plan.lines.find(entry => entry.accountCode === ACCOUNT.CASH);
+        const cashAfterCents = cashLine.side === 'DEBIT'
+          ? safeAdd(snapshotCashCents, cashLine.amountCents, 'Cashbox balance')
+          : snapshotCashCents - cashLine.amountCents;
+        if (!Number.isSafeInteger(cashAfterCents) || cashAfterCents < 0) fail('failed-precondition', 'Cashbox balance would become negative.');
+
+        const movementId = 'CAPCASH-' + crypto.createHash('sha256').update(tenantId + ':' + normalized.operationId).digest('hex').slice(0, 24);
+        if (state.cashMovements.some(row => row && String(row.id ?? row.movementId ?? '') === movementId)) {
+          fail('already-exists', 'Capital cash movement ID already exists in the cashbox ledger.');
+        }
+        const movement = {
+          id: movementId,
+          type: cashLine.side === 'DEBIT' ? 'add' : 'subtract',
+          amount: Number((cashLine.amountCents / 100).toFixed(2)),
+          description: normalized.operationType === 'cash_contribution' ? 'مساهمة رأس المال' :
+            normalized.operationType === 'owner_withdrawal' ? 'مسحوبات المالك' : 'تخفيض رأس المال',
+          referenceType: 'manual_adjustment',
+          referenceId: null,
+          capitalOperationId: normalized.operationId,
+          date: normalized.effectiveDate,
+          userId: uid,
+          userName: authUser.displayName || uid
+        };
+        state.cashMovements.unshift(movement);
+        state.caisseBalance = Number((cashAfterCents / 100).toFixed(2));
+        const nextPayload = JSON.stringify(state);
+        if (Buffer.byteLength(nextPayload, 'utf8') > 700 * 1024) fail('resource-exhausted', 'Updated cash snapshot exceeds the 700 KiB transaction safety limit.');
 
         const postedAt = FieldValue.serverTimestamp(), entryIds = [];
         for (let index = 0; index < plan.lines.length; index++) {
@@ -191,18 +233,16 @@ function createCapitalLedgerHandler({ db, getUser, FieldValue, HttpsError }) {
           transaction.update(next.ref, { debitCents: next.debitCents, creditCents: next.creditCents,
             updatedAt: postedAt, lastOperationId: normalized.operationId });
         }
+        transaction.update(snapshotRef, { payload: nextPayload, updatedAt: postedAt,
+          lastCapitalOperationId: normalized.operationId });
         const result = Object.freeze({ ok: true, status: 'POSTED', operationId: normalized.operationId,
           tenantId, periodId: normalized.periodId, operationType: normalized.operationType,
-          amountCents, debitCents: plan.debitCents, creditCents: plan.creditCents,
-          entryIds, requestHash: plan.requestHash });
+          amountCents: normalized.amountCents, debitCents: plan.debitCents,
+          creditCents: plan.creditCents, cashMovementId: movementId, entryIds, requestHash: plan.requestHash });
         transaction.create(operationRef, { schemaVersion: 1, tenantId, ownerUid: uid,
           operationId: normalized.operationId, periodId: normalized.periodId,
           operationType: normalized.operationType, intentHash, requestHash: plan.requestHash,
           status: 'POSTED', result, createdAt: postedAt, postedAt });
-        if (normalized.operationType === 'close_profit' || normalized.operationType === 'close_loss') {
-          transaction.update(periodRef, { status: 'CLOSED', closedBy: uid,
-            closeOperationId: normalized.operationId, closedAt: postedAt });
-        }
         return result;
       }, { maxAttempts: 5 });
     } catch (error) { throw mapError(error); }
