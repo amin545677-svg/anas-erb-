@@ -503,8 +503,9 @@ test('ANAS ERP real POS checkout commits invoice and ledgers and survives page r
       window.print = () => { window.__invoicePrintCalls += 1; };
     });
     await page.locator('#anasInvoicePrintBtn').click();
+    await page.waitForFunction(() => window.__invoicePrintCalls === 1, null, { timeout: 5000 });
     assert.equal(await page.evaluate(() => window.__invoicePrintCalls), 1,
-      'receipt action must invoke the existing thermal receipt print template');
+      'receipt action must invoke the existing thermal receipt print template after printer discovery');
     assert.equal(await page.locator('#anasInvoicePostSaveDialog').isVisible(), true,
       'printing must not dismiss the post-save actions');
     await page.evaluate(() => {
