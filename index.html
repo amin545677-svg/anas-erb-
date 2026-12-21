@@ -6200,7 +6200,8 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                         oldDebtMinor:toMinor(inv.oldDebt??0),invoiceTotalMinor:toMinor(inv.total),paidMinor:toMinor(inv.paid),
                         items:(Array.isArray(inv.items)?inv.items:[]).map(item=>({name:item.name,quantity:String(item.qty??0),unitPriceMinor:toMinor(item.price??0),
                             totalMinor:toMinor(item.total??anasCentsToCurrency(anasLineTotalCents(anasToQtyUnits(item.qty??0),anasToCents(item.price??0))))})),footer:store.footer||'شكراً لثقتكم'});
-                    let result=await thermal.printDocument(doc,{printer:{paper,transport:store.printerTransport||"auto",networkUrl:store.printerGatewayUrl||""},idempotencyKey:'ANAS-SALE-'+String(inv.id)+'-'+paper});
+                    const attemptSuffix=Date.now().toString(36)+'-'+(window.__ANAS_PRINT_ATTEMPT_SEQ=(window.__ANAS_PRINT_ATTEMPT_SEQ||0)+1).toString(36);
+                    let result=await thermal.printDocument(doc,{printer:{paper,transport:store.printerTransport||"auto",networkUrl:store.printerGatewayUrl||""},idempotencyKey:'ANAS-SALE-'+String(inv.id)+'-'+paper+'-'+attemptSuffix});
                     if(result.status==='QUEUED_FOR_RETRY')alert('تعذر إرسال الوصل. حُفظ في قائمة الطباعة دون إعادة إرسال تلقائية: '+result.queuedId+' — السبب: '+(result.error||'غير محدد'));
                     else if(result.status==='HANDED_OFF'){
                         const physicallyPrinted=window.confirm('تم إرسال بيانات الوصل إلى وسيلة الطباعة ('+String(result.transportResult||'')+'). هل خرجت الورقة فعلياً من الطابعة؟\n\nموافق: تأكيد خروج الورقة.\nإلغاء: إبقاء المهمة معلّقة لمنع تكرار الفاتورة.');
