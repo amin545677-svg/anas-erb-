@@ -73,7 +73,7 @@ function fixedDateContext() {
  * A false save result is followed by V42's own rollback and then queue abort.
  * This is a harness, not a production integration.
  */
-async function runV42WithCapture({ kind, initial, paid, amount, failSave = false, failQueuePromotion = false }) {
+async function runV42WithCapture({ kind, initial, paid, amount, paymentChannel = "cash", failSave = false, failQueuePromotion = false }) {
   const { FixedDate, fixedMath } = fixedDateContext();
   const local = storage({ [MUTATION_KEYS.appData]: initial });
   const initialSerialized = JSON.stringify(initial);
@@ -81,7 +81,7 @@ async function runV42WithCapture({ kind, initial, paid, amount, failSave = false
   const elements = {
     hasibCustomerSelect: { value: "cust_1" },
     hasibPaidAmount: { value: String(paid ?? 1000) },
-    hasibPaymentChannel: { value: "cash" }
+    hasibPaymentChannel: { value: String(paymentChannel) }
   };
   const context = {
     AppData: structuredClone(initial),
@@ -241,6 +241,33 @@ test("V42 sale capture persists identity, survives 409 reconciliation, and drain
   assert.equal(cloud.data.products[0].stock, 88);
   assert.equal(cloud.data.caisseBalance, 54400);
   assert.equal(cloud.data.customers[0].debt, 26600);
+});
+
+test("V42 non-cash sale records a bank receipt and settlement allocation without inflating the cashbox", async () => {
+  const initial = fixture();
+  const run = await runV42WithCapture({
+    kind: "sale", initial, paid: 1000, paymentChannel: "transfer"
+  });
+  assert.equal(run.saveCalls, 1);
+  assert.equal(run.context.AppData.invoices.length, 1);
+  const invoice = run.context.AppData.invoices[0];
+  assert.equal(invoice.paymentChannel, "transfer");
+  assert.equal(invoice.paid, 1000);
+  assert.equal(invoice.remaining, 0);
+  assert.equal(run.context.AppData.caisseBalance, 54000,
+    "bank transfer must not increase the physical cashbox balance");
+  assert.equal(run.context.AppData.cashMovements.length, 0,
+    "bank transfer must not create a cash movement");
+  assert.equal(run.context.AppData.bankMovements.length, 1);
+  const receipt = run.context.AppData.bankMovements[0];
+  assert.equal(receipt.amount, 1000);
+  assert.equal(receipt.paymentChannel, "transfer");
+  assert.equal(receipt.cashImpact, false);
+  assert.equal(receipt.referenceType, "sales_invoice");
+  assert.equal(receipt.referenceId, invoice.id);
+  assert.equal(run.context.AppData.settlementAllocations.length, 1);
+  assert.equal(run.context.AppData.settlementAllocations[0].sourceMovementId, receipt.id);
+  assert.equal(run.context.AppData.settlementAllocations[0].amountCentimes, 100000);
 });
 
 test("V42 debt collection capture preserves exact 500.50 DZD and survives 409 without duplicate movement", async () => {
