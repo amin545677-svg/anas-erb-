@@ -481,7 +481,7 @@ test('Staging AI snapshot excludes known cancelled invoices and labels local sco
     const start = erp.indexOf('function anasBuildBusinessSnapshot(){');
     const end = erp.indexOf('function anasAiAppendMessage', start);
     assert.ok(start >= 0 && end > start, 'built Staging snapshot builder must remain extractable');
-    const helper = erp.slice(start, end) + '\\nthis.buildSnapshot=anasBuildBusinessSnapshot;';
+    const helper = erp.slice(start, end) + '\nthis.buildSnapshot=anasBuildBusinessSnapshot;';
     const sandbox = {
       AppData: {
         invoices: [

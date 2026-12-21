@@ -239,8 +239,15 @@ export async function buildStagingHosting(options = {}) {
   const aiAskButtonAnchor = '<button id="anasAiAskBtn" type="button" class="anas-ai-primary-button" data-anas-ai-action="ask">إرسال السؤال إلى Anas AI</button>';
   const aiAskButtonWithStop = aiAskButtonAnchor + '<button id="anasAiStopBtn" type="button" class="anas-ai-secondary-button" style="display:none;border-color:#b91c1c;color:#b91c1c;" aria-label="إيقاف التوليد" onclick="window.__anasAiStopRequested=true;if(window.__anasAiAbortController)window.__anasAiAbortController.abort()">⏹ إيقاف التوليد</button>';
   stagedHtml = replaceStagingOnce(stagedHtml, aiAskButtonAnchor, aiAskButtonWithStop, 'AI Center stop-generation button');
-  stagedHtml = replaceStagingOnce(stagedHtml, 'let timer=null;', 'let timer=null;let activeController=null;window.__anasAiStopRequested=false;', 'AI Center stop-controller scope');
-  stagedHtml = replaceStagingOnce(stagedHtml, 'const controller=new AbortController();', "const controller=new AbortController();activeController=controller;window.__anasAiAbortController=controller;const stopButton=document.getElementById('anasAiStopBtn');if(stopButton)stopButton.style.display='inline-flex';", 'AI Center stop-controller binding');
+  const aiRequestSetupAnchor = `let timer=null;
+            try{
+                const controller=new AbortController();
+                timer=setTimeout(()=>controller.abort(),45000);`;
+  const aiRequestSetupReplacement = `let timer=null;let activeController=null;window.__anasAiStopRequested=false;
+            try{
+                const controller=new AbortController();activeController=controller;window.__anasAiAbortController=controller;const stopButton=document.getElementById('anasAiStopBtn');if(stopButton)stopButton.style.display='inline-flex';
+                timer=setTimeout(()=>controller.abort(),45000);`;
+  stagedHtml = replaceStagingOnce(stagedHtml, aiRequestSetupAnchor, aiRequestSetupReplacement, 'AI Center stop-controller setup');
   stagedHtml = replaceStagingOnce(stagedHtml, "}catch(err){\n                const rawMessage=", "}catch(err){\n                if(window.__anasAiStopRequested===true){window.__anasAiStopRequested=false;anasAiAppendMessage('ai','⏹ تم إيقاف التوليد بناءً على طلبك.');return;}\n                const rawMessage=", 'AI Center user-cancel response');
   stagedHtml = replaceStagingOnce(stagedHtml, "}finally{if(timer!==null)clearTimeout(timer);if(btn){btn.disabled=false;btn.textContent='✨ اسأل Anas AI';}}", "}finally{if(timer!==null)clearTimeout(timer);if(window.__anasAiAbortController===activeController)window.__anasAiAbortController=null;const stopButton=document.getElementById('anasAiStopBtn');if(stopButton)stopButton.style.display='none';if(btn){btn.disabled=false;btn.textContent='✨ اسأل Anas AI';}}", 'AI Center stop-controller cleanup');
   stagedHtml = replaceStagingOnce(stagedHtml, 'const sales=aggregate(invoices,i=>i.total);', "const activeInvoices=invoices.filter(i=>{const status=String(i&&(i.status||i.state||i.invoiceStatus)||'').toLowerCase();return !(i&&(i.cancelled===true||i.isCancelled===true||i.voided===true))&&!/(cancel|void|revers|annul|ملغ)/.test(status);});const sales=aggregate(activeInvoices,i=>i.total);", 'Exclude cancelled invoices from AI sales summary');

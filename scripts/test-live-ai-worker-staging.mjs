@@ -23,7 +23,11 @@ try {
     "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + encodeURIComponent(apiKey),
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Origin: stagingOrigin,
+        Referer: stagingOrigin + "/"
+      },
       body: JSON.stringify({ returnSecureToken: true }),
       signal: AbortSignal.timeout(15000)
     }
@@ -92,7 +96,11 @@ try {
         "https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + encodeURIComponent(apiKey),
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+        "Content-Type": "application/json",
+        Origin: stagingOrigin,
+        Referer: stagingOrigin + "/"
+      },
           body: JSON.stringify({ idToken }),
           signal: AbortSignal.timeout(15000)
         }
