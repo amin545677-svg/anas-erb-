@@ -5,6 +5,10 @@ on:
     branches: [main, staging/unified-release-candidate]
     paths:
       - 'cloudflare/worker_openai_ai.js'
+      - 'cloudflare/wrangler-openai.toml'
+      - 'cloudflare/wrangler-openai-staging.toml'
+      - '.github/workflows/deploy-openai-ai-worker.yml'
+      - '.github/workflows/deploy-openai-ai-worker-staging.yml'
       - 'tests/worker_openai_ai.test.mjs'
       - 'core/ai-conversations.js'
       - 'tests/ai_conversations_persistence.test.mjs'
@@ -14,6 +18,10 @@ on:
   pull_request:
     paths:
       - 'cloudflare/worker_openai_ai.js'
+      - 'cloudflare/wrangler-openai.toml'
+      - 'cloudflare/wrangler-openai-staging.toml'
+      - '.github/workflows/deploy-openai-ai-worker.yml'
+      - '.github/workflows/deploy-openai-ai-worker-staging.yml'
       - 'tests/worker_openai_ai.test.mjs'
       - 'core/ai-conversations.js'
       - 'tests/ai_conversations_persistence.test.mjs'

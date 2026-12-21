@@ -242,6 +242,35 @@ jobs:
         run: node --test tests/android_webview_storage_resilience.test.mjs
       - name: Run real DOM purchase, supplier settlement, reload and backup restore
         run: node --test tests/purchase_supplier_chromium_staging.test.mjs tests/pos_full_lifecycle_chromium.test.mjs tests/reverse_ledger_chromium.test.mjs tests/reverse_ledger_staging_console_chromium.test.mjs tests/settlement_allocation_modal_chromium.test.mjs tests/verify_live_staging_e2e.playwright.test.mjs
+      - name: Verify isolated Staging AI Worker health and origin boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const worker = 'https://anas-erp-openai-ai-staging.amin545677.workers.dev';
+          let health = null;
+          for (let attempt = 0; attempt < 10; attempt++) {
+            try {
+              const response = await fetch(worker + '/health');
+              if (response.ok) { health = await response.json(); break; }
+            } catch {}
+            await new Promise(resolve => setTimeout(resolve, 3000));
+          }
+          if (!health || health.ok !== true || health.service !== 'anas-erp-openai-ai-staging' || health.configured !== true || health.rateLimitConfigured !== true) {
+            throw new Error('Dedicated Staging AI Worker is not configured and healthy.');
+          }
+          const stagingOrigin = 'https://anas-erp-staging-a25e1.web.app';
+          const productionOrigin = 'https://amin545677-svg.github.io';
+          const allowed = await fetch(worker + '/', { method: 'OPTIONS', headers: {
+            Origin: stagingOrigin, 'Access-Control-Request-Method': 'POST'
+          }});
+          if (allowed.status !== 204) throw new Error('Staging AI Worker rejected the Staging ERP origin.');
+          const denied = await fetch(worker + '/', { method: 'OPTIONS', headers: {
+            Origin: productionOrigin, 'Access-Control-Request-Method': 'POST'
+          }});
+          if (denied.status !== 403) throw new Error('Staging AI Worker did not reject the production origin.');
+          console.log('Dedicated Staging AI Worker is healthy and origin-isolated.');
+          NODE
       - name: Verify Firebase mobile layout in Chromium and AI Worker CORS/auth contract
         run: node --test tests/firebase_mobile_layout_chromium.test.mjs tests/staging_mobile_layout_chromium.test.mjs tests/theme_visual_chromium.test.mjs tests/worker_openai_ai.test.mjs tests/worker_firebase_snapshot_cors_test.mjs tests/ai_gateway_origin_guard_test.mjs
       - name: Verify AI Center actions and mobile touch layout

@@ -80,9 +80,10 @@ async function verifyFirebaseIdToken(request, env) {
 }
 
 function allowedOrigins(env) {
-  // Keep the known web origins available alongside any operator-supplied origins.
-  return [...new Set((DEFAULT_ORIGINS + "," + (env.ALLOWED_ORIGINS || ""))
-    .split(",").map(v => v.trim()).filter(Boolean))];
+  const configured = (env.ALLOWED_ORIGINS || "").split(",").map(v => v.trim()).filter(Boolean);
+  return [...new Set(configured.length
+    ? configured
+    : DEFAULT_ORIGINS.split(",").map(v => v.trim()).filter(Boolean))];
 }
 
 function json(data, status, origin, extraHeaders = {}) {
@@ -206,7 +207,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/health" && !originHeader) {
       return json({
         ok: true,
-        service: "anas-erp-openai-ai",
+        service: env.WORKER_SERVICE_NAME || "anas-erp-openai-ai",
         configured: Boolean(env.OPENAI_API_KEY),
         rateLimitConfigured: Boolean(
           env.AI_USER_RATE_LIMITER && typeof env.AI_USER_RATE_LIMITER.limit === "function" &&
@@ -223,7 +224,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return json({
         ok: true,
-        service: "anas-erp-openai-ai",
+        service: env.WORKER_SERVICE_NAME || "anas-erp-openai-ai",
         configured: Boolean(env.OPENAI_API_KEY),
         rateLimitConfigured: Boolean(
           env.AI_USER_RATE_LIMITER && typeof env.AI_USER_RATE_LIMITER.limit === "function" &&

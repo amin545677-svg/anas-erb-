@@ -450,7 +450,7 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   const delayedRequestStarted = new Promise(resolve => { signalDelayedRequestStarted = resolve; });
   let releaseDelayedResponse;
   const delayedResponseGate = new Promise(resolve => { releaseDelayedResponse = resolve; });
-  await page.route('https://anas-erp-openai-ai.amin545677.workers.dev/**', async route => {
+  await page.route('https://anas-erp-openai-ai-staging.amin545677.workers.dev/**', async route => {
     if (route.request().method() === 'OPTIONS') {
       await route.fulfill({ status: 204, headers: {
         'access-control-allow-origin': '*',
@@ -490,13 +490,13 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   // offline fixture clears localStorage on first navigation.
   await context.addInitScript(token => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
-    localStorage.setItem('anasErpAiGatewayUrlV1', 'https://anas-erp-openai-ai.amin545677.workers.dev');
+    localStorage.setItem('anasErpAiGatewayUrlV1', 'https://anas-erp-openai-ai-staging.amin545677.workers.dev');
     window.__aiConversationToken = token;
     window.anasGetAuthenticatedAiIdToken = async () => window.__aiConversationToken;
   }, tokenFor('ai-conversation-user-a'));
   await page.evaluate(token => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
-    localStorage.setItem('anasErpAiGatewayUrlV1', 'https://anas-erp-openai-ai.amin545677.workers.dev');
+    localStorage.setItem('anasErpAiGatewayUrlV1', 'https://anas-erp-openai-ai-staging.amin545677.workers.dev');
     window.__aiConversationToken = token;
     window.anasGetAuthenticatedAiIdToken = async () => window.__aiConversationToken;
   }, tokenFor('ai-conversation-user-a'));

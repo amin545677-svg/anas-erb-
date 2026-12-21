@@ -1,0 +1,26 @@
+name = "anas-erp-openai-ai-staging"
+main = "worker_openai_ai.js"
+compatibility_date = "2026-10-22"
+workers_dev = true
+
+[vars]
+OPENAI_MODEL = "gpt-4.1-mini"
+OPENAI_WEB_SEARCH_MODEL = "gpt-6.3-astra"
+FIREBASE_PROJECT_ID = "anas-erp-staging-a25e1"
+WORKER_SERVICE_NAME = "anas-erp-openai-ai-staging"
+ALLOWED_ORIGINS = "https://anas-erp-staging-a25e1.web.app,https://anas-erp-staging-a25e1.firebaseapp.com"
+
+[[ratelimits]]
+name = "AI_USER_RATE_LIMITER"
+namespace_id = "930004"
+simple = { limit = 12, period = 60 }
+
+[[ratelimits]]
+name = "AI_IP_RATE_LIMITER"
+namespace_id = "930005"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "AI_ANON_USER_RATE_LIMITER"
+namespace_id = "930006"
+simple = { limit = 3, period = 60 }

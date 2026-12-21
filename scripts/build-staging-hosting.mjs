@@ -216,6 +216,25 @@ export async function buildStagingHosting(options = {}) {
     return source.split(before).join(after);
   };
 
+  // The Staging UI must never route AI requests to the shared production Worker.
+  const productionAiWorkerHost = 'anas-erp-openai-ai.amin545677.workers.dev';
+  const stagingAiWorkerHost = 'anas-erp-openai-ai-staging.amin545677.workers.dev';
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "if(u.hostname.toLowerCase()!=='" + productionAiWorkerHost + "')",
+    "if(u.hostname.toLowerCase()!=='" + stagingAiWorkerHost + "')",
+    'Staging AI Worker host allowlist');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "throw new Error('يُسمح فقط ببوابة ANAS ERP AI الرسمية: " + productionAiWorkerHost + ".');",
+    "throw new Error('يُسمح فقط ببوابة ANAS ERP AI الرسمية: " + stagingAiWorkerHost + ".');",
+    'Staging AI Worker validation message');
+  stagedHtml = replaceStagingOnce(stagedHtml,
+    "if(data.service!=='anas-erp-openai-ai'||typeof data.configured!=='boolean')",
+    "if(data.service!=='anas-erp-openai-ai-staging'||typeof data.configured!=='boolean')",
+    'Staging AI Worker health service identity');
+  const productionAiFallbackAnchor = "const fallback='https://" + productionAiWorkerHost + "';try{const saved=(localStorage.getItem(ANAS_AI_GATEWAY_KEY)||'').trim();const url=anasNormalizeAiGatewayUrl(saved||fallback);";
+  const stagingAiFallbackReplacement = "const fallback='https://" + stagingAiWorkerHost + "';try{const saved=(localStorage.getItem(ANAS_AI_GATEWAY_KEY)||'').trim();const migrated=saved.replace('" + productionAiWorkerHost + "','" + stagingAiWorkerHost + "');const url=anasNormalizeAiGatewayUrl(migrated||fallback);";
+  stagedHtml = replaceStagingOnce(stagedHtml, productionAiFallbackAnchor, stagingAiFallbackReplacement, 'Staging AI Worker fallback and saved URL migration');
+
   // Staging-only AI conversation controls and persistence. The canonical V42 source
   // index remains byte-identical to main; all AI conversation UX is injected here.
   const aiConversationToolbarAnchor = "                        <div class=\"anas-ai-chat-card\">\n                            <div id=\"anasAiChatLog\"";

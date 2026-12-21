@@ -171,6 +171,22 @@ test("invalid JSON is rejected before calling OpenAI", async () => {
   }
 });
 
+test("configured Worker origins are strict and do not inherit another environment's origins", async () => {
+  const stagingOrigin = "https://anas-erp-staging-a25e1.web.app";
+  const productionOrigin = "https://amin545677-svg.github.io";
+  const env = { ...testEnv(), ALLOWED_ORIGINS: stagingOrigin, WORKER_SERVICE_NAME: "anas-erp-openai-ai-staging" };
+  const allowed = await worker.fetch(new Request("https://worker.test/", {
+    method: "OPTIONS", headers: { Origin: stagingOrigin, "Access-Control-Request-Method": "POST" }
+  }), env);
+  assert.equal(allowed.status, 204);
+  const denied = await worker.fetch(new Request("https://worker.test/", {
+    method: "OPTIONS", headers: { Origin: productionOrigin, "Access-Control-Request-Method": "POST" }
+  }), env);
+  assert.equal(denied.status, 403);
+  const health = await worker.fetch(request("/health"), env);
+  assert.equal((await health.json()).service, "anas-erp-openai-ai-staging");
+});
+
 test("empty question is rejected", async () => {
   const response = await worker.fetch(request("/", {
     method: "POST", origin: allowedOrigin, body: { message: "   " }
@@ -567,6 +583,24 @@ test("deployment workflow pins Wrangler v4 and verifies rate-limit bindings in i
   assert.ok(workflow.includes("secret delete OPENAI_API_KEY --name anas-erp-firebase-snapshot"));
   assert.ok(!workflow.split("\n").some(line => /^\s+secrets:/.test(line)), "the action secrets shortcut must not bypass the dedicated Wrangler config");
   assert.ok(!workflow.includes("wrangler@3.90.0"));
+  assert.ok(!workflow.includes("staging/unified-release-candidate"),
+    "the production AI Worker deploy must never be triggered by Staging pushes");
+  assert.ok(workflow.includes("if: github.ref == 'refs/heads/main'"),
+    "manual production Worker deployment must be restricted to main");
+  const stagingWorkflow = await readFile(resolve(".github/workflows/deploy-openai-ai-worker-staging.yml"), "utf8");
+  const stagingConfig = await readFile(resolve("cloudflare/wrangler-openai-staging.toml"), "utf8");
+  const stagingSnapshotConfig = await readFile(resolve("cloudflare/wrangler-staging.toml"), "utf8");
+  assert.ok(stagingWorkflow.includes("wrangler-openai-staging.toml"));
+  assert.ok(stagingWorkflow.includes("wrangler-staging.toml"));
+  assert.ok(stagingWorkflow.includes("anas-erp-openai-ai-staging"));
+  assert.ok(stagingWorkflow.includes("if: github.ref == 'refs/heads/staging/unified-release-candidate'"));
+  assert.ok(stagingConfig.includes('name = "anas-erp-openai-ai-staging"'));
+  assert.ok(stagingConfig.includes('FIREBASE_PROJECT_ID = "anas-erp-staging-a25e1"'));
+  assert.ok(stagingConfig.includes('ALLOWED_ORIGINS = "https://anas-erp-staging-a25e1.web.app,https://anas-erp-staging-a25e1.firebaseapp.com"'));
+  assert.ok(stagingConfig.includes('namespace_id = "930004"'));
+  assert.ok(stagingConfig.includes('namespace_id = "930005"'));
+  assert.ok(stagingConfig.includes('namespace_id = "930006"'));
+  assert.ok(stagingSnapshotConfig.includes('name = "anas-erp-firebase-snapshot-staging"'));
 });
 
 

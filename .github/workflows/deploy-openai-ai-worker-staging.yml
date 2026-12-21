@@ -1,0 +1,116 @@
+name: Deploy ANAS ERP OpenAI AI Worker (Staging)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - staging/unified-release-candidate
+    paths:
+      - "cloudflare/worker_openai_ai.js"
+      - "cloudflare/wrangler-openai-staging.toml"
+      - ".github/workflows/deploy-openai-ai-worker-staging.yml"
+      - "tests/worker_openai_ai.test.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-worker:
+    if: github.ref == 'refs/heads/staging/unified-release-candidate'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Check required Staging deployment secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || (echo "::error::Missing CLOUDFLARE_API_TOKEN in Staging environment." && exit 1)
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "::error::Missing CLOUDFLARE_ACCOUNT_ID in Staging environment." && exit 1)
+          test -n "$OPENAI_API_KEY" || (echo "::error::Missing OPENAI_API_KEY in Staging environment." && exit 1)
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run AI Worker tests before deployment
+        run: node --test tests/worker_openai_ai.test.mjs
+      - name: Check OpenAI Worker JavaScript syntax
+        run: node --check cloudflare/worker_openai_ai.js
+      - name: Validate isolated Staging Wrangler configuration
+        run: npx --yes wrangler@4.158.0 deploy --config cloudflare/wrangler-openai-staging.toml --dry-run
+      - name: Remove any misrouted OpenAI key from the Staging snapshot Worker only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          snapshot_secrets="$(npx --yes wrangler@4.158.0 secret list --config cloudflare/wrangler-staging.toml --format json)"
+          snapshot_has_openai="$(printf '%s' "$snapshot_secrets" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const a=JSON.parse(s);if(!Array.isArray(a))throw new Error("unexpected secret list");console.log(a.some(x=>x&&x.name==="OPENAI_API_KEY")?"true":"false")}catch(e){console.error("Could not safely inspect Staging snapshot Worker secrets.");process.exit(2)}})')"
+          if [ "$snapshot_has_openai" = "true" ]; then
+            npx --yes wrangler@4.158.0 secret delete OPENAI_API_KEY --config cloudflare/wrangler-staging.toml
+            echo "Removed OPENAI_API_KEY from the Staging snapshot Worker."
+          else
+            echo "No misrouted OPENAI_API_KEY exists on the Staging snapshot Worker."
+          fi
+      - name: Upload OpenAI key to the dedicated Staging AI Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$OPENAI_API_KEY" | npx --yes wrangler@4.158.0 secret put OPENAI_API_KEY --config cloudflare/wrangler-openai-staging.toml
+      - name: Verify Staging AI secret placement and snapshot isolation
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ai_secrets="$(npx --yes wrangler@4.158.0 secret list --config cloudflare/wrangler-openai-staging.toml --format json)"
+          snapshot_secrets="$(npx --yes wrangler@4.158.0 secret list --config cloudflare/wrangler-staging.toml --format json)"
+          printf '%s' "$ai_secrets" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);if(!Array.isArray(a)||!a.some(x=>x&&x.name==="OPENAI_API_KEY")){console.error("OPENAI_API_KEY is missing from the Staging AI Worker.");process.exit(1)}})'
+          printf '%s' "$snapshot_secrets" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);if(!Array.isArray(a)||a.some(x=>x&&x.name==="OPENAI_API_KEY")){console.error("OPENAI_API_KEY must not exist on the Staging snapshot Worker.");process.exit(1)}})'
+          echo "Staging AI secret placement verified without exposing secret values."
+      - name: Deploy isolated Staging AI Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.158.0 deploy --config cloudflare/wrangler-openai-staging.toml
+      - name: Verify Staging AI Worker health and origin isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const worker = 'https://anas-erp-openai-ai-staging.amin545677.workers.dev';
+          const health = await fetch(worker + '/health');
+          if (!health.ok) throw new Error('Staging AI Worker health endpoint returned HTTP ' + health.status);
+          const data = await health.json();
+          if (data.ok !== true || data.service !== 'anas-erp-openai-ai-staging' || data.configured !== true || data.rateLimitConfigured !== true) {
+            throw new Error('Staging AI Worker health/configuration contract failed.');
+          }
+          const stagingOrigin = 'https://anas-erp-staging-a25e1.web.app';
+          const productionOrigin = 'https://amin545677-svg.github.io';
+          const allowed = await fetch(worker + '/', { method: 'OPTIONS', headers: {
+            Origin: stagingOrigin, 'Access-Control-Request-Method': 'POST',
+            'Access-Control-Request-Headers': 'authorization,content-type'
+          }});
+          if (allowed.status !== 204 || allowed.headers.get('access-control-allow-origin') !== stagingOrigin) {
+            throw new Error('Staging AI Worker did not allow the Staging ERP origin.');
+          }
+          const denied = await fetch(worker + '/', { method: 'OPTIONS', headers: {
+            Origin: productionOrigin, 'Access-Control-Request-Method': 'POST',
+            'Access-Control-Request-Headers': 'authorization,content-type'
+          }});
+          if (denied.status !== 403) throw new Error('Staging AI Worker must reject the production origin.');
+          const unauthenticated = await fetch(worker + '/', { method: 'POST', headers: {
+            Origin: stagingOrigin, 'Content-Type': 'application/json'
+          }, body: JSON.stringify({ message: 'unauthenticated staging probe' })});
+          if (unauthenticated.status !== 401) throw new Error('Staging AI Worker must reject unauthenticated chat requests.');
+          console.log('Staging AI Worker health, CORS isolation, and fail-closed authentication passed.');
+          NODE

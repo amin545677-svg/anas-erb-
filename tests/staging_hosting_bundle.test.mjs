@@ -394,6 +394,12 @@ test('staging-only AI conversation UI and per-account history are built without 
     const helper = await fs.readFile(path.join(outDir, 'erp/core/ai-conversations.js'), 'utf8');
     assert.doesNotMatch(source, /anasAiConversationToolbar/,
       'canonical V42 source HTML must remain identical to the protected mainline blob');
+    assert.ok(built.includes('https://anas-erp-openai-ai-staging.amin545677.workers.dev'),
+      'Staging ERP must target its isolated AI Worker');
+    assert.ok(built.includes("saved.replace('anas-erp-openai-ai.amin545677.workers.dev','anas-erp-openai-ai-staging.amin545677.workers.dev')"),
+      'existing saved production Worker URLs must migrate to the Staging Worker');
+    assert.ok(built.includes("if(data.service!=='anas-erp-openai-ai-staging'"),
+      'Staging AI health validation must expect the isolated Worker service identity');
     assert.match(built, /id="anas-ai-request-lock"/, 'staging AI send handler must install a single-flight request guard');
     const lockScript = built.match(/<script id="anas-ai-request-lock">([\s\S]*?)<\/script>/)?.[1];
     assert.ok(lockScript, 'AI request lock script must be present in the built shell');

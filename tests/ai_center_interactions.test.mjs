@@ -354,4 +354,8 @@ test('Staging AI streams standard text chat and keeps web research opt-in', () =
     'ordinary text chat must use the already-supported SSE transport; web research and workbooks remain non-streaming');
   assert.ok(stagingBuilder.includes("'<input id=\"anasAiWebSearch\" type=\"checkbox\">'"),
     'web search must remain an explicit opt-in rather than consuming web-search calls by default');
+  assert.ok(stagingBuilder.includes("anas-erp-openai-ai-staging.amin545677.workers.dev"),
+    'Staging build must use the isolated AI Worker hostname');
+  assert.ok(stagingBuilder.includes("saved.replace('anas-erp-openai-ai.amin545677.workers.dev','anas-erp-openai-ai-staging.amin545677.workers.dev')"),
+    'Staging build must migrate the previous saved production Worker URL');
 });
