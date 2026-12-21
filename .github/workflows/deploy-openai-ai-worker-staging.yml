@@ -11,6 +11,7 @@ on:
       - ".github/workflows/deploy-openai-ai-worker-staging.yml"
       - "tests/worker_openai_ai.test.mjs"
       - "scripts/test-live-ai-worker-staging.mjs"
+      - "scripts/resolve-staging-web-api-key.mjs"
 
 permissions:
   contents: read
@@ -26,24 +27,27 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          FIREBASE_STAGING_WEB_API_KEY: ${{ secrets.FIREBASE_STAGING_WEB_API_KEY }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || (echo "::error::Missing CLOUDFLARE_API_TOKEN in Staging environment." && exit 1)
           test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "::error::Missing CLOUDFLARE_ACCOUNT_ID in Staging environment." && exit 1)
           test -n "$OPENAI_API_KEY" || (echo "::error::Missing OPENAI_API_KEY in Staging environment." && exit 1)
-          test -n "$FIREBASE_STAGING_WEB_API_KEY" || (echo "::error::Missing FIREBASE_STAGING_WEB_API_KEY in Staging environment." && exit 1)
       - name: Checkout
         uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Resolve and validate Firebase Staging Web API key
+        env:
+          FIREBASE_STAGING_WEB_API_KEY: ${{ secrets.FIREBASE_STAGING_WEB_API_KEY }}
+        run: node --check scripts/resolve-staging-web-api-key.mjs && node scripts/resolve-staging-web-api-key.mjs
       - name: Run AI Worker tests before deployment
         run: node --test tests/worker_openai_ai.test.mjs
       - name: Check OpenAI Worker and live smoke script syntax
         run: |
           node --check cloudflare/worker_openai_ai.js
           node --check scripts/test-live-ai-worker-staging.mjs
+          node --check scripts/resolve-staging-web-api-key.mjs
       - name: Validate isolated Staging Wrangler configuration
         run: npx --yes wrangler@4.158.0 deploy --config cloudflare/wrangler-openai-staging.toml --dry-run
       - name: Remove any misrouted OpenAI key from the Staging snapshot Worker only
@@ -128,6 +132,4 @@ jobs:
           console.log('Staging AI Worker health, CORS isolation, and fail-closed authentication passed.');
           NODE
       - name: Verify one real authenticated OpenAI streaming response on Staging
-        env:
-          FIREBASE_STAGING_WEB_API_KEY: ${{ secrets.FIREBASE_STAGING_WEB_API_KEY }}
         run: node scripts/test-live-ai-worker-staging.mjs
