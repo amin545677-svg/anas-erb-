@@ -8,8 +8,14 @@ class TestHttpsError extends Error { constructor(code, message) { super(message)
 const timestamp = () => 'SERVER_TIMESTAMP';
 function createHarness(seed = {}) {
   const records = new Map(Object.entries(seed));
+  const collectionRef = name => ({
+    doc(id) {
+      const path = name + '/' + id;
+      return { path, collection: child => collectionRef(path + '/' + child) };
+    }
+  });
   const db = {
-    collection(name) { return { doc(id) { return { path: name + '/' + id }; } }; },
+    collection: collectionRef,
     async runTransaction(callback) {
       const writes = [];
       const tx = {
