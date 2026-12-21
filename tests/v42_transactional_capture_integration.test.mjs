@@ -102,6 +102,7 @@ async function runV42WithCapture({ kind, initial, paid, amount, paymentChannel =
     renderCustomersDebts: () => {},
     renderPosTable: () => {},
     closeModal: () => {},
+    showInvoicePostSaveActions: () => {},
     console
   };
   let stagedOperation = null;
