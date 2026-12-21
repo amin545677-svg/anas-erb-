@@ -188,7 +188,7 @@ jobs:
           node tests/supplier_statement_ui_test.js
           node --test tests/cashbox_readonly_ledger_test.js
           node --test tests/user-rbac-policy.test.mjs
-          node --test tests/capital_ledger.test.js
+          node --test tests/capital_ledger.test.js tests/capital_ledger_service.test.js
       - name: Verify deployable Functions bundle matches canonical ledger modules
         run: |
           node scripts/verify-reverse-ledger-core-parity.mjs
@@ -201,7 +201,7 @@ jobs:
       - name: Install and load the Firebase Functions runtime package
         run: |
           npm install --prefix functions --omit=dev --no-audit --no-fund
-          GCLOUD_PROJECT=anas-erp-staging-a25e1 node -e "const f=require('./functions'); if(typeof f.executeReverseLedger!=='function'||typeof f.createTrustedReverseLedgerBackup!=='function'||typeof f.restoreTrustedReverseLedgerBackup!=='function'||typeof f.executeSettlementAllocation!=='function') process.exit(1); console.log('Firebase reverse-ledger, settlement-allocation and trusted backup callables loaded.');"
+          GCLOUD_PROJECT=anas-erp-staging-a25e1 node -e "const f=require('./functions'); if(typeof f.executeReverseLedger!=='function'||typeof f.createTrustedReverseLedgerBackup!=='function'||typeof f.restoreTrustedReverseLedgerBackup!=='function'||typeof f.executeSettlementAllocation!=='function'||typeof f.postCapitalLedgerOperation!=='function') process.exit(1); console.log('Firebase reverse-ledger, settlement-allocation and trusted backup callables loaded.');"
       - name: Run staging Firebase callable client and isolated browser console tests
         run: node --test tests/reverse_ledger_firebase_callable_client.test.cjs tests/reverse_ledger_staging_console.test.cjs tests/reverse_ledger_staging_app_check_optional.test.cjs tests/staging_hosting_bundle.test.mjs tests/staging_functions_dispatch_contract.test.mjs
       - name: Run trusted reverse-ledger authorization, server adapter, bank settlement, reservation Worker and sync CAS integration tests

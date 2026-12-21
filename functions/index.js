@@ -14,6 +14,7 @@ const { authorizePreparedReverseOperation } = require('./reverse-ledger-adapter.
 const { createReverseLedgerHandler } = require('./reverse-ledger-service.js');
 const { createReverseLedgerBackupHandlers } = require('./reverse-ledger-backup-service.js');
 const { createSettlementAllocationHandler } = require('./settlement-allocation-service.js');
+const { createCapitalLedgerHandler } = require('./capital-ledger-service.js');
 
 if (!getApps().length) initializeApp();
 
@@ -55,3 +56,11 @@ const reverseLedgerBackupHandlers = createReverseLedgerBackupHandlers({
 exports.createTrustedReverseLedgerBackup = onCall({ ...CALLABLE_BASE_OPTIONS, maxInstances: 5 }, reverseLedgerBackupHandlers.createTrustedReverseLedgerBackup);
 
 exports.restoreTrustedReverseLedgerBackup = onCall({ ...CALLABLE_BASE_OPTIONS, maxInstances: 5 }, reverseLedgerBackupHandlers.restoreTrustedReverseLedgerBackup);
+
+const postCapitalLedgerOperation = createCapitalLedgerHandler({
+  db: getFirestore(),
+  getUser: uid => getAuth().getUser(uid),
+  FieldValue,
+  HttpsError
+});
+exports.postCapitalLedgerOperation = onCall({ ...CALLABLE_BASE_OPTIONS, maxInstances: 5 }, postCapitalLedgerOperation);

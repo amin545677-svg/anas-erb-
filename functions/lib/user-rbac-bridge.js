@@ -8,7 +8,9 @@ const FINANCIAL_ACTIONS = new Set([
   'reverse_sale_return',
   'reverse_purchase_return',
   'reverse_invoice_cancel',
-  'settlement_allocation_post'
+  'settlement_allocation_post',
+  'capital.contribute', 'capital.withdraw', 'capital.reduce',
+  'capital.close_period', 'capital.correct'
 ]);
 
 function authorizeFinancialScope({ uid, grant, action, resource = {}, state = {} }) {
@@ -41,6 +43,10 @@ function authorizeFinancialScope({ uid, grant, action, resource = {}, state = {}
     deny('Financial record belongs to a different or unresolved tenant.');
   }
 
+  const tenantWideAction = action.startsWith('capital.');
+  if (tenantWideAction) {
+    return Object.freeze({ authorized: true, tenantId: resourceTenant, storeId: null, action });
+  }
   const storeIds = Array.isArray(grant.storeIds) ? grant.storeIds.filter(
     value => typeof value === 'string' && value.trim()
   ) : [];
