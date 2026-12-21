@@ -21,25 +21,6 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Capital accounting is server-authoritative. Browser clients must never
-    // create, alter, or delete grants, periods, operations, journal entries,
-    // or account balances. Trusted Admin SDK calls bypass Firestore Rules.
-    match /capitalLedgerGrants/{uid} {
-      allow read, write: if false;
-    }
-    match /capitalLedgerPeriods/{periodId} {
-      allow read, write: if false;
-    }
-    match /capitalLedgerOperations/{operationId} {
-      allow read, write: if false;
-    }
-    match /capitalLedgerEntries/{entryId} {
-      allow read, write: if false;
-    }
-    match /capitalLedgerAccounts/{accountId} {
-      allow read, write: if false;
-    }
-
     // These collections are server-authoritative. Service-account access
     // bypasses Firestore Rules; browser clients never read or write them.
     match /users/{userId}/reverseLedgerGrants/{grantId} {
@@ -55,21 +36,6 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /users/{userId}/reverseLedgerEntries/{entryId} {
-      allow read, write: if false;
-    }
-    match /users/{userId}/capitalLedgerGrants/{grantId} {
-      allow read, write: if false;
-    }
-    match /users/{userId}/capitalLedgerPeriods/{periodId} {
-      allow read, write: if false;
-    }
-    match /users/{userId}/capitalLedgerOperations/{operationId} {
-      allow read, write: if false;
-    }
-    match /users/{userId}/capitalLedgerEntries/{entryId} {
-      allow read, write: if false;
-    }
-    match /users/{userId}/capitalLedgerAccounts/{accountId} {
       allow read, write: if false;
     }
   }
