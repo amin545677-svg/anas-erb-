@@ -272,6 +272,7 @@ export async function buildStagingHosting(options = {}) {
     "                        catch(storageError){payload.history=[];console.warn('ANAS AI conversation storage unavailable:',storageError);if(fallback){fallback.style.display='block';fallback.textContent='تعذر استعادة سجل المحادثات من هذا الجهاز؛ سيُرسل السؤال الحالي فقط.';}}\n" +
     "                    }\n" +
     "                }\n" +
+    "                payload.stream=!webSearch&&outputFormat==='text';\n" +
     "                anasAiAppendMessage('user',question);\n";
   stagedHtml = replaceStagingOnce(stagedHtml, aiTokenReadyAnchor, aiTokenReadyReplacement, 'AI conversation history request');
 

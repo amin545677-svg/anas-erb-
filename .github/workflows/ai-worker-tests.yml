@@ -2,6 +2,8 @@ name: AI Worker Unit Tests
 
 on:
   push:
+      - 'scripts/build-staging-hosting.mjs'
+      - 'tests/ai_center_interactions.test.mjs'
     branches: [main, staging/unified-release-candidate]
     paths:
       - 'cloudflare/worker_openai_ai.js'
@@ -10,6 +12,8 @@ on:
       - 'tests/ai_conversations_persistence.test.mjs'
       - '.github/workflows/ai-worker-tests.yml'
   pull_request:
+      - 'scripts/build-staging-hosting.mjs'
+      - 'tests/ai_center_interactions.test.mjs'
     paths:
       - 'cloudflare/worker_openai_ai.js'
       - 'tests/worker_openai_ai.test.mjs'
@@ -33,3 +37,5 @@ jobs:
           node-version: '22'
       - name: Run AI Worker tests
         run: node --test tests/worker_openai_ai.test.mjs tests/ai_conversations_persistence.test.mjs
+      - name: Run AI Center request and staging-stream contracts
+        run: node --test tests/ai_center_interactions.test.mjs

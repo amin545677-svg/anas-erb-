@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const css = fs.readFileSync(new URL('../anas-erp-ui-safe-enhancements.css', import.meta.url), 'utf8');
+const stagingBuilder = fs.readFileSync(new URL('../scripts/build-staging-hosting.mjs', import.meta.url), 'utf8');
 
 function hasFunction(name) {
   return new RegExp('function\\s+' + name + '\\s*\\(').test(html);
@@ -346,4 +347,11 @@ test('streaming AI message factory declares and returns one mutable content node
     'streaming message factory must not redeclare its content binding');
   assert.match(source, /item\.appendChild\(content\)/);
   assert.match(source, /return \{content,log\}/);
+});
+
+test('Staging AI streams standard text chat and keeps web research opt-in', () => {
+  assert.match(stagingBuilder, /payload\\.stream=!webSearch&&outputFormat==='text'/,
+    'ordinary text chat must use the already-supported SSE transport; web research and workbooks remain non-streaming');
+  assert.ok(stagingBuilder.includes("'<input id=\\"anasAiWebSearch\\" type=\\"checkbox\\">'"),
+    'web search must remain an explicit opt-in rather than consuming web-search calls by default');
 });
