@@ -56,9 +56,14 @@ function createQueue({storage,send,now=()=>new Date().toISOString()}={}){
     const q=await read(),item=q.find(value=>value.id===key);
     if(!item)throw Error("PRINT_JOB_NOT_FOUND");
     if(item.status==="PRINTED")return{id:item.id,status:"PRINTED",duplicate:true};
+    if(item.status==="HANDED_OFF")return{id:item.id,status:"HANDED_OFF",confirmationRequired:true,duplicate:true};
     item.attempts++;
     try{
-     await send(un64(item.payloadBase64),item.metadata);
+     const sent=await send(un64(item.payloadBase64),item.metadata);
+     if(sent&&sent.status==="RAWBT_HANDOFF_REQUESTED"){
+      item.status="HANDED_OFF";item.handedOffAt=now();await saveQueue(storage,q);
+      return{id:item.id,status:item.status,confirmationRequired:true};
+     }
      item.status="PRINTED";item.printedAt=now();await saveQueue(storage,q);
      return{id:item.id,status:item.status};
     }catch(error){
@@ -67,6 +72,14 @@ function createQueue({storage,send,now=()=>new Date().toISOString()}={}){
    })();
    activePrintJobs.set(key,task);
    try{return await task;}finally{if(activePrintJobs.get(key)===task)activePrintJobs.delete(key);}
+  },
+  async confirmPrinted(id){
+   const key=String(id),q=await read(),item=q.find(value=>value.id===key);
+   if(!item)throw Error("PRINT_JOB_NOT_FOUND");
+   if(item.status==="PRINTED")return{id:item.id,status:"PRINTED",duplicate:true};
+   if(item.status!=="HANDED_OFF")throw Error("PRINT_JOB_NOT_AWAITING_CONFIRMATION");
+   item.status="PRINTED";item.printedAt=now();item.confirmedByUser=true;await saveQueue(storage,q);
+   return{id:item.id,status:"PRINTED",confirmed:true};
   },
   async list(){return(await read()).map(item=>({id:item.id,status:item.status,attempts:item.attempts,metadata:item.metadata,lastError:item.lastError||null}));}
  });
@@ -80,7 +93,7 @@ async function printDocument(doc,options={}){const storage=root.ANASResilientSto
 function isPhysicalPrinterConnected(){
  const settings=getSettings();
  const bridge=root.Android||root.AnasPrinterBridge;
- if(settings.transport==="android"&&bridge&&typeof bridge.printEscPosBase64==="function")return true;
+ if(bridge&&typeof bridge.printEscPosBase64==="function"&&(settings.transport==="android"||settings.transport==="auto"||!settings.transport))return true;
  const bluetoothApi=root.navigator&&root.navigator.bluetooth;
  if(!bluetoothApi||typeof bluetoothApi.getDevices!=="function"||!settings.deviceId)return false;
  return bluetoothApi.getDevices().then(devices=>{
