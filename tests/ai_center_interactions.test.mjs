@@ -356,6 +356,6 @@ test('Staging AI streams standard text chat and keeps web research opt-in', () =
     'web search must remain an explicit opt-in rather than consuming web-search calls by default');
   assert.ok(stagingBuilder.includes("anas-erp-openai-ai-staging.amin545677.workers.dev"),
     'Staging build must use the isolated AI Worker hostname');
-  assert.ok(stagingBuilder.includes("saved.replace('anas-erp-openai-ai.amin545677.workers.dev','anas-erp-openai-ai-staging.amin545677.workers.dev')"),
-    'Staging build must migrate the previous saved production Worker URL');
+  assert.ok(stagingBuilder.includes("saved.replace(") && stagingBuilder.includes("productionAiWorkerHost") && stagingBuilder.includes("stagingAiWorkerHost"),
+    'Staging build must migrate the previous saved production Worker URL to the isolated Worker');
 });
