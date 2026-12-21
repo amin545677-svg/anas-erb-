@@ -15,6 +15,8 @@ export const USER_PERMISSION_IDS = Object.freeze([
   "inventory.read", "inventory.adjust", "inventory.transfer",
   "returns.read", "returns.create", "returns.approve",
   "cashbox.read", "cashbox.receive", "cashbox.pay", "cashbox.expense",
+  "capital.read", "capital.contribute", "capital.withdraw",
+  "capital.reduce", "capital.close_period", "capital.correct",
   "reports.read",
   "users.read", "users.create", "users.update", "users.disable", "users.manage_roles",
   "settings.read", "settings.update",
