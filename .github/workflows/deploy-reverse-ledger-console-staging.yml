@@ -412,7 +412,7 @@ jobs:
             const runsResponse = await fetch(root + '/actions/workflows/deploy-reverse-ledger-functions-staging.yml/runs?branch=' + encodeURIComponent(process.env.GITHUB_REF_NAME) + '&per_page=100', { headers });
             if (!runsResponse.ok) throw new Error('Unable to inspect Functions deployment runs: HTTP ' + runsResponse.status);
             const runs = await runsResponse.json();
-            const run = (runs.workflow_runs || []).find(row => row.event === 'push' && row.head_sha === process.env.GITHUB_SHA);
+            const run = (runs.workflow_runs || []).find(row => ['push', 'workflow_dispatch'].includes(row.event) && row.head_sha === process.env.GITHUB_SHA);
             if (run?.status === 'completed') {
               const jobsResponse = await fetch(root + '/actions/runs/' + run.id + '/jobs?per_page=100', { headers });
               if (!jobsResponse.ok) throw new Error('Unable to inspect Functions deployment jobs: HTTP ' + jobsResponse.status);
