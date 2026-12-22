@@ -111,7 +111,7 @@ test('bulk price correction restores all original prices when persistence fails'
 });
 
 test('product form accepts comma decimals and caps money at two decimal places', () => {
-  assert.match(html, /const normalized=raw\.replace\(',', '\\.'\)/);
+  assert.match(html, /raw\.replace\(\s*['"],['"]\s*,\s*['"]\.['"]\s*\)/);
   assert.match(html, /maxDecimals:2/);
   for (const id of ['newProdPrice1Input','newProdPrice2Input','newProdPrice3Input','newProdBuyCostInput']) {
     assert.match(html, new RegExp('type="text" inputmode="decimal" autocomplete="off" id="' + id + '"'));
