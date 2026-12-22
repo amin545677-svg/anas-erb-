@@ -11070,7 +11070,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                     await anasLoadSheetJs();
                 }
                 const tables=Array.from(root.querySelectorAll('table')),workbook=XLSX.utils.book_new();
-                const safeCell=value=>{const text=String(value??'').slice(0,4000);return /^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)?("'"+text):text;};
+                const safeCell=value=>{const text=String(value??'').slice(0,4000);return /^[\s\u0000-\u001f]*[=+@-]/.test(text)?("'"+text):text;};
                 if(tables.length){
                     tables.forEach((table,index)=>{
                         const rows=Array.from(table.querySelectorAll('tr')).filter(tr=>!tr.hidden).map(tr=>Array.from(tr.querySelectorAll('th,td')).map(cell=>safeCell(cell.innerText||cell.textContent)));
