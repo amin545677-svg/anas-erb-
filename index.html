@@ -4040,9 +4040,14 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 return false;
             }
             AppData.activePriceTier = nextTier;
-            posCart.forEach(item => {
+            // Build a new cart snapshot instead of mutating the existing cart rows.
+            // This keeps the previous persisted map intact if saveDB rejects the write.
+            posCart = posCart.map(item => {
                 const p = (AppData.products || []).find(x => String(x.id) === String(item.id));
-                if (p) item.price = (nextTier === 2 ? (p.price2 || p.price1) : (nextTier === 3 ? (p.price3 || p.price1) : p.price1));
+                if (!p) return Object.assign({}, item);
+                const nextPrice = nextTier === 2 ? (p.price2 || p.price1)
+                    : nextTier === 3 ? (p.price3 || p.price1) : p.price1;
+                return Object.assign({}, item, { price: nextPrice });
             });
             const nextCartMap = previousCartMap ? { ...previousCartMap } : {};
             nextCartMap[activeTab] = posCart;
@@ -9619,41 +9624,60 @@ function wtAuditTransfers(){
         }
 
         function bulkEditPricesPrompt() {
-            const pctText=prompt('أدخل نسبة الزيادة أو التخفيض لجميع الأسعار (مثال: 5 أو -5). لا يمكن تخفيض السعر بأكثر من 100%.');
-            if(pctText===null)return;
-            const raw=pctText.trim();
-            if(!raw){alert('لم تدخل نسبة؛ لم تتغير الأسعار.');return;}
-            const pct=Number(raw);
-            if(!Number.isFinite(pct)||pct < -100){alert('النسبة غير صالحة. أدخل رقمًا صحيحًا لا يقل عن -100%. لم تتغير الأسعار.');return;}
-            if(!Array.isArray(AppData.products)||!AppData.products.length){alert('لا توجد منتجات لتعديل أسعارها.');return;}
-            const factor=1+pct/100;
-            const priceKeys=['price1','price2','price3'];
-            const changes=[];
-            for(const p of AppData.products){
-                for(const key of priceKeys){
-                    if(p[key]===undefined||p[key]===null||p[key]==='')continue;
-                    const oldPrice=Number(p[key]);
-                    if(!Number.isFinite(oldPrice)||oldPrice<0){alert('تعذر التعديل لأن سعرًا غير صالح موجود في المنتج «'+(p.name||p.id||'غير معروف')+'» ('+key+'). لم يتم تعديل أي سعر.');return;}
-                    const newPrice=Math.round(oldPrice*factor);
-                    if(!Number.isFinite(newPrice)||newPrice<0){alert('النسبة ستنتج سعرًا غير صالح. لم يتم تعديل أي سعر.');return;}
-                    changes.push({p,key,oldPrice,newPrice});
-                }
-            }
-            if(!changes.length){alert('لم يُعثر على أسعار مسجلة قابلة للتعديل.');return;}
-            if(!confirm('سيتم تعديل '+changes.length+' حقل سعر بنسبة '+pct+'%. ستُحفظ الأسعار الحالية أولًا في الذاكرة للتمكن من التراجع إذا فشل الحفظ. متابعة؟'))return;
-            const before=changes.map(c=>({p:c.p,key:c.key,value:c.p[c.key]}));
-            try{
-                changes.forEach(c=>{c.p[c.key]=c.newPrice;});
-                if(typeof saveDB!=='function'||saveDB()!==true)throw new Error('فشل حفظ قاعدة البيانات');
-            }catch(e){
-                before.forEach(c=>{c.p[c.key]=c.value;});
-                console.error('Bulk price update failed',e);
-                alert('فشل تحديث الأسعار وتمت استعادة القيم السابقة في الذاكرة. لم يتم اعتماد التعديل؛ تحقق من التخزين قبل إعادة المحاولة.');
+            const pctText = prompt('أدخل نسبة الزيادة أو التخفيض لجميع الأسعار (مثال: 5 أو -5 أو 2,50). لا يمكن تخفيض السعر بأكثر من 100%.');
+            if (pctText === null) return;
+            const raw = String(pctText).trim();
+            if (!raw || (raw.includes(',') && raw.includes('.'))) {
+                alert('النسبة غير صالحة. استخدم فاصلاً عشرياً واحداً؛ لم تتغير الأسعار.');
                 return;
             }
-            try{if(typeof renderQuickProducts==='function')renderQuickProducts();}catch(e){console.error('Quick products refresh failed',e);}
-            try{if(typeof renderInventoryList==='function')renderInventoryList();}catch(e){console.error('Inventory refresh failed',e);}
-            alert('تم تحديث '+changes.length+' حقل سعر وحفظه بنجاح.'); 
+            const pctHundredths = anasDecimalToScaledInteger(raw, 2);
+            if (!Number.isSafeInteger(pctHundredths) || pctHundredths < -10000) {
+                alert('النسبة غير صالحة. أدخل رقماً لا يقل عن -100% وبحد أقصى منزلتين عشريتين؛ لم تتغير الأسعار.');
+                return;
+            }
+            if (!Array.isArray(AppData.products) || !AppData.products.length) {
+                alert('لا توجد منتجات لتعديل أسعارها.');
+                return;
+            }
+            const multiplier = 10000n + BigInt(pctHundredths);
+            const priceKeys = ['price1', 'price2', 'price3'];
+            const changes = [];
+            for (const p of AppData.products) {
+                for (const key of priceKeys) {
+                    if (p[key] === undefined || p[key] === null || p[key] === '') continue;
+                    const oldCents = anasToCents(p[key]);
+                    if (!Number.isSafeInteger(oldCents) || oldCents < 0) {
+                        alert('تعذر التعديل لأن سعراً غير صالح موجود في المنتج «' + (p.name || p.id || 'غير معروف') + '» (' + key + '). لم يتم تعديل أي سعر.');
+                        return;
+                    }
+                    const nextCentsBig = (BigInt(oldCents) * multiplier + 5000n) / 10000n;
+                    if (nextCentsBig < 0n || nextCentsBig > BigInt(Number.MAX_SAFE_INTEGER)) {
+                        alert('النسبة ستنتج سعراً خارج المجال الرقمي الآمن. لم يتم تعديل أي سعر.');
+                        return;
+                    }
+                    changes.push({ p, key, oldPrice: p[key], newPrice: anasCentsToCurrency(Number(nextCentsBig)) });
+                }
+            }
+            if (!changes.length) {
+                alert('لم يُعثر على أسعار مسجلة قابلة للتعديل.');
+                return;
+            }
+            const pct = pctHundredths / 100;
+            if (!confirm('سيتم تعديل ' + changes.length + ' حقل سعر بنسبة ' + pct + '%. ستُحفظ الأسعار الحالية أولاً للتمكن من التراجع إذا فشل الحفظ. متابعة؟')) return;
+            const before = changes.map(c => ({ p: c.p, key: c.key, value: c.oldPrice }));
+            try {
+                changes.forEach(c => { c.p[c.key] = c.newPrice; });
+                if (typeof saveDB !== 'function' || saveDB() !== true) throw new Error('فشل حفظ قاعدة البيانات');
+            } catch (e) {
+                before.forEach(c => { c.p[c.key] = c.value; });
+                console.error('Bulk price update failed', e);
+                alert('فشل تحديث الأسعار وتمت استعادة القيم السابقة. لم يتم اعتماد التعديل؛ تحقق من التخزين قبل إعادة المحاولة.');
+                return;
+            }
+            try { if (typeof renderQuickProducts === 'function') renderQuickProducts(); } catch (e) { console.error('Quick products refresh failed', e); }
+            try { if (typeof renderInventoryList === 'function') renderInventoryList(); } catch (e) { console.error('Inventory refresh failed', e); }
+            alert('تم تحديث ' + changes.length + ' حقل سعر وحفظه بنجاح.');
         }
 
         // ================= بطاقة المنتج والوحدة والصور =================
