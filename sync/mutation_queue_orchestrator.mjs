@@ -27,7 +27,9 @@ const uniqueByOpId = items => {
   });
 };
 const statusOf = response => response?.status ?? response?.httpStatus ?? 200;
-const hasCommittedRevision = value => typeof value === "string" && value.trim().length > 0;
+const hasCommittedRevision = value =>
+  (typeof value === "string" && value.trim().length > 0) ||
+  (Number.isSafeInteger(value) && value >= 0);
 const isConflict = error => statusOf(error) === 409 || error?.status === 409 || error?.httpStatus === 409;
 const SERVER_OWNED_MUTATION_TYPES = new Set([
   "SALE_RETURN",
