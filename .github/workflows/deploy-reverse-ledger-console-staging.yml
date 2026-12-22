@@ -117,8 +117,8 @@ jobs:
           import fs from 'node:fs';
           const cfg = JSON.parse(fs.readFileSync('firebase.staging.hosting.json', 'utf8'));
           if (cfg.hosting?.site !== 'anas-erp-staging-a25e1' || cfg.hosting?.public !== 'staging-site') throw new Error('Hosting target is not isolated Staging');
-          if (!fs.readFileSync('sw.js', 'utf8').includes("const CACHE = 'anas-erp-v54-25-r46';")) throw new Error('Root Service Worker is not r46');
-          if (!fs.readFileSync('scripts/build-staging-hosting.mjs', 'utf8').includes(" | SW: r46 | Env: Staging")) throw new Error('ERP build stamp does not match r46 Service Worker');
+          if (!fs.readFileSync('sw.js', 'utf8').includes("const CACHE = 'anas-erp-v54-25-r48';")) throw new Error('Root Service Worker is not r48');
+          if (!fs.readFileSync('scripts/build-staging-hosting.mjs', 'utf8').includes(" | SW: r48 | Env: Staging")) throw new Error('ERP build stamp does not match r48 Service Worker');
           NODE
           npm install --no-audit --no-fund
           node --check scripts/build-staging-hosting.mjs
@@ -131,7 +131,7 @@ jobs:
           const exists = (file) => fs.accessSync(root + '/' + file);
           const checks = [
             ['ERP shell + isolated Firebase project', () => { exists('erp/index.html'); assert.ok(read('erp/index.html').includes('"projectId":"anas-erp-staging-a25e1"')); }],
-            ['ERP service worker + r46 cache namespace', () => { exists('erp/sw.js'); assert.ok(read('erp/sw.js').includes("anas-erp-v54-25-r46")); }],
+            ['ERP service worker + r48 cache namespace', () => { exists('erp/sw.js'); assert.ok(read('erp/sw.js').includes("anas-erp-v54-25-r48")); }],
             ['PWA manifest', () => { exists('erp/manifest.webmanifest'); assert.ok(read('erp/index.html').includes('manifest.webmanifest')); }],
             ['Local Firebase SDK wiring', () => { exists('erp/vendor/firebase/firebase-compat.js'); assert.ok(read('erp/index.html').includes('./vendor/firebase/firebase-compat.js')); }],
             ['Android resilient storage', () => { exists('erp/storage/android-resilient-storage.js'); }],
@@ -312,8 +312,8 @@ jobs:
           ! grep -q 'projectId:"anas-erb"' staging-site/erp/index.html
           grep -q 'projectId":"anas-erp-staging-a25e1' staging-site/erp/index.html
           short_sha="${GITHUB_SHA:0:7}"
-          grep -Fq "Build SHA: ${short_sha} | SW: r46 | Env: Staging" staging-site/erp/index.html
-          grep -Fq "SW: r46 | Build SHA: ${short_sha}" staging-site/erp/index.html
+          grep -Fq "Build SHA: ${short_sha} | SW: r48 | Env: Staging" staging-site/erp/index.html
+          grep -Fq "SW: r48 | Build SHA: ${short_sha}" staging-site/erp/index.html
           grep -Fq 'id="anasBuildStamp"' staging-site/erp/index.html
           echo "PASS: generated ERP bundle contains the exact deployment SHA in both About-app and live status identities."
 
@@ -354,8 +354,8 @@ jobs:
           fetch_expect "/config.js" "staging-only allowed origin" '"allowedOrigins":["https://anas-erp-staging-a25e1.web.app"]'
           fetch_expect "/erp/" "V42 ERP/POS shell" "Anas ERP v42"
           fetch_expect "/erp/" "ERP staging project config" '"projectId":"anas-erp-staging-a25e1"'
-          fetch_expect "/erp/" "exact deployed commit and r46 build stamp" "Build SHA: ${short_sha} | SW: r46 | Env: Staging"
-          fetch_expect "/erp/sw.js" "r46 service-worker cache namespace" "const CACHE = 'anas-erp-v54-25-r46';"
+          fetch_expect "/erp/" "exact deployed commit and r48 build stamp" "Build SHA: ${short_sha} | SW: r48 | Env: Staging"
+          fetch_expect "/erp/sw.js" "r48 service-worker cache namespace" "const CACHE = 'anas-erp-v54-25-r48';"
           fetch_expect "/erp/sw.js" "ERP offline service worker" "android-resilient-storage.js"
           fetch_expect "/erp/sw.js" "offline sales report engine precache" "./sales-report-engine.js"
           fetch_expect "/erp/sales-report-engine.js" "sales report engine asset" "ANASSalesReports"
@@ -478,7 +478,7 @@ jobs:
             result: 'PASS',
             testedSha: process.env.DEPLOY_SHA,
             projectId: 'anas-erp-staging-a25e1',
-            serviceWorker: 'anas-erp-v54-25-r46',
+            serviceWorker: 'anas-erp-v54-25-r48',
             acceptance: {
               saleLifecycle: 'PASS — isolated Chromium POS lifecycle regression',
               fractionalQuantityAndExactUnits: 'PASS — Micro POS BigInt/micro-unit regression',
@@ -498,7 +498,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: anas-erp-r46-staging-acceptance-${{ github.sha }}
+          name: anas-erp-r48-staging-acceptance-${{ github.sha }}
           path: |
             ${{ runner.temp }}/anas-staging-live-e2e-evidence.json
             ${{ runner.temp }}/anas-staging-acceptance-certificate.json
