@@ -226,7 +226,7 @@ async function setMockCloudRoutes(page, state) {
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: 409 }) });
         return;
       }
-      state.cloud = { data: body.data, revision: state.cloud.revision + 1 };
+      state.cloud = { data: body.data, revision: String(Number(state.cloud.revision) + 1) };
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: 200, revision: state.cloud.revision }) });
       return;
     }
