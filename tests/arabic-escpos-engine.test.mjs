@@ -76,3 +76,22 @@ test("custom report XLSX export neutralizes formula cells and sanitizes Unicode 
  assert.ok(live.includes("return /^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)?"));
  assert.ok(live.includes("title.replace(/[^\\p{L}\\p{N}_-]+/gu,'_')"));
 });
+
+
+test("explicit Bluetooth selection hands off to RawBT when Web Bluetooth is unavailable",async()=>{
+ const oldLocation=Object.getOwnPropertyDescriptor(globalThis,"location"),oldNavigator=Object.getOwnPropertyDescriptor(globalThis,"navigator"),oldAndroid=globalThis.Android;
+ let href="";
+ Object.defineProperty(globalThis,"location",{configurable:true,value:{set href(value){href=value;},get href(){return href;}}});
+ Object.defineProperty(globalThis,"navigator",{configurable:true,value:{}});
+ delete globalThis.Android;
+ try{
+  const result=await engine.sendPreferred(new Uint8Array([0x1d,0x76,0x30]),{transport:"bluetooth"});
+  assert.equal(result.status,"RAWBT_HANDOFF_REQUESTED");
+  assert.match(href,/^rawbt:base64,/);
+  await assert.rejects(()=>engine.sendPreferred(new Uint8Array([1]),{transport:"bluetooth",allowRawBTFallback:false}),/WEB_BLUETOOTH_UNAVAILABLE/);
+ }finally{
+  if(oldLocation)Object.defineProperty(globalThis,"location",oldLocation);else delete globalThis.location;
+  if(oldNavigator)Object.defineProperty(globalThis,"navigator",oldNavigator);else delete globalThis.navigator;
+  if(oldAndroid===undefined)delete globalThis.Android;else globalThis.Android=oldAndroid;
+ }
+});

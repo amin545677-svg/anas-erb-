@@ -1458,7 +1458,9 @@
       const store=previousConfig&&typeof previousConfig==='object'?previousConfig:{};
       const settings=g.ANASArabicEscPos&&typeof g.ANASArabicEscPos.getSettings==='function'?g.ANASArabicEscPos.getSettings():{};
       const configured=String(store.printerTransport||'').trim().toLowerCase();
-      const resolvedTransport=configured&&configured!=='auto'?configured:String(settings.transport||configured||'auto').trim().toLowerCase();
+      let resolvedTransport=configured&&configured!=='auto'?configured:String(settings.transport||configured||'auto').trim().toLowerCase();
+      if(resolvedTransport==='usb'&&!(g.navigator&&g.navigator.usb))resolvedTransport='system';
+      if(resolvedTransport==='android'&&!((g.Android&&typeof g.Android.printEscPosBase64==='function')||(g.AnasPrinterBridge&&typeof g.AnasPrinterBridge.printEscPosBase64==='function')))resolvedTransport='system';
       const resolvedUrl=String(store.printerGatewayUrl||settings.networkUrl||'').trim();
       const oldTransport=store.printerTransport,oldUrl=store.printerGatewayUrl;
       const hadTransport=Object.prototype.hasOwnProperty.call(store,'printerTransport');
