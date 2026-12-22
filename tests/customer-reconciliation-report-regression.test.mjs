@@ -130,7 +130,7 @@ test('4. Actual production search, CSV export and print run on the generated rec
   assert.equal(visibleRows.length,2);assert.match(csv,/عميل المصادقة/);assert.match(csv,/عميل قديم/);assert.match(csv,/الرصيد الختامي المستحق للمصادقة/);
   for(const row of visibleRows)for(const cell of row.split('\t'))assert.ok(csv.includes(cell),'CSV missing table cell: '+cell);
   await page.evaluate(()=>{
-   window.__printedHtml='';window.open=()=>({document:{open(){},write(html){window.__printedHtml=html;},close(){}},focus(){},print(){window.__didPrint=true;}});
+   window.__printedHtml='';window.anasPrintWithNativeBridge=()=>false;window.open=()=>({document:{open(){},write(html){window.__printedHtml=html;},close(){}},focus(){},print(){window.__didPrint=true;}});
    window.anasPrintCurrentReport();
   });
   await page.waitForTimeout(350);
