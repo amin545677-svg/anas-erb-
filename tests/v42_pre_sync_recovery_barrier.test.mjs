@@ -56,7 +56,7 @@ function interruptedAfterAppDataSave() {
 test("pre-pull barrier recovers PREPARED before pulling V1 and reaches expected V2 balances", async () => {
   const storage = interruptedAfterAppDataSave();
   const order = [];
-  let cloud = { data: cloudV1(), revision: 1 };
+  let cloud = { data: cloudV1(), revision: "rev-1" };
 
   const orchestrator = createMutationQueueOrchestrator({
     storage,
@@ -71,7 +71,7 @@ test("pre-pull barrier recovers PREPARED before pulling V1 and reaches expected 
       assert.equal(storage.json(MUTATION_KEYS.pending)[0]?.status, "PENDING",
         "recovered operation must remain queued until cloud accepts");
       if (baseRevision !== cloud.revision) return { status: 409 };
-      cloud = { data: structuredClone(data), revision: cloud.revision + 1 };
+      cloud = { data: structuredClone(data), revision: "rev-2" };
       return { status: 200, revision: cloud.revision };
     }
   });
@@ -94,11 +94,11 @@ test("pre-push barrier also resolves a PREPARED operation before an ordinary upl
   let observedQueue = null;
   const orchestrator = createMutationQueueOrchestrator({
     storage,
-    pullCloud: async () => ({ data: cloudV1(), revision: 1 }),
+    pullCloud: async () => ({ data: cloudV1(), revision: "rev-1" }),
     pushCloud: async ({ data }) => {
       observedQueue = storage.json(MUTATION_KEYS.pending);
       assert.equal(observedQueue[0]?.status, "PENDING");
-      return { status: 200, revision: 2 };
+      return { status: 200, revision: "rev-2" };
     }
   });
 
