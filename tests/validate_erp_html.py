@@ -1062,6 +1062,13 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
         "body.anas-thermal-print-mode > *:not(#receiptPrintArea)",
         "position: static !important",
         "cleanupThermalPrintMode",
+        "BLE_PRINTER_PROFILES",
+        "000018f0-0000-1000-8000-00805f9b34fb",
+        "00002af1-0000-1000-8000-00805f9b34fb",
+        "getPrimaryServices",
+        "cfgPrinterBleServiceUuid",
+        "cfgPrinterBleCharacteristicUuid",
+        "cfgPrinterBleChunkSize",
     ]
     if any(guard not in source for guard in thermal_page_guards):
         errors.append("thermal receipt printing must isolate roll paper sizing and restore print mode")

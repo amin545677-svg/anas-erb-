@@ -2793,12 +2793,19 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <select id="cfgPrinterTransport" class="field-input">
                         <option value="auto">تلقائي — اكتشاف الوسائل المتاحة</option>
                         <option value="system">طباعة النظام — أي طابعة مثبتة على الهاتف أو الحاسوب</option>
-                        <option value="bluetooth">Bluetooth</option>
+                        <option value="bluetooth">Bluetooth LE (BLE)</option>
                         <option value="usb">USB (WebUSB)</option>
                         <option value="android">Android Print Bridge</option>
                         <option value="network">بوابة طباعة الشبكة (HTTP/HTTPS)</option>
                         <option value="rawbt">RawBT</option>
                     </select>
+                    <label style="margin-top:10px;">BLE Service UUID (اختياري للطابعات غير القياسية):</label>
+                    <input type="text" id="cfgPrinterBleServiceUuid" class="field-input" dir="ltr" placeholder="000018f0-0000-1000-8000-00805f9b34fb">
+                    <label style="margin-top:10px;">BLE Write Characteristic UUID (اختياري):</label>
+                    <input type="text" id="cfgPrinterBleCharacteristicUuid" class="field-input" dir="ltr" placeholder="00002af1-0000-1000-8000-00805f9b34fb">
+                    <label style="margin-top:10px;">حجم حزمة BLE (20–180 بايت):</label>
+                    <input type="number" id="cfgPrinterBleChunkSize" class="field-input" min="20" max="180" step="1" value="20">
+                    <small style="display:block;line-height:1.6;color:var(--text-muted,#64748b);">يدعم BLE-GATT مع اكتشاف ملفات الطابعات الشائعة تلقائياً. طابعات Bluetooth Classic SPP تحتاج تطبيق RawBT أو خدمة طباعة Android.</small>
                     <label style="margin-top:10px;">رابط بوابة الطباعة الشبكية (اختياري):</label>
                     <input type="url" id="cfgPrinterGatewayUrl" class="field-input" dir="ltr" placeholder="https://print-gateway.local/print">
                     <small style="display:block;line-height:1.6;color:var(--text-muted,#64748b);">اتصال LAN المباشر عبر TCP لا تسمح به المتصفحات عادةً؛ استخدم بوابة طباعة محلية تدعم POST وCORS أو جسر Android.</small>
@@ -6288,7 +6295,12 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                         items:(Array.isArray(inv.items)?inv.items:[]).map(item=>({name:item.name,quantity:String(item.qty??0),unitPriceMinor:toMinor(item.price??0),
                             totalMinor:toMinor(item.total??anasCentsToCurrency(anasLineTotalCents(anasToQtyUnits(item.qty??0),anasToCents(item.price??0))))})),footer:store.footer||'شكراً لثقتكم'});
                     const attemptSuffix=Date.now().toString(36)+'-'+(window.__ANAS_PRINT_ATTEMPT_SEQ=(window.__ANAS_PRINT_ATTEMPT_SEQ||0)+1).toString(36);
-                    let result=await thermal.printDocument(doc,{printer:{paper,transport,networkUrl},idempotencyKey:'ANAS-SALE-'+String(inv.id)+'-'+paper+'-'+attemptSuffix});
+                    const printerOptions={paper,transport,networkUrl};
+                    if(configuredStore.printerBleServiceUuid)printerOptions.serviceUuid=String(configuredStore.printerBleServiceUuid).trim();
+                    if(configuredStore.printerBleCharacteristicUuid)printerOptions.characteristicUuid=String(configuredStore.printerBleCharacteristicUuid).trim();
+                    const bleChunkSize=Number(configuredStore.printerBleChunkSize);
+                    if(Number.isInteger(bleChunkSize)&&bleChunkSize>=20&&bleChunkSize<=180)printerOptions.chunkSize=bleChunkSize;
+                    let result=await thermal.printDocument(doc,{printer:printerOptions,idempotencyKey:'ANAS-SALE-'+String(inv.id)+'-'+paper+'-'+attemptSuffix});
                     if(result.status==='QUEUED_FOR_RETRY')alert('تعذر إرسال الوصل. حُفظ في قائمة الطباعة دون إعادة إرسال تلقائية: '+result.queuedId+' — السبب: '+(result.error||'غير محدد'));
                     else if(result.status==='HANDED_OFF'){
                         const physicallyPrinted=window.confirm('تم إرسال بيانات الوصل إلى وسيلة الطباعة ('+String(result.transportResult||'')+'). هل خرجت الورقة فعلياً من الطابعة؟\n\nموافق: تأكيد خروج الورقة.\nإلغاء: إبقاء المهمة معلّقة لمنع تكرار الفاتورة.');
@@ -11441,6 +11453,9 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             document.getElementById('cfgPrinterWidth').value = sc.printerWidth || "58mm";
             document.getElementById('cfgPrinterTransport').value = sc.printerTransport || "auto";
             document.getElementById('cfgPrinterGatewayUrl').value = sc.printerGatewayUrl || "";
+            document.getElementById('cfgPrinterBleServiceUuid').value = sc.printerBleServiceUuid || "";
+            document.getElementById('cfgPrinterBleCharacteristicUuid').value = sc.printerBleCharacteristicUuid || "";
+            document.getElementById('cfgPrinterBleChunkSize').value = sc.printerBleChunkSize || 20;
             document.getElementById('cfgReceiptFooter').value = sc.footer || "";
         }
 
@@ -11461,6 +11476,9 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                 printerWidth: document.getElementById('cfgPrinterWidth').value,
                 printerTransport: document.getElementById('cfgPrinterTransport').value || "auto",
                 printerGatewayUrl: document.getElementById('cfgPrinterGatewayUrl').value.trim(),
+                printerBleServiceUuid: document.getElementById('cfgPrinterBleServiceUuid').value.trim(),
+                printerBleCharacteristicUuid: document.getElementById('cfgPrinterBleCharacteristicUuid').value.trim(),
+                printerBleChunkSize: Math.max(20, Math.min(180, Number(document.getElementById('cfgPrinterBleChunkSize').value) || 20)),
                 footer: document.getElementById('cfgReceiptFooter').value.trim()
             };
             let saved = false;

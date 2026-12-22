@@ -1,6 +1,15 @@
 /* ANAS ERP Arabic ESC/POS — Arabic Canvas raster, GS v 0, printer adapters and durable retry queue. */
 (function(root){"use strict";
 const QUEUE="ANAS_THERMAL_PRINT_QUEUE_V1",SETTINGS="ANAS_THERMAL_PRINTER_SETTINGS_V1",WIDTHS={"58mm":384,"80mm":576};
+const BLE_PRINTER_PROFILES=[
+ {serviceUuid:"000018f0-0000-1000-8000-00805f9b34fb",characteristicUuid:"00002af1-0000-1000-8000-00805f9b34fb"},
+ {serviceUuid:"0000ff00-0000-1000-8000-00805f9b34fb",characteristicUuid:"0000ff02-0000-1000-8000-00805f9b34fb"},
+ {serviceUuid:"e7810a71-73ae-499d-8c15-faa9aef0c3f2",characteristicUuid:"bef8d6c9-9c21-4c9e-b632-bd58c1009f9f"},
+ {serviceUuid:"49535343-fe7d-4ae5-8fa9-9fafd205e455",characteristicUuid:"49535343-8841-43f4-a8d4-ecbe34729bb3"},
+ {serviceUuid:"0000ae30-0000-1000-8000-00805f9b34fb",characteristicUuid:"0000ae01-0000-1000-8000-00805f9b34fb"},
+ {serviceUuid:"0000ffe0-0000-1000-8000-00805f9b34fb",characteristicUuid:"0000ffe1-0000-1000-8000-00805f9b34fb"},
+ {serviceUuid:"6e400001-b5a3-f393-e0a9-e50e24dcca9e",characteristicUuid:"6e400002-b5a3-f393-e0a9-e50e24dcca9e"}
+];
 function minor(v,label){if(typeof v==="bigint")return v;if(typeof v==="number"&&Number.isSafeInteger(v))return BigInt(v);if(typeof v==="string"&&/^-?\d+$/.test(v))return BigInt(v);throw new TypeError(label+" must be integer minor units");}
 function money(v){const n=minor(v,"money"),neg=n<0n,a=neg?-n:n;return(neg?"-":"")+(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",")+"."+String(a%100n).padStart(2,"0");}function latinDigits(value){return String(value??"").replace(/[٠-٩۰-۹]/g,ch=>String("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹".indexOf(ch)%10)).replace(/[٫]/g,".").replace(/[٬]/g,",");}
 function invoice(d){const old=minor(d.oldDebtMinor||0n,"old debt"),total=minor(d.invoiceTotalMinor,"invoice total"),paid=minor(d.paidMinor||0n,"paid"),balance=old+total-paid;if(balance<0n)throw Error("PAID_EXCEEDS_BALANCE");return{template:"invoice",business:d.businessName||"ANAS ERP",title:"وصل فاتورة بيع",fields:[["رقم الفاتورة",d.invoiceNumber||"—"],["التاريخ",d.date||"—"],["العميل",d.customerName||"—"]],rows:(d.items||[]).map(x=>[x.name||"",String(x.quantity??""),money(x.unitPriceMinor),money(x.totalMinor)]),totals:[["الدين السابق",money(old)],["الفاتورة الحالية",money(total)],["المدفوع",money(paid)],["الرصيد الجديد",money(balance)],["المعادلة",money(old)+" + "+money(total)+" - "+money(paid)+" = "+money(balance)]],footer:d.footer||"شكراً لثقتكم"};}
@@ -84,7 +93,45 @@ function createQueue({storage,send,now=()=>new Date().toISOString()}={}){
   async list(){return(await read()).map(item=>({id:item.id,status:item.status,attempts:item.attempts,metadata:item.metadata,lastError:item.lastError||null}));}
  });
 }
-async function bluetooth(bytes,settings={}){const api=root.navigator?.bluetooth;if(!api)throw Error("WEB_BLUETOOTH_UNAVAILABLE");let device=null;if(settings.deviceId&&api.getDevices){const devices=await api.getDevices();device=devices.find(d=>d.id===settings.deviceId)||null;}if(!device){const opts=settings.filters?.length?{filters:settings.filters,optionalServices:settings.optionalServices||[]}:{acceptAllDevices:true,optionalServices:settings.optionalServices||[]};device=await api.requestDevice(opts);}const server=await device.gatt.connect(),service=await server.getPrimaryService(settings.serviceUuid),ch=await service.getCharacteristic(settings.characteristicUuid),size=settings.chunkSize||180;for(let i=0;i<bytes.length;i+=size){const part=bytes.slice(i,i+size);if(ch.writeValueWithoutResponse)await ch.writeValueWithoutResponse(part);else await ch.writeValue(part);}try{saveSettings({...getSettings(),...settings,deviceId:device.id,deviceName:device.name||"Bluetooth printer",transport:"auto"});}catch(_){}return{deviceId:device.id,deviceName:device.name||"Bluetooth printer",bytesSent:bytes.length};}
+async function bluetooth(bytes,settings={}){
+ const api=root.navigator?.bluetooth;if(!api)throw Error("WEB_BLUETOOTH_UNAVAILABLE");
+ let device=null;
+ if(settings.deviceId&&typeof api.getDevices==="function"){const devices=await api.getDevices();device=devices.find(d=>d.id===settings.deviceId)||null;}
+ const optionalServices=[...new Set([...BLE_PRINTER_PROFILES.map(p=>p.serviceUuid),...(settings.optionalServices||[]),settings.serviceUuid].filter(Boolean))];
+ if(!device){
+  const opts=settings.filters?.length?{filters:settings.filters,optionalServices}:{acceptAllDevices:true,optionalServices};
+  device=await api.requestDevice(opts);
+ }
+ if(!device||!device.gatt)throw Error("BLE_PRINTER_NOT_SELECTED");
+ const server=await device.gatt.connect();
+ let selected=null;
+ const writable=ch=>!!(ch&&(ch.properties?.write||ch.properties?.writeWithoutResponse));
+ if(settings.serviceUuid&&settings.characteristicUuid){
+  try{const service=await server.getPrimaryService(settings.serviceUuid),characteristic=await service.getCharacteristic(settings.characteristicUuid);if(writable(characteristic))selected={service,characteristic};}catch(_){}
+ }
+ if(!selected){
+  for(const profile of BLE_PRINTER_PROFILES){
+   try{const service=await server.getPrimaryService(profile.serviceUuid),characteristic=await service.getCharacteristic(profile.characteristicUuid);if(writable(characteristic)){selected={service,characteristic};break;}}catch(_){}
+  }
+ }
+ if(!selected&&typeof server.getPrimaryServices==="function"){
+  const services=await server.getPrimaryServices();
+  for(const service of services||[]){
+   try{const characteristics=await service.getCharacteristics(),characteristic=(characteristics||[]).find(writable);if(characteristic){selected={service,characteristic};break;}}catch(_){}
+  }
+ }
+ if(!selected)throw Error("BLE_PRINTER_WRITE_CHARACTERISTIC_NOT_FOUND");
+ const chunkSize=Math.max(20,Math.min(180,Number(settings.chunkSize)||20));
+ for(let i=0;i<bytes.length;i+=chunkSize){
+  const part=bytes.slice(i,i+chunkSize),ch=selected.characteristic;
+  if(typeof ch.writeValueWithoutResponse==="function"&&ch.properties?.writeWithoutResponse)await ch.writeValueWithoutResponse(part);
+  else if(typeof ch.writeValue==="function")await ch.writeValue(part);
+  else throw Error("BLE_PRINTER_CHARACTERISTIC_NOT_WRITABLE");
+ }
+ const saved={...getSettings(),...settings,deviceId:device.id,deviceName:device.name||"Bluetooth printer",serviceUuid:selected.service.uuid,characteristicUuid:selected.characteristic.uuid,chunkSize,transport:"auto"};
+ try{saveSettings(saved);}catch(_){}
+ return{deviceId:device.id,deviceName:device.name||"Bluetooth printer",serviceUuid:selected.service.uuid,characteristicUuid:selected.characteristic.uuid,bytesSent:bytes.length};
+}
 async function usb(bytes,settings={}){const api=root.navigator?.usb;if(!api)throw Error("WEB_USB_UNAVAILABLE");let devices=typeof api.getDevices==="function"?await api.getDevices():[];let device=devices.find(d=>(!settings.usbVendorId||d.vendorId===Number(settings.usbVendorId))&&(!settings.usbProductId||d.productId===Number(settings.usbProductId))&&(!settings.usbSerialNumber||d.serialNumber===settings.usbSerialNumber));if(!device){const filters=settings.usbVendorId?[{vendorId:Number(settings.usbVendorId),...(settings.usbProductId?{productId:Number(settings.usbProductId)}:{})}]:[];device=await api.requestDevice({filters});}if(!device)throw Error("USB_PRINTER_NOT_SELECTED");await device.open();try{if(!device.configuration){const cfg=(device.configurations||[]).find(x=>!settings.configurationValue||x.configurationValue===Number(settings.configurationValue))||(device.configurations||[])[0];if(!cfg)throw Error("USB_CONFIGURATION_NOT_FOUND");await device.selectConfiguration(cfg.configurationValue);}const interfaces=device.configuration?.interfaces||[];const candidates=[];for(const iface of interfaces){if(settings.interfaceNumber!=null&&iface.interfaceNumber!==Number(settings.interfaceNumber))continue;for(const alt of iface.alternates||[]){if(settings.alternateSetting!=null&&alt.alternateSetting!==Number(settings.alternateSetting))continue;const endpoint=(alt.endpoints||[]).find(ep=>ep.direction==="out"&&(ep.type==="bulk"||ep.type==="interrupt"));if(endpoint)candidates.push({iface,alt,endpoint});}}const selected=candidates[0];if(!selected)throw Error("USB_BULK_OUT_ENDPOINT_NOT_FOUND");await device.claimInterface(selected.iface.interfaceNumber);if(selected.alt.alternateSetting)await device.selectAlternateInterface(selected.iface.interfaceNumber,selected.alt.alternateSetting);const result=await device.transferOut(selected.endpoint.endpointNumber,bytes);if(!result||result.status!=="ok"||(result.bytesWritten!=null&&result.bytesWritten!==bytes.length))throw Error("USB_TRANSFER_INCOMPLETE");try{saveSettings({...getSettings(),...settings,usbVendorId:device.vendorId,usbProductId:device.productId,usbSerialNumber:device.serialNumber||"",transport:"auto"});}catch(_){}return{transport:"usb",vendorId:device.vendorId,productId:device.productId,bytesSent:result.bytesWritten??bytes.length};}finally{try{await device.close();}catch(_){}}}
 async function network(bytes,settings={}){if(!settings.networkUrl)throw Error("NETWORK_PRINT_GATEWAY_URL_REQUIRED");if(typeof root.fetch!=="function"||typeof root.URL!=="function")throw Error("NETWORK_PRINT_UNAVAILABLE");let url;try{url=new root.URL(String(settings.networkUrl));}catch(_){throw Error("INVALID_NETWORK_PRINT_GATEWAY_URL");}if(!["https:","http:"].includes(url.protocol)||url.username||url.password||url.hash)throw Error("UNSAFE_NETWORK_PRINT_GATEWAY_URL");if(url.protocol==="http:"&&!/^(localhost|127\\.0\\.0\\.1|\\[::1\\])$/i.test(url.hostname)&&root.location?.protocol==="https:")throw Error("NETWORK_PRINT_GATEWAY_BLOCKED_AS_MIXED_CONTENT");const controller=typeof root.AbortController==="function"?new root.AbortController():null;const timeout=setTimeout(()=>controller?.abort(),Math.max(1000,Math.min(30000,Number(settings.networkTimeoutMs)||12000)));try{const response=await root.fetch(url.href,{method:"POST",mode:"cors",credentials:"omit",cache:"no-store",headers:{"Content-Type":"application/octet-stream","X-ANAS-Print-Protocol":"ESC-POS"},body:bytes,...(controller?{signal:controller.signal}:{})});if(!response.ok)throw Error("NETWORK_PRINT_GATEWAY_HTTP_"+response.status);return{transport:"network",status:"SENT_TO_GATEWAY",httpStatus:response.status,bytesSent:bytes.length};}catch(error){if(error?.name==="AbortError")throw Error("NETWORK_PRINT_GATEWAY_TIMEOUT");throw error;}finally{clearTimeout(timeout);}}
 async function android(bytes){const bridge=root.Android||root.AnasPrinterBridge;if(!bridge||typeof bridge.printEscPosBase64!=="function")throw Error("ANDROID_RAW_PRINT_BRIDGE_UNAVAILABLE");return bridge.printEscPosBase64(b64(bytes));}

@@ -35,8 +35,8 @@ function makeContext() {
         rc: malicious, nif: malicious, nis: malicious, art: malicious, footer: malicious
       }
     },
-    document: { getElementById: id => elements[id] || null },
-    window: { print() {} },
+    document: { documentElement:{classList:{add(){},remove(){}}}, body:{classList:{add(){},remove(){}}}, getElementById: id => elements[id] || null },
+    window: { print() {}, addEventListener(){}, removeEventListener(){}, setTimeout(){return 1;}, clearTimeout(){} },
     anasPrintWithNativeBridge: () => false,
     Number, String, Object, Array
   };

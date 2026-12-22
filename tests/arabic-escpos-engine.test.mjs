@@ -140,3 +140,27 @@ test("thermal named page stays in normal flow and hides all non-receipt body con
  assert.ok(html.includes("page: anasThermal58; position: static !important"));
  assert.ok(html.includes("page: anasThermal80; position: static !important"));
 });
+
+test("BLE printer auto-discovers common 18F0/2AF1 service and writable characteristic",async()=>{
+ const oldNavigator=Object.getOwnPropertyDescriptor(globalThis,"navigator");
+ const oldStorage=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+ const store=new Map();let requestOptions=null,writes=[];
+ const serviceUuid="000018f0-0000-1000-8000-00805f9b34fb";
+ const characteristicUuid="00002af1-0000-1000-8000-00805f9b34fb";
+ const characteristic={uuid:characteristicUuid,properties:{writeWithoutResponse:true},writeValueWithoutResponse:async bytes=>writes.push(Array.from(bytes))};
+ const service={uuid:serviceUuid,getCharacteristic:async uuid=>{assert.equal(uuid,characteristicUuid);return characteristic;},getCharacteristics:async()=>[characteristic]};
+ const server={getPrimaryService:async uuid=>{if(uuid!==serviceUuid)throw Error("service missing");return service;},getPrimaryServices:async()=>[service]};
+ const device={id:"BLE-TEST-1",name:"ANAS BLE Printer",gatt:{connect:async()=>server}};
+ Object.defineProperty(globalThis,"navigator",{configurable:true,value:{bluetooth:{requestDevice:async options=>{requestOptions=options;return device;}}}});
+ Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:key=>store.get(key)||null,setItem:(key,value)=>store.set(key,String(value))}});
+ try{
+  const result=await engine.sendViaBluetooth(new Uint8Array([1,2,3,4]),{});
+  assert.equal(result.bytesSent,4);assert.equal(result.serviceUuid,serviceUuid);assert.equal(result.characteristicUuid,characteristicUuid);
+  assert.ok(requestOptions.optionalServices.includes(serviceUuid));
+  assert.deepEqual(writes,[[1,2,3,4]]);
+  assert.equal(engine.getSettings().serviceUuid,serviceUuid);
+ }finally{
+  if(oldNavigator)Object.defineProperty(globalThis,"navigator",oldNavigator);else delete globalThis.navigator;
+  if(oldStorage)Object.defineProperty(globalThis,"localStorage",oldStorage);else delete globalThis.localStorage;
+ }
+});

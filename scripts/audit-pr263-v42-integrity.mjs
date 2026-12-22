@@ -24,7 +24,8 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed staging candidate: V42 safety baseline plus inquiry catalog, customer directory, centime-safe pricing, thermal printer routing/Android print bridge, and centralized CSV/XLSX/PDF report actions.
 // Reviewed 2026-12-22: report catalog/customer/pricing changes plus thermal 58/80 sizing, first-pair discovery, Android PrintManager and Z-report fallback. Main remains independently pinned.
 // Reviewed 2026-12-22: named thermal pages stay in normal flow; receipt-only print isolation and 58/80mm report width are enforced.
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'cfcbecbbf02124b83f8aff1eecd37b36ac959b06';
+// Reviewed 2026-12-22: thermal page isolation, printer BLE profile discovery/settings, and report/A4 browser fallbacks.
+const EXPECTED_CANDIDATE_INDEX_BLOB = '6999994a8a2c79ec78c0b2ceee1b4ee2254b9ab6';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
 
