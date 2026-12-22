@@ -116,6 +116,8 @@ jobs:
         run: node --test tests/pos_credit_limit_guard.test.mjs
       - name: Verify zero-price and invalid-price POS checkout is blocked before confirmation
         run: node --test tests/pos_zero_price_guard.test.mjs
+      - name: Verify localized price correction, tier persistence and centime-safe bulk updates
+        run: node --test tests/price_correction_integrity.test.mjs
       - name: Verify P0/P1 closed-loop truck settlement engine
         run: node --test tests/truck-settlement-engine.test.mjs
       - name: Verify Arabic ESC/POS raster templates and GS v 0 packing
