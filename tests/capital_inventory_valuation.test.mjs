@@ -47,7 +47,7 @@ test('negative stock is reported as invalid and never silently clamped to zero',
   }]);
 });
 
-test('invalid quantity, invalid cost and overflow each fail closed with diagnostics', () => {
+test('invalid quantity, invalid cost and per-item valuation overflow fail closed with diagnostics', () => {
   const result = aggregate([
     { id: 'P-Q', name: 'Bad quantity', stock: 'not-a-number', buyPrice: '2.00' },
     { id: 'P-C', name: 'Bad cost', stock: '1', buyPrice: 'unknown' },
@@ -58,8 +58,20 @@ test('invalid quantity, invalid cost and overflow each fail closed with diagnost
   assert.deepEqual(JSON.parse(JSON.stringify(result.invalidItems.map(x => x.reason))), [
     'INVALID_STOCK_QUANTITY',
     'INVALID_UNIT_COST',
-    'STOCK_VALUE_OVERFLOW'
+    'INVALID_STOCK_VALUE'
   ]);
+});
+
+test('aggregate stock valuation overflow is reported separately from per-item overflow', () => {
+  const result = aggregate([
+    { id: 'P-LARGE-1', name: 'Large but representable item 1', stock: '1', buyPrice: '50000000000000' },
+    { id: 'P-LARGE-2', name: 'Large but representable item 2', stock: '1', buyPrice: '50000000000000' }
+  ]);
+  assert.equal(result.totalCentimes, 5000000000000000);
+  assert.equal(result.validRecords, 1);
+  assert.equal(result.invalidRecords, 1);
+  assert.equal(result.complete, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.invalidItems.map(x => x.reason))), ['STOCK_VALUE_OVERFLOW']);
 });
 
 test('zero stock does not require a historical unit cost', () => {
