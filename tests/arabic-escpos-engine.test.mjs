@@ -49,3 +49,30 @@ test("invoice thermal routing preserves the selected saved transport and network
  assert.match(html,/printer:\{paper,transport,networkUrl\}/);
  assert.match(html,/if\(transport==='system'\)\{printThermalReceipt\(inv\)/);
 });
+
+
+test("Android native printing uses a dedicated off-screen WebView and waits for page load before PrintManager",()=>{
+ const native=readFileSync(new URL("../android/app/src/main/java/dz/anaserp/mobile/MainActivity.kt",import.meta.url),"utf8");
+ assert.match(native,/fun printHtmlDocument\(html: String\): Boolean/);
+ assert.match(native,/val printView = WebView\(this@MainActivity\)/);
+ assert.match(native,/printView\.settings\.javaScriptEnabled = false/);
+ assert.match(native,/override fun onPageFinished\(view: WebView, url: String\)/);
+ assert.match(native,/view\.createPrintDocumentAdapter\("ANAS ERP"\)/);
+});
+test("Android print compatibility routes window.print and blank print popups through the native document bridge",()=>{
+ const live=readFileSync(new URL("../anas-live-status.js",import.meta.url),"utf8");
+ assert.match(live,/g\.print=function\(\)/);
+ assert.match(live,/bridge\.printHtmlDocument\(html\)/);
+ assert.match(live,/if\(\(url===''\|\|url==null\)&&\(target==='_blank'\|\|target==null\)\)/);
+});
+test("saved printer settings override the default auto transport without mutating persistent data",()=>{
+ const live=readFileSync(new URL("../anas-live-status.js",import.meta.url),"utf8");
+ assert.match(live,/settings\.transport\|\|configured\|\|'auto'/);
+ assert.match(live,/settings\.networkUrl\|\|''/);
+ assert.match(live,/wrapped\.finally\(restore\)/);
+});
+test("custom report XLSX export neutralizes formula cells and sanitizes Unicode filenames",()=>{
+ const live=readFileSync(new URL("../anas-live-status.js",import.meta.url),"utf8");
+ assert.ok(live.includes("return /^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)?"));
+ assert.ok(live.includes("title.replace(/[^\\p{L}\\p{N}_-]+/gu,'_')"));
+});

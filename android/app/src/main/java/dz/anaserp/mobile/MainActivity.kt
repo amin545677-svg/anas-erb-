@@ -43,6 +43,7 @@ class MainActivity : FragmentActivity() {
     private lateinit var primaryButton: Button
     private lateinit var secureStorage: EncryptedWebStorage
     private var webView: WebView? = null
+    private val activePrintWebViews = mutableSetOf<WebView>()
     private var unlocked = false
     private var authenticationInProgress = false
     private var lastBackgroundAt = 0L
@@ -338,18 +339,62 @@ class MainActivity : FragmentActivity() {
         fun printCurrentPage() {
             runOnUiThread {
                 val view = webView ?: return@runOnUiThread
-                val printManager = getSystemService(PRINT_SERVICE) as? PrintManager
-                    ?: return@runOnUiThread
-                try {
-                    printManager.print(
-                        "ANAS ERP",
-                        view.createPrintDocumentAdapter("ANAS ERP"),
+                view.evaluateJavascript("(function(){return document.documentElement.outerHTML;})()") { encoded ->
+                    val html = try {
+                        org.json.JSONTokener(encoded).nextValue() as? String
+                    } catch (error: Exception) {
+                        android.util.Log.e("ANAS-PRINT", "Unable to snapshot the current ERP document", error)
                         null
-                    )
-                } catch (error: Exception) {
-                    android.util.Log.e("ANAS-PRINT", "Unable to open Android print dialog", error)
+                    }
+                    if (html.isNullOrBlank()) {
+                        android.util.Log.e("ANAS-PRINT", "Current ERP document snapshot is empty")
+                    } else {
+                        printHtmlDocument(html)
+                    }
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun printHtmlDocument(html: String): Boolean {
+            if (html.isBlank() || html.length > 8_000_000) {
+                android.util.Log.w("ANAS-PRINT", "Rejected empty or oversized print document")
+                return false
+            }
+            runOnUiThread {
+                val printView = WebView(this@MainActivity)
+                printView.settings.javaScriptEnabled = false
+                printView.settings.domStorageEnabled = false
+                printView.settings.allowFileAccess = false
+                printView.settings.allowContentAccess = false
+                printView.settings.safeBrowsingEnabled = true
+                printView.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String) {
+                        if (!activePrintWebViews.contains(view)) return
+                        try {
+                            val printManager = getSystemService(PRINT_SERVICE) as? PrintManager
+                                ?: throw IllegalStateException("Android PrintManager is unavailable")
+                            printManager.print(
+                                "ANAS ERP",
+                                view.createPrintDocumentAdapter("ANAS ERP"),
+                                null
+                            )
+                        } catch (error: Exception) {
+                            android.util.Log.e("ANAS-PRINT", "Unable to create Android print job", error)
+                        } finally {
+                            activePrintWebViews.remove(view)
+                        }
+                    }
+                }
+                activePrintWebViews.add(printView)
+                try {
+                    printView.loadDataWithBaseURL(APP_URL, html, "text/html", "UTF-8", null)
+                } catch (error: Exception) {
+                    activePrintWebViews.remove(printView)
+                    android.util.Log.e("ANAS-PRINT", "Unable to load the print document", error)
+                }
+            }
+            return true
         }
     }
 

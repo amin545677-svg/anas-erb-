@@ -1407,7 +1407,135 @@
     g.openView=wrapped;
     return true;
   }
-  function installNavigationHooks(){hookOpenView();hookShowReportDetails();hookReportItemInRange();installMicroPosAnalyticsPeriodAdapter();}
+  function installAndroidPrintCompatibility(){
+    const bridge=g.AnasPrintBridge;
+    if(!bridge||typeof bridge.printHtmlDocument!=='function'||g.__ANAS_ANDROID_PRINT_ROUTER__)return false;
+    const browserPrint=typeof g.print==='function'?g.print.bind(g):null;
+    if(browserPrint){
+      g.print=function(){
+        try{
+          const html=g.document&&g.document.documentElement?g.document.documentElement.outerHTML:'';
+          const accepted=bridge.printHtmlDocument(html);
+          if(accepted===true)return;
+          if(typeof g.alert==='function')g.alert('تعذر بدء الطباعة: المستند كبير جداً أو توجد مهمة طباعة أخرى قيد التجهيز.');
+          return;
+        }catch(error){
+          if(typeof g.console!=='undefined'&&g.console.warn)g.console.warn('ANAS native print bridge failed:',error);
+          return browserPrint();
+        }
+      };
+    }
+    const browserOpen=typeof g.open==='function'?g.open.bind(g):null;
+    g.open=function(url,target){
+      if((url===''||url==null)&&(target==='_blank'||target==null)){
+        let html='',printed=false;
+        const popup={focus(){},print(){
+          if(printed)return true;
+          printed=true;
+          const accepted=bridge.printHtmlDocument(html);
+          if(accepted!==true&&typeof g.alert==='function')g.alert('تعذر إرسال المستند إلى نافذة الطباعة في Android.');
+          return accepted===true;
+        }};
+        popup.document={
+          open(){html='';},
+          write(value){html+=String(value??'');},
+          close(){if(html.includes('window.onload')&&html.includes('window.print()'))popup.print();}
+        };
+        return popup;
+      }
+      return browserOpen?browserOpen.apply(g,arguments):null;
+    };
+    g.__ANAS_ANDROID_PRINT_ROUTER__=true;
+    return true;
+  }
+  function installSavedPrinterSettingsAdapter(){
+    const original=g.printLastConfirmedInvoice;
+    if(typeof original!=='function'||original.__anasSavedPrinterSettingsAdapter)return false;
+    const wrapped=function(){
+      const data=g.AppData;
+      if(!data||typeof data!=='object')return original.apply(this,arguments);
+      const previousConfig=data.storeConfig;
+      const store=previousConfig&&typeof previousConfig==='object'?previousConfig:{};
+      const settings=g.ANASArabicEscPos&&typeof g.ANASArabicEscPos.getSettings==='function'?g.ANASArabicEscPos.getSettings():{};
+      const configured=String(store.printerTransport||'').trim().toLowerCase();
+      const resolvedTransport=configured&&configured!=='auto'?configured:String(settings.transport||configured||'auto').trim().toLowerCase();
+      const resolvedUrl=String(store.printerGatewayUrl||settings.networkUrl||'').trim();
+      const oldTransport=store.printerTransport,oldUrl=store.printerGatewayUrl;
+      const hadTransport=Object.prototype.hasOwnProperty.call(store,'printerTransport');
+      const hadUrl=Object.prototype.hasOwnProperty.call(store,'printerGatewayUrl');
+      if(!previousConfig)data.storeConfig=store;
+      store.printerTransport=resolvedTransport;
+      store.printerGatewayUrl=resolvedUrl;
+      const restore=()=>{
+        if(hadTransport)store.printerTransport=oldTransport;else delete store.printerTransport;
+        if(hadUrl)store.printerGatewayUrl=oldUrl;else delete store.printerGatewayUrl;
+        if(!previousConfig)data.storeConfig=previousConfig;
+      };
+      let result;
+      try{result=original.apply(this,arguments);}
+      catch(error){restore();throw error;}
+      if(result&&typeof result.then==='function')return result.finally(restore);
+      restore();
+      return result;
+    };
+    wrapped.__anasSavedPrinterSettingsAdapter=true;
+    g.printLastConfirmedInvoice=wrapped;
+    return true;
+  }
+  function installCurrentReportXlsxOverride(){
+    if(typeof g.anasExportCurrentReportXLSX!=='function'||g.anasExportCurrentReportXLSX.__anasSafeXlsx)return false;
+    const exportSafe=async function(){
+      const root=g.document&&g.document.getElementById('customReportContent');
+      const title=String(g.document&&g.document.getElementById('customReportTitle')?.textContent||'ANAS_ERP_Report').trim();
+      if(!root){if(typeof g.alert==='function')g.alert('لا يوجد تقرير مفتوح للتصدير.');return;}
+      try{
+        const loader=g.anasLoadSheetJs;
+        const xlsx=g.XLSX&&g.XLSX.utils?g.XLSX:(typeof loader==='function'?await loader():null);
+        if(!xlsx||!xlsx.utils||typeof xlsx.write!=='function')throw new Error('مكتبة Excel المحلية غير متاحة؛ لا يوجد تحميل من CDN.');
+        const tables=Array.from(root.querySelectorAll('table'));
+        if(tables.length>20)throw new Error('عدد جداول التقرير يتجاوز الحد الآمن (20 جدولاً).');
+        const safeCell=value=>{
+          if(value==null)return '';
+          if(typeof value==='number'&&Number.isFinite(value))return value;
+          if(typeof value==='boolean')return value;
+          const text=String(value).slice(0,4000);
+          return /^[\s\u0000-\u001f]*[=+@-]/.test(text)?("'"+text):text;
+        };
+        const workbook=xlsx.utils.book_new();
+        if(tables.length){
+          let totalRows=0;
+          tables.forEach((table,index)=>{
+            const rows=Array.from(table.querySelectorAll('tr')).filter(row=>!row.hidden).map(row=>Array.from(row.querySelectorAll('th,td')).map(cell=>safeCell(cell.innerText||cell.textContent)));
+            totalRows+=rows.length;
+            if(totalRows>10000)throw new Error('حجم التقرير يتجاوز الحد الآمن (10,000 صف).');
+            if(!rows.length)return;
+            const sheet=xlsx.utils.aoa_to_sheet(rows),width=Math.max(1,...rows.map(row=>row.length));
+            sheet['!cols']=Array.from({length:width},(_,column)=>({wch:Math.min(36,Math.max(12,...rows.slice(0,30).map(row=>String(row[column]??'').length+2)))}));
+            xlsx.utils.book_append_sheet(workbook,sheet,(tables.length===1?'التقرير':'تفاصيل '+(index+1)).slice(0,31));
+          });
+        }else{
+          const lines=String(root.innerText||root.textContent||'').trim().split(/\r?\n/).filter(Boolean);
+          if(!lines.length)throw new Error('التقرير فارغ.');
+          if(lines.length>10000)throw new Error('حجم التقرير يتجاوز الحد الآمن (10,000 صف).');
+          xlsx.utils.book_append_sheet(workbook,xlsx.utils.aoa_to_sheet([['التقرير'],...lines.map(line=>[safeCell(line)])]),'التقرير');
+        }
+        const range=typeof g.getReportRange==='function'?g.getReportRange():{};
+        const store=g.AppData&&g.AppData.storeConfig||{};
+        const info=xlsx.utils.aoa_to_sheet([['ANAS ERP — معلومات التقرير'],['المؤسسة',safeCell(store.name||'ANAS ERP')],['التقرير',safeCell(title)],['من',range.from||''],['إلى',range.to||''],['تاريخ الإنشاء',new Date().toISOString()],['عدد الجداول',tables.length],['العملة','DZD']]);
+        xlsx.utils.book_append_sheet(workbook,info,'معلومات التقرير');
+        const bytes=xlsx.write(workbook,{bookType:'xlsx',type:'array',compression:true});
+        const base='ANAS_ERP_'+title.replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,70)+'.xlsx';
+        if(typeof g.Blob!=='function'||!g.URL||typeof g.URL.createObjectURL!=='function')throw new Error('تنزيل Excel غير مدعوم في هذا المتصفح.');
+        const url=g.URL.createObjectURL(new g.Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+        const link=g.document.createElement('a');link.href=url;link.download=base;link.style.display='none';g.document.body.appendChild(link);link.click();link.remove();
+        const revoke=()=>g.URL.revokeObjectURL(url);if(typeof g.setTimeout==='function')g.setTimeout(revoke,1000);else revoke();
+      }catch(error){if(typeof g.alert==='function')g.alert('تعذر تصدير Excel: '+String(error&&error.message||error));}
+    };
+    exportSafe.__anasSafeXlsx=true;
+    g.anasExportCurrentReportXLSX=exportSafe;
+    return true;
+  }
+  function installNavigationHooks(){hookOpenView();hookShowReportDetails();hookReportItemInRange();installMicroPosAnalyticsPeriodAdapter();installAndroidPrintCompatibility();installSavedPrinterSettingsAdapter();installCurrentReportXlsxOverride();}
   if(g.document.readyState==='loading'){
     g.document.addEventListener('DOMContentLoaded',function(){installNavigationHooks();scheduleDomRepairs();},{once:true});
   }else{installNavigationHooks();scheduleDomRepairs();}
