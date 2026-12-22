@@ -1065,11 +1065,20 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
         "cfgPrinterBleServiceUuid",
         "cfgPrinterBleCharacteristicUuid",
         "cfgPrinterBleChunkSize",
+        "anas-report-table-scroll",
+        "anas-report-table",
+
     ]
     if any(guard not in source for guard in thermal_page_guards):
         errors.append("thermal receipt printing must isolate roll paper sizing and restore print mode")
     else:
         print("PASS: thermal receipt page sizing is isolated from A4 and cleanup is wired")
+
+    ui_css = (ROOT / "anas-erp-ui-safe-enhancements.css").read_text(encoding="utf-8")
+    if ".anas-report-table-scroll" not in ui_css or ".anas-report-table" not in ui_css:
+        errors.append("responsive report table layout styles must remain in the additive UI stylesheet")
+    else:
+        print("PASS: report tables retain horizontal scroll and A4 print layout rules")
 
     # BLE profiles live in the dedicated ESC/POS engine, not in the inline HTML bundle.
     engine_source = (ROOT / "printing" / "arabic-escpos-engine.js").read_text(encoding="utf-8")
