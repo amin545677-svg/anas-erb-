@@ -6237,7 +6237,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             const thermal = window.ANASArabicEscPos;
             if (!thermal || !window.ANASResilientStorage ||
                 typeof thermal.printDocument !== 'function') {
-                return printThermalReceipt(invoice);
+                return printThermalReceipt(invoice, paper);
             }
 
             const store = AppData.storeConfig || {};
@@ -6251,7 +6251,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 return printThermalReceiptWithEngine(invoice, paper);
             }
             if (typeof thermal.isPhysicalPrinterConnected !== 'function') {
-                return printThermalReceipt(invoice);
+                return printThermalReceipt(invoice, paper);
             }
 
             const route = connected => connected === true
@@ -6262,12 +6262,12 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 return connection && typeof connection.then === 'function'
                     ? connection.then(route).catch(error => {
                         console.warn('Printer discovery failed; using system print dialog:', error);
-                        return printThermalReceipt(invoice);
+                        return printThermalReceipt(invoice, paper);
                     })
                     : route(connection);
             } catch (error) {
                 console.warn('Printer discovery failed; using system print dialog:', error);
-                return printThermalReceipt(invoice);
+                return printThermalReceipt(invoice, paper);
             }
         }
 
