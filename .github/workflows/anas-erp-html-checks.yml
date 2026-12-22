@@ -42,6 +42,7 @@ on:
       - "manifest.webmanifest"
       - "sw.js"
       - "tests/validate_erp_html.py"
+      - "tests/query-report-coverage.test.mjs"
       - "tests/system-alerts-regression.test.cjs"
       - "customer-debt-protection.js"
       - ".github/workflows/anas-erp-html-checks.yml"
