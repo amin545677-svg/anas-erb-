@@ -96,7 +96,21 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
  let server,browser,context,page;
  const errors=[],consoleErrors=[],dialogMessages=[],local404s=[],externalScripts=[],mockRequests=[],snapshotTrace=[],firebaseAuthRequests=[],requestFailures=[],blockedRequests=[];
  try{
-  await buildStagingHosting({rootDir:process.cwd(),outDir:out,env:{FIREBASE_STAGING_WEB_API_KEY:"STAGING_PUBLIC_API_KEY",FIREBASE_STAGING_WEB_APP_ID:"1:123456:web:staging",GITHUB_SHA:"d3adb33fd3adb33fd3adb33fd3adb33fd3adb33f",ANAS_BUILD_SHA:"d3adb33fd3adb33fd3adb33fd3adb33fd3adb33f"}});
+  const buildSha="d3adb33fd3adb33fd3adb33fd3adb33fd3adb33f";
+  await buildStagingHosting({rootDir:process.cwd(),outDir:out,env:{FIREBASE_STAGING_WEB_API_KEY:"STAGING_PUBLIC_API_KEY",FIREBASE_STAGING_WEB_APP_ID:"1:123456:web:staging",GITHUB_SHA:buildSha,ANAS_BUILD_SHA:buildSha}});
+  // Derive the acceptance identity from the exact generated artifacts. Never pin a stale
+  // worker generation in a browser test: the build stamp, status badge and SW must agree.
+  const [builtHtml,builtServiceWorker]=await Promise.all([
+   fs.readFile(path.join(out,"erp","index.html"),"utf8"),
+   fs.readFile(path.join(out,"erp","sw.js"),"utf8")
+  ]);
+  const workerVersionMatch=builtServiceWorker.match(/^\\s*const APP_VERSION\\s*=\\s*['"](r\\d+)['"]\\s*;/m);
+  const buildStampMatch=builtHtml.match(/Build SHA:\\s*([0-9a-f]{7,40})\\s*\\|\\s*SW:\\s*(r\\d+)\\s*\\|\\s*Env:\\s*Staging/);
+  assert.ok(workerVersionMatch,"generated Service Worker must expose its canonical APP_VERSION");
+  assert.ok(buildStampMatch,"generated ERP shell must expose its canonical staging build stamp");
+  assert.equal(buildStampMatch[1],buildSha,"About-app build SHA must match the exact test build SHA");
+  assert.equal(buildStampMatch[2],workerVersionMatch[1],"About-app stamp and Service Worker version must match");
+  const expectedBuildBadge="SW: "+workerVersionMatch[1]+" | Build SHA: "+buildSha.slice(0,7);
   server=http.createServer(staticServer(out));
   await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});
   const port=server.address().port;
@@ -260,7 +274,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
    console.error("[truck-offline] build identity diagnostics:",JSON.stringify(identityDiagnostics));
    throw error;
   }
-  assert.equal(await page.locator('#anas-status-version-badge').innerText(),'SW: r46 | Build SHA: d3adb33');
+  assert.equal(await page.locator('#anas-status-version-badge').innerText(),expectedBuildBadge);
   const runtimeReady=()=>window.ANASResilientStorage?.ready()===true&&window.ANASMutationSync?.status==="installed"&&document.getElementById("anasFleetEnginePanel");
   try{
    await page.waitForFunction(runtimeReady,null,{timeout:30000});
