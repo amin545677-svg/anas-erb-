@@ -10,6 +10,7 @@ on:
       - "tests/report-arabic-datetime-regression.test.mjs"
       - "tests/report-stock-kardex-regression.test.mjs"
       - "tests/customer-reconciliation-report-regression.test.mjs"
+      - "tests/query-report-coverage.test.mjs"
       - "tests/cashbox_readonly_ledger_test.js"
       - "supplier-account-statement.js"
       - "tests/supplier_statement_ui_test.js"
@@ -18,6 +19,7 @@ on:
       - "sw.js"
       - "tests/validate_erp_html.py"
       - "tests/system-alerts-regression.test.cjs"
+      - "tests/query-report-coverage.test.mjs"
       - "customer-debt-protection.js"
       - "reverse-ledger/**"
       - "tests/reverse_ledger_primitives.test.js"
@@ -69,6 +71,9 @@ jobs:
 
       - name: Run ANAS ERP report and cashbox regression tests
         run: node --test tests/report-arabic-datetime-regression.test.mjs tests/report-stock-kardex-regression.test.mjs tests/cashbox_readonly_ledger_test.js
+
+      - name: Verify inquiry catalog coverage and source mapping
+        run: node --test tests/query-report-coverage.test.mjs
 
       - name: Run supplier statement integrity and UI regression tests
         run: node tests/supplier_statement_ui_test.js

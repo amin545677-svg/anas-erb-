@@ -1276,7 +1276,7 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
             and "AppData.currentUser = previousCurrentUser" in function_source("saveUserRecord"),
         "catalog and user mutations require explicit save success with rollback":
             "saved !== true" in product_delete and "saveDB()!==true" in category_create
-            and "saveDB()!==true" in bulk_price_update and "saveDB()!==true" in custom_unit_create
+            and "saveDB() !== true" in bulk_price_update and "saveDB()!==true" in custom_unit_create
             and "saveDB()!==true" in product_save and "saveDB()!==true" in user_switch
             and "saveDB()!==true" in user_delete and "saveDB()!==true" in user_save,
         "stocktake draft and approval require explicit save success":
@@ -1301,7 +1301,7 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
             "saved = typeof saveDB === 'function' && saveDB() === true" in pos_cart_change
             and "saved = saveDB() === true" in pos_screen_switch
             and "saved = saveDB() === true" in pos_clear_screens
-            and "saved = saveDB() === true" in pos_price_tier,
+            and ("saved = saveDB() === true" in pos_price_tier or "saved = typeof saveDB === 'function' && saveDB() === true" in pos_price_tier),
         "truck deletion fails closed when persistence is missing or implicit":
             "typeof saveDB!=='function'||saveDB()!==true" in source[source.find("window.anasTruckDelete = function(id){"):source.find("window.anasTruckRender = function(){")],
         "truck trip cost and weight reject unsafe numeric magnitudes":
