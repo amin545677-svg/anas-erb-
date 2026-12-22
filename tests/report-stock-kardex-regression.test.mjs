@@ -237,7 +237,7 @@ test('customer, supplier and kardex reports expose print and CSV export actions'
  assert.match(runtime,/installReportExportActions\(content,title,headers,rows\.map\(row=>row\.cells\)/);
  assert.match(runtime,/installReportExportActions\(content,title,headers,result\.rows,'product-kardex-report\.csv'\)/);
  assert.match(runtime,/installReportExportActions\(content,title,headers,result\.rows,'supplier-statement-report\.csv'\)/);
- assert.match(runtime,/aria-label','تصدير التقرير بصيغة CSV'/);
+ assert.match(runtime,/makeAction\('تصدير CSV','تصدير التقرير بصيغة CSV'\)/);
 });
 
 test('shared report export actions provide CSV, XLSX, PDF-save and direct print without CDN dependencies',()=>{
@@ -247,5 +247,6 @@ test('shared report export actions provide CSV, XLSX, PDF-save and direct print 
  const helper=runtime.slice(start,end);
  for(const token of ["تصدير CSV","تصدير Excel","حفظ PDF","طباعة","anasLoadSheetJs","bookType:'xlsx'","Save as PDF","@page{size:A4 landscape","ANAS ERP — معلومات التقرير"])assert.ok(helper.includes(token),token+' must be wired');
  assert.match(helper,/safeRows\.length>10000/);
- assert.match(helper,/\\^\[\\\\s\\\\u0000-\\\\u001f\]\*\[=\+@-\]/);
+ assert.ok(helper.includes("return /^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)"), 'Excel export must neutralize formula-prefixed cells');
+ assert.ok(helper.includes(".replace(/\\.[^.]+$/,'')"), 'Excel export must strip the filename extension correctly');
 });

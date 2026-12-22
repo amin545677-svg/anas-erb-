@@ -434,7 +434,7 @@
           if(typeof value==='number'&&Number.isFinite(value))return value;
           if(typeof value==='boolean')return value;
           const text=String(value).slice(0,4000);
-          return /^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)?("'"+text):text;
+          return /^[\s\u0000-\u001f]*[=+@-]/.test(text)?("'"+text):text;
         };
         const matrix=[headers.map(safeCell),...safeRows.map(row=>headers.map((_,index)=>safeCell(Array.isArray(row)?row[index]:'')))];
         const sheet=xlsx.utils.aoa_to_sheet(matrix);
@@ -445,7 +445,7 @@
         const info=xlsx.utils.aoa_to_sheet([['ANAS ERP — معلومات التقرير'],['التقرير',safeTitle],['الفترة',reportPeriodCaption(range)],['تاريخ الإنشاء',new Date().toISOString()],['عدد السجلات',safeRows.length],['العملة','DZD']]);
         xlsx.utils.book_append_sheet(workbook,info,'معلومات التقرير');
         const bytes=xlsx.write(workbook,{bookType:'xlsx',type:'array',compression:true});
-        const base=String(fileName||'anas-report').replace(/\\.[^.]+$/,'').replace(/[\\\\/:*?"<>|]+/g,'_').slice(0,80)||'anas-report';
+        const base=String(fileName||'anas-report').replace(/\.[^.]+$/,'').replace(/[\\\\/:*?"<>|]+/g,'_').slice(0,80)||'anas-report';
         download(new g.Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),base+'.xlsx');
       }catch(error){if(typeof g.alert==='function')g.alert('تعذر تصدير Excel: '+String(error&&error.message||error));}
     });
