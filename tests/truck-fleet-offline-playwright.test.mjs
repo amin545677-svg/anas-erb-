@@ -108,7 +108,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   const buildStampMatch=builtHtml.match(/Build SHA:\s*([0-9a-f]{7,40})\s*\|\s*SW:\s*(r\d+)\s*\|\s*Env:\s*Staging/);
   assert.ok(workerVersionMatch,"generated Service Worker must expose its canonical APP_VERSION");
   assert.ok(buildStampMatch,"generated ERP shell must expose its canonical staging build stamp");
-  assert.equal(buildStampMatch[1],buildSha,"About-app build SHA must match the exact test build SHA");
+  assert.equal(buildStampMatch[1],buildSha.slice(0,7),"About-app build SHA must match the exact seven-character test build identity");
   assert.equal(buildStampMatch[2],workerVersionMatch[1],"About-app stamp and Service Worker version must match");
   const expectedBuildBadge="SW: "+workerVersionMatch[1]+" | Build SHA: "+buildSha.slice(0,7);
   server=http.createServer(staticServer(out));
