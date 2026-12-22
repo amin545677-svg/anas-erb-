@@ -3248,22 +3248,22 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
                 <div class="field-group">
                     <label>سعر 1 (جملة):</label>
-                    <input type="number" id="newProdPrice1Input" class="field-input" value="1200">
+                    <input type="text" inputmode="decimal" autocomplete="off" id="newProdPrice1Input" class="field-input" value="1200">
                 </div>
                 <div class="field-group">
                     <label>سعر 2 (نصف جملة):</label>
-                    <input type="number" id="newProdPrice2Input" class="field-input" value="0">
+                    <input type="text" inputmode="decimal" autocomplete="off" id="newProdPrice2Input" class="field-input" value="0">
                 </div>
                 <div class="field-group">
                     <label>سعر 3 (تجزئة):</label>
-                    <input type="number" id="newProdPrice3Input" class="field-input" value="0">
+                    <input type="text" inputmode="decimal" autocomplete="off" id="newProdPrice3Input" class="field-input" value="0">
                 </div>
             </div>
 
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
                 <div class="field-group">
                     <label>سعر الشراء (التكلفة):</label>
-                    <input type="number" id="newProdBuyCostInput" class="field-input" value="1000">
+                    <input type="text" inputmode="decimal" autocomplete="off" id="newProdBuyCostInput" class="field-input" value="1000">
                 </div>
                 <div class="field-group">
                     <label>الكمية بالمخزن:</label>
@@ -4025,25 +4025,43 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
         });
 
         function setPosPriceTier(tier) {
+            const nextTier = Number(tier);
+            if (![1, 2, 3].includes(nextTier)) {
+                alert('مستوى سعر البيع غير صالح؛ لم يتم تغيير الأسعار.');
+                return false;
+            }
+            const activeTab = AppData.activePosScreenTab;
             const previousTier = AppData.activePriceTier;
             const previousCart = posCart.map(item => Object.assign({}, item));
-            AppData.activePriceTier = tier;
+            const previousCartMap = AppData.posScreensCarts;
+            const hadCartMap = Object.prototype.hasOwnProperty.call(AppData, 'posScreensCarts');
+            if (hadCartMap && (!previousCartMap || typeof previousCartMap !== 'object' || Array.isArray(previousCartMap))) {
+                alert('تعذر حفظ مستوى السعر: بنية سلال البيع غير صالحة. لم يتم تغيير الأسعار.');
+                return false;
+            }
+            AppData.activePriceTier = nextTier;
             posCart.forEach(item => {
-                const p = AppData.products.find(x => x.id === item.id);
-                if (p) item.price = (tier === 2 ? (p.price2 || p.price1) : (tier === 3 ? (p.price3 || p.price1) : p.price1));
+                const p = (AppData.products || []).find(x => String(x.id) === String(item.id));
+                if (p) item.price = (nextTier === 2 ? (p.price2 || p.price1) : (nextTier === 3 ? (p.price3 || p.price1) : p.price1));
             });
+            const nextCartMap = previousCartMap ? { ...previousCartMap } : {};
+            nextCartMap[activeTab] = posCart;
+            AppData.posScreensCarts = nextCartMap;
             let saved = false;
-            try { saved = saveDB() === true; } catch (err) { console.error('ANAS POS price tier save failed:', err); }
+            try { saved = typeof saveDB === 'function' && saveDB() === true; }
+            catch (err) { console.error('ANAS POS price tier save failed:', err); }
             if (!saved) {
                 AppData.activePriceTier = previousTier;
                 posCart = previousCart;
-                AppData.posScreensCarts[AppData.activePosScreenTab] = posCart;
+                if (hadCartMap) AppData.posScreensCarts = previousCartMap;
+                else delete AppData.posScreensCarts;
                 renderPosTable();
                 alert('تعذر حفظ مستوى سعر البيع؛ أُعيد المستوى والسلة السابقان.');
-                return;
+                return false;
             }
             renderPosTable();
-            alert('تم تثبيت سعر البيع ' + tier + ' بنجاح ✅');
+            alert('تم تثبيت سعر البيع ' + nextTier + ' بنجاح ✅');
+            return true;
         }
 
         function old_renderQuickProducts() {
@@ -4675,7 +4693,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             const item = posCart[idx];
             if (!item) return false;
             const rawPrice = String(rawValue ?? '').trim();
-            const priceCents = /^\d+(?:\.\d{1,2})?$/.test(rawPrice) ? anasToCents(rawPrice) : NaN;
+            const priceCents = /^\d+(?:[.,]\d{1,2})?$/.test(rawPrice) ? anasToCents(rawPrice) : NaN;
             if (!Number.isSafeInteger(priceCents) || priceCents < 0) {
                 alert('أدخل سعراً صحيحاً يساوي صفراً أو أكثر، وبحد أقصى منزلتين عشريتين.');
                 renderPosTable();
@@ -4894,7 +4912,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             if (!Number.isSafeInteger(decimalPlaces) || decimalPlaces < 0 || decimalPlaces > 12) return NaN;
             const raw = String(value).trim();
             if (!raw || raw.length > 128) return NaN;
-            const match = /^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(raw);
+            const match = /^([+-]?)(\d+)(?:[.,](\d*))?(?:[eE]([+-]?\d+))?$/.exec(raw);
             if (!match) return NaN;
             const fraction = match[3] || '';
             const digits = (match[2] + fraction).replace(/^0+(?=\d)/, '') || '0';
@@ -9739,22 +9757,26 @@ function wtAuditTransfers(){
             const desc=byId('newProdDescInput').value.trim();
             const cat=byId('newProdCatInput').value.trim()||'عام';
             const unit=byId('newProdUnitSelect').value;
-            const numberField=(id,label,{integer=false,defaultValue=null}={})=>{
-                const raw=byId(id).value.trim();
+            const numberField=(id,label,{integer=false,defaultValue=null,maxDecimals=null}={})=>{
+                const raw=String(byId(id).value??'').trim();
                 if(raw===''&&defaultValue!==null)return defaultValue;
-                if(raw===''||!Number.isFinite(Number(raw)))throw new Error(label+' يجب أن يكون رقمًا صالحًا.');
-                const n=Number(raw);
-                if(n<0)throw new Error(label+' لا يمكن أن يكون سالبًا.');
+                if(raw===''||(raw.includes(',')&&raw.includes('.')))throw new Error(label+' يجب أن يكون رقمًا صالحًا بفاصل عشري واحد.');
+                const normalized=raw.replace(',', '.');
+                if(!/^\d+(?:\.\d+)?$/.test(normalized))throw new Error(label+' يجب أن يكون رقمًا صالحًا.');
+                const fraction=(normalized.split('.')[1]||'');
+                if(maxDecimals!==null&&fraction.length>maxDecimals)throw new Error(label+' يقبل بحد أقصى '+maxDecimals+' منازل عشرية.');
+                const n=Number(normalized);
+                if(!Number.isFinite(n)||n<0)throw new Error(label+' يجب أن يكون غير سالب.');
                 if(integer&&!Number.isInteger(n))throw new Error(label+' يجب أن يكون عددًا صحيحًا.');
                 return n;
             };
             let pack,buyCost,p1,p2,p3,stock,minAlert;
             try{
                 pack=numberField('newProdUnitPackInput','مضاعف الوحدة',{integer:true,defaultValue:1});
-                buyCost=numberField('newProdBuyCostInput','تكلفة الشراء',{defaultValue:0});
-                p1=numberField('newProdPrice1Input','سعر البيع الأول',{defaultValue:0});
-                p2=numberField('newProdPrice2Input','سعر البيع الثاني',{defaultValue:0});
-                p3=numberField('newProdPrice3Input','سعر البيع الثالث',{defaultValue:0});
+                buyCost=numberField('newProdBuyCostInput','تكلفة الشراء',{defaultValue:0,maxDecimals:2});
+                p1=numberField('newProdPrice1Input','سعر البيع الأول',{defaultValue:0,maxDecimals:2});
+                p2=numberField('newProdPrice2Input','سعر البيع الثاني',{defaultValue:0,maxDecimals:2});
+                p3=numberField('newProdPrice3Input','سعر البيع الثالث',{defaultValue:0,maxDecimals:2});
                 stock=numberField('newProdStockInput','رصيد المخزون',{defaultValue:0});
                 minAlert=numberField('newProdMinAlertInput','حد التنبيه',{integer:true,defaultValue:5});
                 if(pack<1)throw new Error('مضاعف الوحدة يجب أن يكون 1 أو أكثر.');
