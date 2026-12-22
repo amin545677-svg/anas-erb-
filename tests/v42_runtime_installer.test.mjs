@@ -190,7 +190,8 @@ test("runtime wiring captures actual V42 cash sale and blocks generic snapshot p
   assert.equal(cloud.revision, 1);
   assert.equal(cloud.data.products[0].stock, 90);
   assert.equal(cloud.data.caisseBalance, 54000);
-  assert.deepEqual(cloud.data.invoices, []);
+  assert.equal(cloud.data.invoices.length, 1, "pre-existing invoice must remain unchanged");
+  assert.equal(cloud.data.invoices[0].id, "inv_1", "generic sync must not append the new sale invoice");
   assert.equal(storage.json(MUTATION_KEYS.pending).length, 1, "sale outbox must remain durable");
   assert.equal(installer.uninstall(), true);
   assert.equal(await windowObject.anasFirebasePull(), "legacy-destructive-pull");
