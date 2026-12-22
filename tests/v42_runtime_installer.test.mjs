@@ -68,7 +68,7 @@ function cloudV1() {
   };
 }
 
-test("runtime wiring captures actual V42 cash sale and reconciles all ledgers atomically after 409", async () => {
+test("runtime wiring captures actual V42 cash sale and blocks generic snapshot posting", async () => {
   const initial = fixture();
   const storage = new MemoryStorage({
     [MUTATION_KEYS.appData]: JSON.stringify(initial),
@@ -185,15 +185,13 @@ test("runtime wiring captures actual V42 cash sale and reconciles all ledgers at
   assert.equal(alerts.some(message => message.includes("لم يتم تأكيد الفاتورة")), false);
 
   const result = await windowObject.anasFirebaseSyncPush();
-  assert.equal(result.status, "synced");
-  assert.deepEqual(eventOrder, ["push", "pull", "push"]);
-  assert.equal(cloud.revision, 2);
-  assert.equal(cloud.data.products[0].stock, 88);
-  assert.equal(cloud.data.caisseBalance, 55000);
-  assert.equal(cloud.data.invoices.filter(row => row?.syncOpId === pending[0].opId).length, 1);
-  assert.equal(cloud.data.cashMovements.filter(row => row.referenceId === pending[0].payload.invoice.id).length, 1);
-  assert.equal(cloud.data.stockMovements.filter(row => row.referenceId === pending[0].payload.invoice.id).length, 1);
-  assert.deepEqual(storage.json(MUTATION_KEYS.pending), []);
+  assert.equal(result.status, "protected-server-owned");
+  assert.deepEqual(eventOrder, [], "a sale must not enter generic snapshot push or reconciliation");
+  assert.equal(cloud.revision, 1);
+  assert.equal(cloud.data.products[0].stock, 90);
+  assert.equal(cloud.data.caisseBalance, 54000);
+  assert.deepEqual(cloud.data.invoices, []);
+  assert.equal(storage.json(MUTATION_KEYS.pending).length, 1, "sale outbox must remain durable");
   assert.equal(installer.uninstall(), true);
   assert.equal(await windowObject.anasFirebasePull(), "legacy-destructive-pull");
   assert.equal(await windowObject.anasFirebaseSyncPull(), "legacy-sync-pull",
@@ -320,7 +318,7 @@ test("runtime wiring: actual V42 collectCustDebt captures exact 500.50 DZD movem
   assert.equal(installer.uninstall(), true);
 });
 
-test("runtime wrapper passes every invoice line to reconciliation and quarantines the whole sale atomically", async () => {
+test("runtime wrapper captures every invoice line and blocks sale until trusted server posting", async () => {
   const initial = {
     caisseBalance: 0,
     customers: [],
@@ -397,17 +395,15 @@ test("runtime wrapper passes every invoice line to reconciliation and quarantine
   assert.equal(preparedSale.payload.v42Ledger.auditTrail[0].amountCentimes, 3000);
 
   const result = await windowObject.anasFirebaseSyncPull();
-  assert.equal(result.status, "synced");
-  assert.ok(result.quarantined.some(item =>
-    item.opId === storage.json(MUTATION_KEYS.quarantined)[0]?.opId &&
-    item.reason === "INSUFFICIENT_CLOUD_STOCK"));
-  assert.equal(cloud.data.products.find(item => item.id === "item_a").stock, 5,
-    "first line must not be deducted when the second line lacks stock");
+  assert.equal(result.status, "blocked-server-authoritative");
+  assert.equal(result.retained, 1);
+  assert.equal(cloud.data.products.find(item => item.id === "item_a").stock, 5);
   assert.equal(cloud.data.products.find(item => item.id === "item_b").stock, 0);
-  assert.deepEqual(cloud.data.invoices, [], "a quarantined invoice must not be partially committed");
-  assert.equal(cloud.data.caisseBalance, 0, "cash must not be applied for a quarantined invoice");
-  assert.deepEqual(storage.json(MUTATION_KEYS.pending), []);
-  assert.equal(storage.json(MUTATION_KEYS.quarantined)[0].reason, "INSUFFICIENT_CLOUD_STOCK");
+  assert.deepEqual(cloud.data.invoices, [], "generic sync must not post or partially commit a sale");
+  assert.equal(cloud.data.caisseBalance, 0);
+  assert.equal(storage.json(MUTATION_KEYS.pending).length, 1, "the sale must remain queued");
+  assert.deepEqual(storage.json(MUTATION_KEYS.quarantined), [],
+    "an unposted sale is retained, not mislabeled as a stock rejection");
   assert.equal(installer.uninstall(), true);
 });
 
@@ -695,7 +691,7 @@ test("runtime wiring rejects unrelated business writes bundled with a supported 
   }
 });
 
-test("runtime wiring posts actual V42 partial and credit sales as complete composite mutations after HTTP 409", async () => {
+test("runtime wiring retains actual V42 partial and credit sales until trusted server posting", async () => {
   for (const scenario of [
     { name: "partial", paid: "400", expectedCash: 54400, expectedDebt: 26600, paidCentimes: 40000, remainingCentimes: 60000 },
     { name: "credit", paid: "0", expectedCash: 54000, expectedDebt: 27000, paidCentimes: 0, remainingCentimes: 100000 }
@@ -826,28 +822,18 @@ test("runtime wiring posts actual V42 partial and credit sales as complete compo
     const stableOpId = pending[0].opId;
 
     const result = await windowObject.anasFirebaseSyncPush();
-    assert.equal(result.status, "synced", scenario.name + ": 409 must reconcile and safely retry");
-    assert.deepEqual(eventOrder, ["push", "pull", "push"]);
-    assert.equal(cloud.revision, 2);
-    assert.equal(cloud.data.products[0].stock, 88);
-    assert.equal(cloud.data.caisseBalance, scenario.expectedCash);
-    assert.equal(cloud.data.customers[0].debt, scenario.expectedDebt);
-    assert.equal(cloud.data.invoices.filter(row => row?.syncOpId === stableOpId).length, 1);
-    assert.deepEqual(result.quarantined, [], scenario.name + ": a valid V42 sale must not be quarantined");
-    assert.ok(Array.isArray(cloud.data.auditTrail),
-      scenario.name + ": accepted cloud snapshot must include the SALE_COMMITTED audit ledger");
-    assert.equal(cloud.data.auditTrail.filter(row => row?.opId === stableOpId).length, 1);
-    assert.equal(cloud.data.stockMovements.filter(row => row.referenceId === pending[0].payload.invoice.id).length, 1);
-    assert.equal(cloud.data.cashMovements.filter(row => row.referenceId === pending[0].payload.invoice.id).length, scenario.paidCentimes > 0 ? 1 : 0);
-    assert.equal(cloud.data.clientMovements.filter(row => row.type === "invoice_debit" && row.referenceId === pending[0].payload.invoice.id && row.amountCentimes === scenario.remainingCentimes).length, 1);
-    assert.equal(cloud.data.settlementAllocations.filter(row => row.sourceMovementId === (pending[0].payload.v42Ledger.cashMovements[0]?.id ?? "")).length, scenario.paidCentimes > 0 ? 1 : 0);
-    assert.deepEqual(storage.json(MUTATION_KEYS.pending), []);
+    assert.equal(result.status, "protected-server-owned", scenario.name + ": sales must not use generic snapshot posting");
+    assert.deepEqual(eventOrder, [], "no cloud request is allowed before the trusted sale callable exists");
+    assert.equal(cloud.revision, 1);
+    assert.deepEqual(cloud.data.invoices, []);
+    assert.equal(storage.json(MUTATION_KEYS.pending).length, 1, "partial/credit sale must remain durable");
+    assert.equal(storage.json(MUTATION_KEYS.pending)[0].opId, stableOpId);
     assert.equal(alerts.some(message => message.includes("لم يتم تأكيد الفاتورة")), false);
     assert.equal(installer.uninstall(), true);
   }
 });
 
-test("actual V42 durable truck sale reconciles only warehouseStock after HTTP 409 and commits opId audit", async () => {
+test("actual V42 durable truck sale remains local until trusted server posting", async () => {
   const initial = fixture();
   initial.products[0].warehouseStock = { "شاحنة 1": 12 };
   const storage = new MemoryStorage({
@@ -962,16 +948,15 @@ test("actual V42 durable truck sale reconciles only warehouseStock after HTTP 40
   assert.equal(context.AppData.products[0].warehouseStock["شاحنة 1"], 10);
 
   const result = await windowObject.anasFirebaseSyncPush();
-  assert.equal(result.status, "synced");
-  assert.deepEqual(eventOrder, ["push", "pull", "push"]);
-  assert.equal(cloud.revision, 2);
+  assert.equal(result.status, "protected-server-owned");
+  assert.deepEqual(eventOrder, []);
+  assert.equal(cloud.revision, 1);
   assert.equal(cloud.data.products[0].stock, 90, "cloud main warehouse stock must remain unchanged");
-  assert.equal(cloud.data.products[0].warehouseStock["شاحنة 1"], 10, "cloud truck stock must be decremented exactly once");
-  assert.equal(cloud.data.caisseBalance, 55000);
-  assert.equal(cloud.data.invoices.filter(row => row?.syncOpId === opId).length, 1);
-  assert.equal(cloud.data.stockMovements.filter(row => row.referenceId === pending[0].payload.invoice.id && row.warehouse === "شاحنة 1").length, 1);
-  assert.equal(cloud.data.auditTrail.filter(row => row?.opId === opId && row.eventType === "SALE_COMMITTED").length, 1);
-  assert.deepEqual(storage.json(MUTATION_KEYS.pending), []);
+  assert.equal(cloud.data.products[0].warehouseStock["شاحنة 1"], 12, "cloud truck stock must not be mutated by generic sync");
+  assert.equal(cloud.data.caisseBalance, 54000);
+  assert.deepEqual(cloud.data.invoices, []);
+  assert.equal(storage.json(MUTATION_KEYS.pending).length, 1, "truck sale outbox must remain durable");
+  assert.equal(storage.json(MUTATION_KEYS.pending)[0].opId, opId);
   assert.equal(alerts.some(message => message.includes("لم يتم تأكيد الفاتورة")), false);
   assert.equal(installer.uninstall(), true);
 });
