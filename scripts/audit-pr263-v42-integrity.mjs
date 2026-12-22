@@ -22,7 +22,8 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed staging candidate includes the retained V42 safety baseline plus customer directory, 65 auditable inquiry rows, negative-stock valuation rejection, and localized centime-safe pricing repairs. Main remains independently pinned.
 // Reviewed staging candidate additionally includes saved printer transport resolution, native Android PrintManager handoff, and unified CSV/XLSX/PDF/print report exports with formula-injection protection.
 // Reviewed staging candidate: V42 safety baseline plus inquiry catalog, customer directory, centime-safe pricing, thermal printer routing/Android print bridge, and centralized CSV/XLSX/PDF report actions.
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'cd42802a250c1b67537a6c4f0cce524a2a68b79a';
+// Reviewed 2026-12-22: report catalog/customer/pricing changes plus thermal 58/80 sizing, first-pair discovery, Android PrintManager and Z-report fallback. Main remains independently pinned.
+const EXPECTED_CANDIDATE_INDEX_BLOB = '548398f28188b1d2e92354c48c6ad55990e181e5';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
 
