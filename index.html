@@ -6300,7 +6300,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     if(configuredStore.printerBleCharacteristicUuid)printerOptions.characteristicUuid=String(configuredStore.printerBleCharacteristicUuid).trim();
                     const bleChunkSize=Number(configuredStore.printerBleChunkSize);
                     if(Number.isInteger(bleChunkSize)&&bleChunkSize>=20&&bleChunkSize<=180)printerOptions.chunkSize=bleChunkSize;
-                    if(!networkUrl&&transport==='bluetooth'&&!savedPrinterSettings.deviceId&&typeof thermal.discoverBluetoothPrinter==='function'){
+                    if(!networkUrl&&transport==='bluetooth'&&window.navigator?.bluetooth?.requestDevice&&!savedPrinterSettings.deviceId&&typeof thermal.discoverBluetoothPrinter==='function'){
                         await thermal.discoverBluetoothPrinter(printerOptions);
                     }else if(!networkUrl&&transport==='usb'&&!savedPrinterSettings.usbVendorId&&typeof thermal.discoverUsbPrinter==='function'){
                         await thermal.discoverUsbPrinter(printerOptions);

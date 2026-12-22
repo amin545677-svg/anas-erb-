@@ -26,7 +26,8 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed 2026-12-22: named thermal pages stay in normal flow; receipt-only print isolation and 58/80mm report width are enforced.
 // Reviewed 2026-12-22: thermal page isolation, printer BLE profile discovery/settings, and report/A4 browser fallbacks.
 // Reviewed 2026-12-22: preflight BLE/USB pairing before durable queue writes and prioritize saved/network transports.
-const EXPECTED_CANDIDATE_INDEX_BLOB = '56b7108b8ebbb0a955b51c03c7a7bdf255fae09c';
+// Reviewed 2026-12-22: keep RawBT fallback when Web Bluetooth is unavailable; preserve A4/thermal print isolation.
+const EXPECTED_CANDIDATE_INDEX_BLOB = '62788eb5168dfb14596dfb2938bab00e344f9aaf';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
 

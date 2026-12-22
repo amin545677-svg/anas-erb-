@@ -194,3 +194,8 @@ test("Bluetooth first-time discovery persists the selected device before queuein
   if(oldStorage)Object.defineProperty(globalThis,"localStorage",oldStorage);else delete globalThis.localStorage;
  }
 });
+
+test("explicit Bluetooth mode keeps RawBT fallback when Web Bluetooth is unavailable",()=>{
+ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ assert.match(html,/transport==='bluetooth'&&window.navigator\?\.bluetooth\?\.requestDevice/);
+});

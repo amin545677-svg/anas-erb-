@@ -38,7 +38,7 @@ function makeContext() {
     document: { documentElement:{classList:{add(){},remove(){}}}, body:{classList:{add(){},remove(){}}}, getElementById: id => elements[id] || null },
     window: { print() {}, addEventListener(){}, removeEventListener(){}, setTimeout(){return 1;}, clearTimeout(){} },
     anasPrintWithNativeBridge: () => false,
-    Number, String, Object, Array
+    Number, String, Object, Array, setTimeout:()=>1, clearTimeout:()=>{}
   };
   vm.createContext(context);
   vm.runInContext(escapeHelper + '\n' + moneyHelpers, context);
