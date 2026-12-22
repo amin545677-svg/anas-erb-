@@ -20,7 +20,8 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed candidate shell retains the approved AI import safeguards and ESC/POS routing, adds USB/network transport configuration, and requires explicit paper-output confirmation.
 // Reviewed inventory valuation hardening rejects negative stock and returns per-item diagnostics; main remains pinned independently.
 // Reviewed staging candidate includes the retained V42 safety baseline plus customer directory, 65 auditable inquiry rows, negative-stock valuation rejection, and localized centime-safe pricing repairs. Main remains independently pinned.
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'ed0ef49b6903e7ca91973a2267c2a301ca5fe32f';
+// Reviewed staging candidate: V42 safety baseline plus inquiry catalog, customer directory, centime-safe pricing, thermal printer routing/Android print bridge, and centralized CSV/XLSX/PDF report actions.
+const EXPECTED_CANDIDATE_INDEX_BLOB = 'c39e05b4926694065b43fd11d1b8190fd2e79a46';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed AI import safety and source-row provenance blob.');
 
