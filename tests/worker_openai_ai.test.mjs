@@ -135,6 +135,7 @@ test("health reports service status without exposing the API key", async () => {
   assert.equal(data.rateLimitConfigured, true);
   assert.match(response.headers.get("X-Request-ID") || "", /^[0-9a-f-]{36}$/i);
   assert.match(response.headers.get("Access-Control-Expose-Headers") || "", /X-Request-ID/i);
+    assert.match(response.headers.get("X-ANAS-Request-ID") || "", /^[0-9a-f-]{36}$/i);
   assert.equal(JSON.stringify(data).includes("test-secret"), false);
 });
 
@@ -235,6 +236,7 @@ test("successful request returns only the expected answer contract", async () =>
     assert.equal(response.headers.get("Access-Control-Allow-Origin"), allowedOrigin);
     assert.match(response.headers.get("X-Request-ID") || "", /^[0-9a-f-]{36}$/i);
     assert.match(response.headers.get("Access-Control-Expose-Headers") || "", /X-Request-ID/i);
+    assert.match(response.headers.get("X-ANAS-Request-ID") || "", /^[0-9a-f-]{36}$/i);
     assert.deepEqual(await response.json(), { ok: true, text: "تحليل تجريبي", model: "gpt-4.1-mini" });
   } finally {
     globalThis.fetch = oldFetch;
@@ -296,10 +298,12 @@ test("streaming requests forward text deltas as server-sent events", async () =>
     assert.equal(response.status, 200);
     assert.match(response.headers.get("X-Request-ID") || "", /^[0-9a-f-]{36}$/i);
     assert.match(response.headers.get("Access-Control-Expose-Headers") || "", /X-Request-ID/i);
+    assert.match(response.headers.get("X-ANAS-Request-ID") || "", /^[0-9a-f-]{36}$/i);
     assert.match(response.headers.get("content-type"), /text\/event-stream/);
     const body = await response.text();
     assert.match(body, /"delta":"مرحبا "/);
     assert.match(body, /"delta":"بك"/);
+    assert.match(body, /"requestId":"[0-9a-f-]{36}"/i);
     assert.match(body, /data: \[DONE\]/);
     assert.equal((body.match(/data: \[DONE\]/g) || []).length, 1,
       "a fragmented CRLF stream must emit exactly one terminal marker");
@@ -322,6 +326,7 @@ test("streaming upstream failures become a readable SSE error and release the ti
     assert.equal(response.status, 200);
     assert.match(response.headers.get("X-Request-ID") || "", /^[0-9a-f-]{36}$/i);
     assert.match(response.headers.get("Access-Control-Expose-Headers") || "", /X-Request-ID/i);
+    assert.match(response.headers.get("X-ANAS-Request-ID") || "", /^[0-9a-f-]{36}$/i);
     assert.match(response.headers.get("content-type"), /text\/event-stream/);
     const body = await response.text();
     assert.match(body, /stream timed out/i);

@@ -494,7 +494,10 @@ test('Staging AI snapshot excludes known cancelled invoices and labels local sco
       anasInventoryCostAggregateCents: () => ({ totalCentimes: 0, validRecords: 0, invalidRecords: 0 }),
       anasPurchaseCentsToCurrency: value => value / 100,
       anasPurchaseToCents: value => typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 100) : NaN,
-      anasPurchaseLineTotalForRecordCents: () => 0
+      anasPurchaseLineTotalForRecordCents: () => 0,
+      anasIsActiveSupplierRecord: supplier => !!(supplier && typeof supplier === 'object' &&
+        !Array.isArray(supplier) && supplier.deleted !== true && supplier.isDeleted !== true &&
+        supplier.archived !== true && String(supplier.name || '').trim())
     };
     vm.runInNewContext(helper, sandbox);
     const snapshot = sandbox.buildSnapshot();

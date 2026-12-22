@@ -63,7 +63,6 @@ try {
     const body = await response.text().catch(() => "");
     throw new Error("Staging AI Worker returned HTTP " + response.status + ": " + body.slice(0, 180));
   }
-  if (!requestId) throw new Error("Staging AI Worker response did not expose a trace Request ID.");
   const contentType = (response.headers.get("content-type") || "").toLowerCase();
   if (!contentType.includes("text/event-stream")) {
     throw new Error("Staging AI Worker did not return a Server-Sent Events stream.");
@@ -82,10 +81,12 @@ try {
     if (data === "[DONE]") { done = true; continue; }
     let event;
     try { event = JSON.parse(data); } catch { continue; }
+    if (event.requestId) requestId = String(event.requestId);
     if (event.error) throw new Error("OpenAI streaming error: " + String(event.error).slice(0, 180));
     if (typeof event.delta === "string") answer += event.delta;
   }
   if (!done) throw new Error("OpenAI stream ended without the [DONE] marker.");
+  if (!requestId) throw new Error("Staging AI Worker stream did not include a trace Request ID.");
   if (!answer.includes("ANAS_AI_LIVE_OK")) {
     throw new Error("OpenAI returned a stream but not the expected verification token.");
   }

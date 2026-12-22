@@ -222,9 +222,11 @@ export default {
     const withRequestId = response => {
       const headers = new Headers(response.headers);
       headers.set("X-Request-ID", requestId);
+      headers.set("X-ANAS-Request-ID", requestId);
       const exposed = (headers.get("Access-Control-Expose-Headers") || "")
         .split(",").map(value => value.trim()).filter(Boolean);
       if (!exposed.some(value => value.toLowerCase() === "x-request-id")) exposed.push("X-Request-ID");
+      if (!exposed.some(value => value.toLowerCase() === "x-anas-request-id")) exposed.push("X-ANAS-Request-ID");
       headers.set("Access-Control-Expose-Headers", exposed.join(", "));
       if (request.method !== "OPTIONS") {
         const entry = {
@@ -467,9 +469,14 @@ export default {
       const decoder = new TextDecoder();
       let carry = "";
       let terminalSent = false;
-      const send = (controller, payload) => controller.enqueue(
-        encoder.encode("data: " + (payload === "[DONE]" ? payload : JSON.stringify(payload)) + "\n\n")
-      );
+      const send = (controller, payload) => {
+        const eventPayload = payload && typeof payload === "object" && !Array.isArray(payload)
+          ? { ...payload, requestId }
+          : payload;
+        controller.enqueue(encoder.encode(
+          "data: " + (eventPayload === "[DONE]" ? eventPayload : JSON.stringify(eventPayload)) + "\n\n"
+        ));
+      };
       const finish = (controller, outcome = "completed") => {
         if (!terminalSent) { terminalSent = true; send(controller, "[DONE]"); }
         logStreamOutcome(outcome);
