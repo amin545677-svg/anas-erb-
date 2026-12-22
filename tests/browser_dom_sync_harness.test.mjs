@@ -420,7 +420,7 @@ test("real page reload recovers PREPARED mutation before reconciliation", async 
   assert.equal(errors.some(x => /v42_runtime_installer|mutation_queue_orchestrator/.test(x) && /ReferenceError|SyntaxError/.test(x)), false);
 });
 
-test("multi-line sale is quarantined atomically and browser DOM shows quarantine feedback", async t => {
+test("multi-line sale remains durable and is blocked from generic snapshot replay", async t => {
   const { page, errors, externalRequests } = await openIsolatedPage(t);
   const cloud = await page.evaluate(() => {
     const v1 = structuredClone(AppData);
@@ -460,16 +460,15 @@ test("multi-line sale is quarantined atomically and browser DOM shows quarantine
   assert.equal(result.status, "blocked-server-authoritative");
   const state = await page.evaluate(() => ({
     app: ANASResilientStorage.decode(localStorage.getItem("ANAS_THE_ENTERPRISE_V11_OFFLINE")),
-    quarantine: ANASResilientStorage.decode(localStorage.getItem("ANAS_QUARANTINED_MUTATIONS_V1")),
-    alert: document.getElementById("sync-quarantine-alert")?.textContent || ""
+    queue: ANASResilientStorage.decode(localStorage.getItem("ANAS_PENDING_MUTATIONS_V1")),
+    quarantine: ANASResilientStorage.decode(localStorage.getItem("ANAS_QUARANTINED_MUTATIONS_V1"))
   }));
-  assert.equal(state.app.products.find(p => p.id === "browser-item-a").stock, 5);
-  assert.equal(state.app.products.find(p => p.id === "browser-item-b").stock, 0);
-  assert.equal(state.app.invoices.some(x => x.id === "browser-multi-line-invoice"), false);
-  assert.equal(state.app.caisseBalance, 50000);
-  assert.equal(state.quarantine.length, 1);
-  assert.match(state.quarantine[0].reason, /INSUFFICIENT_CLOUD_STOCK/);
-  assert.match(state.alert, /عزل.*عملية للمراجعة/);
+  assert.equal(state.app.invoices.some(x => x.id === "browser-multi-line-invoice"), true,
+    "the local sale must remain intact while the server posting route is unavailable");
+  assert.equal(state.queue.length, 1, "the durable outbox operation must not be retired");
+  assert.equal(state.queue[0].opId, preparedSale.queue[0].opId);
+  assert.equal(state.queue[0].status, "PENDING");
+  assert.equal(state.quarantine.length, 0, "a protected sale must not be quarantined by generic reconciliation");
   assert.ok(externalRequests.every(url => !url.startsWith(origin)), "all attempted external requests must be blocked by the browser route");
   assert.equal(errors.some(x => /v42_runtime_installer|mutation_queue_orchestrator/.test(x) && /ReferenceError|SyntaxError/.test(x)), false);
 });
