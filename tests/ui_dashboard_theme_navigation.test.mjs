@@ -147,9 +147,9 @@ test('inquiries dashboard card opens the video-matched reports screen while invo
 
 test('inquiries report rows are real keyboard-operable buttons and retain existing report handlers', () => {
   const reports = html.slice(html.indexOf('<section id="view-reports"'), html.indexOf('<!-- 11. شاشة الإعدادات'));
-  const queryRows = [...reports.matchAll(/<button\\b[^>]*class="anas-query-row"/g)];
+  const queryRows = [...reports.matchAll(/<button\b[^>]*class="anas-query-row"/g)];
   assert.equal(queryRows.length, 65, 'all 65 inquiry rows must remain native buttons');
-  assert.equal((reports.match(/<div\\b[^>]*class="anas-query-row"/g) || []).length, 0, 'inquiry rows must not regress to non-keyboard-operable divs');
+  assert.equal((reports.match(/<div\b[^>]*class="anas-query-row"/g) || []).length, 0, 'inquiry rows must not regress to non-keyboard-operable divs');
   for (const action of ["showReportDetails('تقرير المبيعات')","showProfitsReportModal()","showReportDetails('تقرير المشتريات')","showReportDetails('جرد مخزني')","showReportDetails('تقرير المصروفات حسب الحساب')","printZReport()","openLuminaAnalyticsModal()"]) {
     assert.ok(reports.includes(action), 'missing report action: ' + action);
   }
