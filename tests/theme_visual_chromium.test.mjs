@@ -747,7 +747,7 @@ test('video-matched inquiries workspace: date range, grouped reports, invoice ar
     }));
     assert.equal(structure.active,true);
     assert.equal(structure.title,'الاستعلامات');
-    assert.equal(structure.rows,50,'all grouped report destinations must render');
+    assert.equal(structure.rows,65,'all grouped report destinations must render');
     assert.equal(structure.buttons,true,'each report row must be a real keyboard-operable button');
     assert.equal(structure.toggles,8,'all report option switches must be present');
     assert.equal(structure.saveButton,true,'date range save action must be present');
