@@ -31,6 +31,6 @@ test('each new inquiry has a renderer and an auditable source mapping',()=>{
  }
 });
 
-test('supplier tab filter matches the actual supplier group heading',()=>{
+test('every visible inquiry has an explicit auditable data-source mapping',()=>{\n const mapStart=html.indexOf('auditSourceMap={');\n const mapEnd=html.indexOf('const reportSources=',mapStart);\n assert.ok(mapStart>=0&&mapEnd>mapStart,'audit source map must exist');\n const mapKeys=[...html.slice(mapStart,mapEnd).matchAll(/'([^']+)'\\s*:/g)].map(m=>m[1]);\n for(const title of titles)assert.ok(mapKeys.includes(title),'missing audit source mapping: '+title);\n});\n\ntest('supplier tab filter matches the actual supplier group heading',()=>{
  assert.match(live,/suppliers:'الموردون'/);
 });

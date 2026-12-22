@@ -10932,6 +10932,15 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                 'حساب الزكاة':[],
                 'تقرير بالإقرار الضريبي':[genericArray('invoices')],'تقرير بالإقرار الضريبي مع المرتجع':[genericArray('invoices'),genericArray('returns')],
                 'تقرير بالمصروفات':[genericArray('expenses')],'تقرير بالمصروفات لحساب':[genericArray('expenses')],
+                'عرض حركة المتجر':[genericArray('invoices'),genericArray('purchases'),genericArray('cashMovements'),genericArray('expenses')],
+                'عرض حركة المتجر - رسم بياني':[genericArray('invoices'),genericArray('purchases'),genericArray('cashMovements'),genericArray('expenses')],
+                'تقرير بالمبيعات':[genericArray('invoices')],
+                'تقارير الأرباح':[genericArray('invoices'),genericArray('purchases'),genericArray('expenses')],
+                'سجل فواتير المبيعات':[genericArray('invoices')],
+                'تقرير بالخصومات':[genericArray('invoices')],
+                'تقرير بالفواتير الآجل':[genericArray('invoices')],
+                'ذمم العملاء':[genericArray('invoices'),genericArray('clientMovements')],
+                'تقرير بالمشتريات':[genericArray('purchases')],
                 'جرد مخزني حسب التصنيف':[genericArray('products')],'جرد مخزني لصنف':[genericArray('products')],
                 'تقرير بالمنتجات حسب تاريخ الانتهاء':[genericArray('products')],
                 'تقرير بالمنتجات التالفة':[genericArray('damagedStock'),genericArray('stockAdjustments'),genericArray('stockMovements')]
@@ -10956,6 +10965,16 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                 'المصروفات حسب التصنيف':'AppData.expenses','الأصناف منخفضة المخزون':'AppData.products',
                 'الأصناف نافدة المخزون':'AppData.products','سجل التحويلات بين المخازن':'AppData.warehouseTransfers',
                 'الأصناف قريبة الانتهاء':'AppData.products'
+            };
+                'عرض حركة المتجر':'AppData.invoices + purchases + cashMovements + expenses',
+                'عرض حركة المتجر - رسم بياني':'AppData.invoices + purchases + cashMovements + expenses',
+                'تقرير بالمبيعات':'AppData.invoices (approved sales)',
+                'تقارير الأرباح':'AppData.invoices + purchases + expenses',
+                'سجل فواتير المبيعات':'AppData.invoices',
+                'تقرير بالخصومات':'AppData.invoices',
+                'تقرير بالفواتير الآجل':'AppData.invoices (credit balances)',
+                'ذمم العملاء':'AppData.invoices + clientMovements',
+                'تقرير بالمشتريات':'AppData.purchases'
             };
             const reportSourceLabel=resolvedReportSourceLabel||auditSourceLabels[title]||'AppData (مصدر محدد بالتقرير)';
             let auditMatched=0,auditExcluded=0;
