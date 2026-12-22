@@ -87,7 +87,7 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
       'customer debt FIFO must prefer the canonical invoice timestamp over locale-formatted display date');
     assert.ok(erp.includes("Date.parse(b.invoice.createdAt || b.invoice.date"),
       'customer debt FIFO ordering must apply the canonical timestamp to both comparator sides');
-    assert.ok(erp.includes("root.innerHTML + '</body></html>'"),
+    assert.ok(erp.includes("clone.innerHTML+'<footer>ANAS ERP — نسخة طباعة من التقرير المعروض.</footer></body></html>'"),
       'printable HTML closing tags inside JavaScript strings must remain untouched');
     await fs.access(path.join(outDir, 'erp/pos/advanced-financial-engine.mjs'));
     await fs.access(path.join(outDir, 'erp/fleet/truck-runtime.mjs'));
