@@ -32,3 +32,20 @@ test("thermal router does not require a previously paired device before first-ti
 test("thermal invoice flow offers operating-system print dialog as a universal installed-printer fallback",()=>{const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");assert.match(html,/value="system">طباعة النظام/);assert.match(html,/configuredStore\.printerTransport==="system"\)\{printThermalReceipt\(inv\)/);});
 
 test("each explicit invoice print attempt gets a distinct idempotency key so reprints are not suppressed",()=>{const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");assert.match(html,/attemptSuffix=Date\.now\(\)\.toString\(36\)/);assert.match(html,/idempotencyKey:'ANAS-SALE-'\+String\(inv\.id\)\+'-'\+paper\+'-'\+attemptSuffix/);});
+
+
+test("Android WebView exposes the native system print dialog and thermal invoice fallback uses it",()=>{
+ const native=readFileSync(new URL("../android/app/src/main/java/dz/anaserp/mobile/MainActivity.kt",import.meta.url),"utf8");
+ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ assert.match(native,/addJavascriptInterface\(AnasPrintBridge\(\),\s*"AnasPrintBridge"\)/);
+ assert.match(native,/getSystemService\(PRINT_SERVICE\)\s+as\?\s+PrintManager/);
+ assert.match(native,/createPrintDocumentAdapter\("ANAS ERP"\)/);
+ assert.match(html,/window\.AnasPrintBridge\s*&&\s*typeof window\.AnasPrintBridge\.printCurrentPage/);
+});
+test("invoice thermal routing preserves the selected saved transport and network gateway",()=>{
+ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ assert.match(html,/savedPrinterSettings\.transport\|\|'auto'/);
+ assert.match(html,/savedPrinterSettings\.networkUrl\|\|''/);
+ assert.match(html,/printer:\{paper,transport,networkUrl\}/);
+ assert.match(html,/if\(transport==='system'\)\{printThermalReceipt\(inv\)/);
+});

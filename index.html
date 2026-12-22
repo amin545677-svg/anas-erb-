@@ -6249,7 +6249,10 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
         async function printThermalReceiptWithEngine(inv,paper='58mm') {
             const thermal=window.ANASArabicEscPos;
             const configuredStore=AppData.storeConfig||{};
-            if(configuredStore.printerTransport==="system"){printThermalReceipt(inv);return{status:"SYSTEM_PRINT_DIALOG"};}
+            const savedPrinterSettings=thermal&&typeof thermal.getSettings==='function'?thermal.getSettings():{};
+            const transport=String(configuredStore.printerTransport||savedPrinterSettings.transport||'auto').toLowerCase();
+            const networkUrl=String(configuredStore.printerGatewayUrl||savedPrinterSettings.networkUrl||'').trim();
+            if(transport==='system'){printThermalReceipt(inv);return{status:'SYSTEM_PRINT_DIALOG'};}
             if(thermal&&typeof thermal.buildInvoiceReceipt==='function'&&typeof thermal.printDocument==='function'&&window.ANASResilientStorage){
                 try{
                     const toMinor=value=>{const cents=anasToCents(value??0);if(!Number.isSafeInteger(cents))throw new Error('مبلغ الفاتورة غير صالح للطباعة الحرارية.');return BigInt(cents);};
@@ -6259,7 +6262,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                         items:(Array.isArray(inv.items)?inv.items:[]).map(item=>({name:item.name,quantity:String(item.qty??0),unitPriceMinor:toMinor(item.price??0),
                             totalMinor:toMinor(item.total??anasCentsToCurrency(anasLineTotalCents(anasToQtyUnits(item.qty??0),anasToCents(item.price??0))))})),footer:store.footer||'شكراً لثقتكم'});
                     const attemptSuffix=Date.now().toString(36)+'-'+(window.__ANAS_PRINT_ATTEMPT_SEQ=(window.__ANAS_PRINT_ATTEMPT_SEQ||0)+1).toString(36);
-                    let result=await thermal.printDocument(doc,{printer:{paper,transport:store.printerTransport||"auto",networkUrl:store.printerGatewayUrl||""},idempotencyKey:'ANAS-SALE-'+String(inv.id)+'-'+paper+'-'+attemptSuffix});
+                    let result=await thermal.printDocument(doc,{printer:{paper,transport,networkUrl},idempotencyKey:'ANAS-SALE-'+String(inv.id)+'-'+paper+'-'+attemptSuffix});
                     if(result.status==='QUEUED_FOR_RETRY')alert('تعذر إرسال الوصل. حُفظ في قائمة الطباعة دون إعادة إرسال تلقائية: '+result.queuedId+' — السبب: '+(result.error||'غير محدد'));
                     else if(result.status==='HANDED_OFF'){
                         const physicallyPrinted=window.confirm('تم إرسال بيانات الوصل إلى وسيلة الطباعة ('+String(result.transportResult||'')+'). هل خرجت الورقة فعلياً من الطابعة؟\n\nموافق: تأكيد خروج الورقة.\nإلغاء: إبقاء المهمة معلّقة لمنع تكرار الفاتورة.');
@@ -6269,6 +6272,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     return result;
                 }catch(error){alert('تعذرت الطباعة الحرارية: '+String(error?.message||error));return null;}
             }
+            return printThermalReceipt(inv);
         }
 
         function printThermalReceipt(inv) {
@@ -6320,6 +6324,12 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 </div>
                 <div style="text-align:center; margin-top:8px; font-size:10px;">${anasEscapeHTML(sc.footer)}</div>
             `;
+            // Android WebView has no reliable built-in window.print dialog. Use the
+            // native PrintManager bridge when running inside the ANAS Android app.
+            if (window.AnasPrintBridge && typeof window.AnasPrintBridge.printCurrentPage === 'function') {
+                try { window.AnasPrintBridge.printCurrentPage(); return; }
+                catch (error) { console.warn('Native Android print bridge failed; falling back to browser printing:', error); }
+            }
             window.print();
         }
 

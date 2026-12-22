@@ -8,10 +8,12 @@ import android.os.Bundle
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import android.print.PrintManager
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.webkit.WebResourceRequest
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -228,6 +230,7 @@ class MainActivity : FragmentActivity() {
             view.settings.safeBrowsingEnabled = true
             view.isSaveEnabled = false
             view.addJavascriptInterface(secureStorage, "AnasSecureStorage")
+            view.addJavascriptInterface(AnasPrintBridge(), "AnasPrintBridge")
 
             val storageShim = """
                 (() => {
@@ -322,6 +325,31 @@ class MainActivity : FragmentActivity() {
             lastBackgroundAt = 0L
             lockPanel.visibility = View.GONE
             webView?.visibility = View.VISIBLE
+        }
+    }
+
+    /**
+     * Exposes the Android system print dialog to the trusted ERP WebView.
+     * The page is rendered by WebView's print adapter, so existing @media print
+     * styles are applied and installed Android print services remain selectable.
+     */
+    private inner class AnasPrintBridge {
+        @JavascriptInterface
+        fun printCurrentPage() {
+            runOnUiThread {
+                val view = webView ?: return@runOnUiThread
+                val printManager = getSystemService(PRINT_SERVICE) as? PrintManager
+                    ?: return@runOnUiThread
+                try {
+                    printManager.print(
+                        "ANAS ERP",
+                        view.createPrintDocumentAdapter("ANAS ERP"),
+                        null
+                    )
+                } catch (error: Exception) {
+                    android.util.Log.e("ANAS-PRINT", "Unable to open Android print dialog", error)
+                }
+            }
         }
     }
 
