@@ -33,6 +33,7 @@ on:
       - 'index.html'
       - 'sync/**'
       - 'tests/**'
+      # Keep the actual V42 sale capture contract explicit; do not rely only on the broad tests glob.
       - 'tests/v42_runtime_installer.test.mjs'
       - 'reverse-ledger/**'
       - 'firebase.staging.json'
