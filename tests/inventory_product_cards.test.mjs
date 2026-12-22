@@ -4,6 +4,15 @@ import fs from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const css = await fs.readFile('anas-erp-ui-safe-enhancements.css', 'utf8');
+const html = await fs.readFile('index.html', 'utf8');
+const legacyInventoryStyle = html.match(/<style id="anas-inventory-card-layout-v1">([\s\S]*?)<\/style>/)?.[1];
+assert.ok(legacyInventoryStyle, 'the legacy inventory layout is present for cascade regression coverage');
+assert.ok(html.includes("card.className = 'menu-action-card anas-inventory-product-card'"));
+assert.ok(html.includes('class="anas-inventory-card-main"'));
+assert.ok(html.includes('class="anas-inventory-card-actions"'));
+assert.ok(html.includes('data-action="edit"') && html.includes('data-action="delete"'));
+assert.ok(html.includes("addEventListener('click', () => editProductModal(id))"));
+assert.ok(html.includes("addEventListener('click', () => deleteProduct(id))"));
 
 function luminance(value) {
   const rgb = value.match(/[\d.]+/g)?.slice(0, 3).map(Number);
@@ -23,7 +32,7 @@ test('inventory cards are responsive, non-overlapping and readable in light/dark
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await page.setContent('<!doctype html><html lang="ar" dir="rtl" data-anas-theme="light"><head><meta charset="utf-8"><style>:root{--mp-border:#cbd5e1;--mp-card-bg:#fff;--mp-text-dark:#0f172a;--mp-text-muted:#64748b}*{box-sizing:border-box}body{margin:0;padding:12px;background:#f8fafc}</style><style>' + css + '</style></head><body><main id="inventoryItemsContainer" class="action-menu-list">' +
+    await page.setContent('<!doctype html><html lang="ar" dir="rtl" data-anas-theme="light"><head><meta charset="utf-8"><style>:root{--mp-border:#cbd5e1;--mp-card-bg:#fff;--mp-text-dark:#0f172a;--mp-text-muted:#64748b}*{box-sizing:border-box}body{margin:0;padding:12px;background:#f8fafc}</style><style>' + legacyInventoryStyle + '</style><style>' + css + '</style></head><body><main id="inventoryItemsContainer" class="action-menu-list">' +
       '<article class="menu-action-card anas-inventory-product-card"><div class="anas-inventory-card-main"><span class="anas-inventory-card-thumb">🍵</span><div class="anas-inventory-card-info"><strong class="anas-inventory-product-name">شاي أخضر ممتاز طويل الاسم لاختبار التفاف النص ومنع التداخل داخل البطاقة</strong><span class="anas-inventory-product-unit">(علبة كبيرة)</span><small class="anas-inventory-product-meta">باركود: 1234567890123 | شراء: 250 د.ج | جملة: 300 د.ج | المورد: المورد الرئيسي</small><span class="anas-inventory-product-stock">المتوفر بالمخزن: 25 قطعة</span></div></div><div class="anas-inventory-card-actions"><button data-action="edit">✏️ تعديل</button><button data-action="delete">🗑️</button></div></article>' +
       '<article class="menu-action-card anas-inventory-product-card"><div class="anas-inventory-card-main"><span class="anas-inventory-card-thumb">☕</span><div class="anas-inventory-card-info"><strong class="anas-inventory-product-name">قهوة عربية</strong><span class="anas-inventory-product-unit">(كغ)</span><small class="anas-inventory-product-meta">باركود: 987654321 | شراء: 400 د.ج | المورد: مورد ثان</small><span class="anas-inventory-product-stock">المتوفر بالمخزن: 9 كغ</span></div></div><div class="anas-inventory-card-actions"><button data-action="edit">✏️ تعديل</button><button data-action="delete">🗑️</button></div></article>' +
       '<article class="menu-action-card anas-inventory-product-card"><div class="anas-inventory-card-main"><span class="anas-inventory-card-thumb">🍚</span><div class="anas-inventory-card-info"><strong class="anas-inventory-product-name">سكر أبيض</strong><span class="anas-inventory-product-unit">(كيس)</span><small class="anas-inventory-product-meta">باركود: 111222333 | شراء: 100 د.ج</small><span class="anas-inventory-product-stock">المتوفر بالمخزن: 50 كيس</span></div></div><div class="anas-inventory-card-actions"><button data-action="edit">✏️ تعديل</button><button data-action="delete">🗑️</button></div></article>' +
