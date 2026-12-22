@@ -200,7 +200,7 @@ async function runV42WithCapture({ kind, initial, paid, amount, paymentChannel =
 }
 
 async function syncAfterConflict(local, initialCloud) {
-  let cloud = { data: structuredClone(initialCloud), revision: 1 };
+  let cloud = { data: structuredClone(initialCloud), revision: "rev-1" };
   let firstPush = true;
   const queue = createMutationQueueOrchestrator({
     storage: local,
@@ -211,7 +211,7 @@ async function syncAfterConflict(local, initialCloud) {
         return { status: 409 };
       }
       if (baseRevision !== cloud.revision) return { status: 409 };
-      cloud = { data: structuredClone(data), revision: cloud.revision + 1 };
+      cloud = { data: structuredClone(data), revision: "rev-2" };
       return { status: 200, revision: cloud.revision };
     }
   });
@@ -232,7 +232,7 @@ test("V42 sale capture persists identity, survives 409 reconciliation, and drain
 
   const { synced, cloud, pending } = await syncAfterConflict(run.local, initial);
   assert.equal(synced.status, "synced");
-  assert.equal(cloud.revision, 2);
+  assert.equal(cloud.revision, "rev-2");
   assert.deepEqual(pending, []);
   assert.equal(cloud.data.invoices[0].id, run.context.AppData.invoices[0].id);
   assert.deepEqual(
