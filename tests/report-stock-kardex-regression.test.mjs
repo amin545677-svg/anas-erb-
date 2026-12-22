@@ -254,11 +254,11 @@ test('specialized report renderers do not append duplicate export bars',()=>{
 
 test('XLSX export neutralizes formula payloads after leading whitespace and control characters',()=>{
  const start=html.indexOf('const safeCell=value=>');
- const end=html.indexOf(';',start);
+ const end=html.indexOf('};',start);
  assert.ok(start>=0&&end>start,'XLSX export safeCell guard must exist');
- const safeCellSource=html.slice(start,end+1);
+ const safeCellSource=html.slice(start,end+2);
  const safeCell=vm.runInNewContext('(()=>{'+safeCellSource+';return safeCell;})()');
- for(const payload of ['=1+1',' =1+1','\\t=1+1','\\u0000@SUM(A1:A2)','\\r\\n-1+1']){
+ for(const payload of ['=1+1',' =1+1','\t=1+1','\u0000@SUM(A1:A2)','\r\n-1+1']){
   assert.equal(safeCell(payload),"'"+payload);
  }
  assert.equal(safeCell('Revenue 2026'),'Revenue 2026');
