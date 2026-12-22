@@ -92,6 +92,16 @@ test('runtime status bar verifies the canonical r47 staging worker identity', ()
   assert.equal(h.versionBadge.textContent, 'SW: r47 | Build SHA: abcdef0');
 });
 
+test('runtime status bar verifies the canonical r48 staging worker identity', () => {
+  const h = harness({ value: { revision: 1 } }, { revision: 1 });
+  h.buildStamp.textContent = 'Build SHA: abcdef0 | SW: r48 | Env: Staging';
+  h.document.dispatchEvent({ type: 'DOMContentLoaded' });
+  assert.equal(h.bar.dataset.buildIdentityState, 'verified');
+  assert.equal(h.bar.dataset.buildVersion, 'r48');
+  assert.equal(h.bar.dataset.buildSha, 'abcdef0');
+  assert.equal(h.versionBadge.textContent, 'SW: r48 | Build SHA: abcdef0');
+});
+
 test('runtime status bar rejects the previous r40 worker identity after the r43 staging upgrade', () => {
   const h = harness({ value: { revision: 1 } }, { revision: 1 });
   h.buildStamp.textContent = 'Build SHA: abcdef0 | SW: r40 | Env: Staging';
