@@ -221,7 +221,7 @@ async function syncAfterConflict(local, initialCloud) {
   return { synced, cloud, pending: JSON.parse(local.getItem(MUTATION_KEYS.pending) || "[]") };
 }
 
-test("V42 sale capture persists identity, survives 409 reconciliation, and drains queue after V2", async () => {
+test("V42 sale capture remains durable and is blocked from generic snapshot sync until server posting exists", async () => {
   const initial = fixture();
   const run = await runV42WithCapture({ kind: "sale", initial, paid: 400 });
   assert.equal(run.saveCalls, 1);
@@ -230,18 +230,24 @@ test("V42 sale capture persists identity, survives 409 reconciliation, and drain
   assert.equal(run.context.AppData.invoices[0].syncOpId, run.stagedOperation.opId);
   assert.equal(run.context.AppData.invoices[0].syncCreatedAt, "2026-10-28T12:00:00.000Z");
 
-  const { synced, cloud, pending } = await syncAfterConflict(run.local, initial);
-  assert.equal(synced.status, "synced");
-  assert.equal(cloud.revision, "rev-2");
-  assert.deepEqual(pending, []);
-  assert.equal(cloud.data.invoices[0].id, run.context.AppData.invoices[0].id);
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(cloud.data.invoices[0])),
-    JSON.parse(JSON.stringify(run.context.AppData.invoices[0]))
-  );
-  assert.equal(cloud.data.products[0].stock, 88);
-  assert.equal(cloud.data.caisseBalance, 54400);
-  assert.equal(cloud.data.customers[0].debt, 26600);
+  let pullCalls = 0;
+  let pushCalls = 0;
+  const queue = createMutationQueueOrchestrator({
+    storage: run.local,
+    pullCloud: async () => { pullCalls++; return { data: structuredClone(initial), revision: "rev-1" }; },
+    pushCloud: async () => { pushCalls++; return { status: 200, revision: "rev-2" }; }
+  });
+  const push = await queue.pushCurrent();
+  assert.equal(push.status, "protected-server-owned");
+  const sync = await queue.reconcileAndSync();
+  assert.equal(sync.status, "blocked-server-authoritative");
+  assert.equal(sync.retained, 1);
+  assert.deepEqual(sync.blockedServerOwned, [{ opId: run.stagedOperation.opId, type: "SALE_INVOICE" }]);
+  assert.equal(pullCalls, 0, "generic reconciliation must not pull over a pending sale");
+  assert.equal(pushCalls, 0, "generic snapshot upload must not post a sale");
+  assert.equal(run.pending().length, 1, "the durable sale outbox record must be retained");
+  assert.equal(run.local.getItem(MUTATION_KEYS.appData), JSON.stringify(run.context.AppData),
+    "the locally committed invoice and its stock/financial effects must remain intact");
 });
 
 test("V42 non-cash sale records a bank receipt and settlement allocation without inflating the cashbox", async () => {

@@ -30,6 +30,10 @@ const statusOf = response => response?.status ?? response?.httpStatus ?? 200;
 const hasCommittedRevision = value => typeof value === "string" && value.trim().length > 0;
 const isConflict = error => statusOf(error) === 409 || error?.status === 409 || error?.httpStatus === 409;
 const SERVER_OWNED_MUTATION_TYPES = new Set([
+  // Sale invoices must not be replayed through the generic owner-snapshot path.
+  // They remain durable locally until the server-authoritative SALE_INVOICE
+  // callable is deployed and the client is explicitly wired to it.
+  "SALE_INVOICE",
   "SALE_RETURN",
   "PURCHASE_RETURN",
   "INVOICE_CANCEL",
@@ -195,6 +199,19 @@ export function createMutationQueueOrchestrator({
       const pending = readJson(storage, MUTATION_KEYS.pending, []);
       if (!Array.isArray(pending)) throw new Error("Pending queue must be an array");
       const pendingAtStart = pending.filter(item => item?.status === "PENDING");
+      // There is no trusted SALE_INVOICE posting callable yet. Do not let a sale
+      // be replayed, quarantined, or retired by generic snapshot reconciliation:
+      // retain the durable outbox record until the server posting contract exists.
+      const unpostedSales = pendingAtStart.filter(item => mutationTypeOf(item) === "SALE_INVOICE");
+      if (unpostedSales.length) {
+        return {
+          status: "blocked-server-authoritative",
+          retained: unpostedSales.length,
+          blockedServerOwned: unpostedSales.map(item => ({
+            opId: item.opId, type: mutationTypeOf(item)
+          }))
+        };
+      }
       // These financial mutations are owned by the trusted reverse-ledger /
       // settlement server path. Never replay them through the legacy snapshot
       // reconciliation engine, even when an old client left them in its queue.
