@@ -130,6 +130,6 @@ test("all system-print fallbacks preserve the selected 58mm/80mm paper width",()
  const end=html.indexOf("async function printThermalReceiptWithEngine",start);
  const route=html.slice(start,end);
  assert.ok(start>=0&&end>start);
- assert.equal((route.match(/return printThermalReceipt\\(invoice, paper\\);/g)||[]).length,4);
+ assert.equal((route.match(/return printThermalReceipt\(invoice, paper\);/g)||[]).length,4);
  assert.ok(!route.includes("return printThermalReceipt(invoice);"));
 });
