@@ -22,6 +22,7 @@ const ERP_FILES = [
   'expense-ledger-runtime.js',
   'cashbox-readonly-ledger.js',
   'customer-debt-protection.js',
+  'customer-directory-ui.js',
   'supplier-account-statement.js',
   'warehouse-transfer-audit.js',
   'truck-warehouse-reconciliation.js',

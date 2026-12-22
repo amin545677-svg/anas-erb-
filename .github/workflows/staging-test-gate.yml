@@ -82,6 +82,8 @@ jobs:
         run: npx playwright install chromium
       - name: Verify modern responsive inventory product cards in Chromium
         run: node --test tests/inventory_product_cards.test.mjs
+      - name: Verify modern customer directory sorting, paging and balance presentation
+        run: node --test tests/customer-directory-ui.test.mjs
       - name: P0 binary source hygiene — run before all test suites
         run: node scripts/verify-binary-source-hygiene.mjs
       - name: Run read-only DOM integrity and inline-script syntax audit

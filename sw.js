@@ -1,5 +1,5 @@
-const APP_VERSION = 'r47';
-const CACHE = 'anas-erp-v54-25-r47';
+const APP_VERSION = 'r48';
+const CACHE = 'anas-erp-v54-25-r48';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './icons/icon.svg',
   './anas-erp-ui-safe-enhancements.css',
@@ -31,6 +31,7 @@ const CORE = [
   './cashbox-readonly-ledger.js',
   './arabic-query-engine.js',
   './customer-debt-protection.js',
+  './customer-directory-ui.js',
   './warehouse-transfer-audit.js',
   './truck-warehouse-reconciliation.js',
   './fleet/truck-settlement-engine.mjs',
