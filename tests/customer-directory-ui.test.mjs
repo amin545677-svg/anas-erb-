@@ -24,12 +24,13 @@ test('customer directory pagination clamps page bounds and returns exact slices'
   assert.deepEqual(Array.from(ui.paginate([], 1, 10).items), []);
 });
 test('customer directory distinguishes valid, blank and malformed balances without mutating records', () => {
-  const rows = [{ debt: 12.5 }, { debt: '' }, { debt: 'bad' }, {}];
+  const rows = [{ debt: 12.5 }, { debt: '' }, { debt: 'bad' }, {}, { debt: -7.25 }];
   const before = JSON.stringify(rows);
   assert.equal(ui.balanceOf(rows[0]), 12.5);
   assert.equal(ui.balanceOf(rows[1]), 0);
   assert.equal(ui.balanceOf(rows[2]), null);
-  assert.deepEqual(JSON.parse(JSON.stringify(ui.statsFor(rows))), { total: 4, debtCount: 1, totalDebt: 12.5, invalidBalanceCount: 1 });
+  assert.equal(ui.balanceOf(rows[4]), -7.25, 'negative balances are valid customer credit, not corrupt data');
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.statsFor(rows))), { total: 5, debtCount: 1, totalDebt: 12.5, invalidBalanceCount: 1 });
   assert.equal(JSON.stringify(rows), before);
 });
 test('staging shell, build manifest and service worker all load and cache the directory module', () => {

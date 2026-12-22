@@ -7,7 +7,7 @@
     if (raw === null || raw === undefined || raw === '') return 0;
     if (typeof raw === 'string' && !raw.trim()) return 0;
     const value = Number(raw);
-    return Number.isFinite(value) && value >= 0 ? value : null;
+    return Number.isFinite(value) ? value : null;
   }
   function sortCustomers(customers, mode) {
     const rows = (Array.isArray(customers) ? customers : []).map((customer, index) => ({ customer, index }));
@@ -211,8 +211,8 @@
         '<div class="anas-customer-meta">📞 ' + safe(customer.phone || 'لا يوجد هاتف') + (customer.phone2 ? ' · ' + safe(customer.phone2) : '') + '</div>' +
         '<div class="anas-customer-meta">📍 ' + safe(customer.address || 'العنوان غير مسجل') + '</div></div>' +
         '<div class="anas-customer-balance"><small style="color:var(--text-muted,#64748b)">الرصيد المستحق</small><strong style="color:' +
-        (balance === null ? '#d97706' : balance > 0 ? '#dc2626' : '#16a34a') + '">' +
-        (balance === null ? 'رصيد غير صالح' : money(balance)) + '</strong></div></div><div class="anas-customer-actions">' +
+        (balance === null ? '#d97706' : balance > 0 ? '#dc2626' : balance < 0 ? '#2563eb' : '#16a34a') + '">' +
+        (balance === null ? 'رصيد غير صالح' : balance < 0 ? 'رصيد دائن: ' + money(Math.abs(balance)) : money(balance)) + '</strong></div></div><div class="anas-customer-actions">' +
         (phone ? '<a href="tel:' + safe(phone) + '" aria-label="اتصال بالزبون">📞 اتصال</a>' : '') +
         (phone2 ? '<a href="tel:' + safe(phone2) + '" aria-label="اتصال بالرقم الثاني">☎️ الرقم الثاني</a>' : '') +
         (whatsapp ? '<a href="' + safe(whatsapp) + '" target="_blank" rel="noopener noreferrer">واتساب · كشف الحساب</a>' : '') +
