@@ -37,6 +37,7 @@ function makeContext() {
     },
     document: { getElementById: id => elements[id] || null },
     window: { print() {} },
+    anasPrintWithNativeBridge: () => false,
     Number, String, Object, Array
   };
   vm.createContext(context);
