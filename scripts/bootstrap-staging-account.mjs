@@ -99,9 +99,12 @@ async function main() {
   ];
 
   await db.runTransaction(async transaction => {
-    const [snapshot, grant, period] = await Promise.all([
-      transaction.get(snapshotRef), transaction.get(grantRef), transaction.get(periodRef)
-    ]);
+    // Firestore transaction reads must be issued through one transaction
+    // read batch. Concurrent transaction.get() calls can race the SDK's
+    // read phase and fail with INVALID_ARGUMENT under contention.
+    const [snapshot, grant, period] = await transaction.getAll(
+      snapshotRef, grantRef, periodRef
+    );
     if (snapshot.exists && typeof snapshot.get('payload') !== 'string')
       throw new Error('Existing staging snapshot is malformed; refusing to overwrite it.');
     if (grant.exists && grant.get('uid') !== uid)

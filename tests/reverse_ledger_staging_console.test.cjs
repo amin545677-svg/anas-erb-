@@ -109,6 +109,10 @@ test('staging console deployment waits for the exact successful Gate and require
   assert.ok(functionsWorkflow.includes('firebase-staging-bootstrap-service-account.json'));
   assert.ok(!functionsWorkflow.slice(0, functionsWorkflow.indexOf('jobs:')).includes('id-token: write'));
   assert.ok(bootstrapScript.includes("credential.project_id !== PROJECT_ID"));
+  assert.ok(bootstrapScript.includes("await transaction.getAll(\\n      snapshotRef, grantRef, periodRef\\n    )"),
+    'bootstrap Firestore transaction must batch all reads with getAll to avoid concurrent transaction read races');
+  assert.doesNotMatch(bootstrapScript, /Promise\\.all\\(\\[\\s*transaction\\.get\\(/,
+    'bootstrap must not issue concurrent transaction.get calls');
   assert.ok(bootstrapScript.includes('Dedicated Staging Admin SDK bootstrap credential file is unavailable.'));
   assert.ok(bootstrapScript.includes(String.raw`!/^[^@\s]+@[^\s@]+\.[^\s@]+$/.test(email)`),
     'bootstrap email validation must use real whitespace/domain regex escapes');
