@@ -95,3 +95,15 @@ test("explicit Bluetooth selection hands off to RawBT when Web Bluetooth is unav
   if(oldAndroid===undefined)delete globalThis.Android;else globalThis.Android=oldAndroid;
  }
 });
+
+test("thermal system printing selects a dedicated 58mm/80mm page and clears A4 clipping constraints",()=>{
+ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ assert.ok(html.includes("@page anasThermal58 { size: 58mm auto;"));
+ assert.ok(html.includes("@page anasThermal80 { size: 80mm auto;"));
+ assert.ok(html.includes("html.anas-thermal-print-mode"));
+ assert.ok(html.includes("overflow: visible !important"));
+ assert.ok(html.includes("#receiptPrintArea.printable.anas-thermal-paper-58"));
+ assert.ok(html.includes("#receiptPrintArea.printable.anas-thermal-paper-80"));
+ assert.ok(html.includes("function printThermalReceipt(inv, paper = AppData.storeConfig?.printerWidth"));
+ assert.ok(html.includes("cleanupThermalPrintMode"));
+});

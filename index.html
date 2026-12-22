@@ -923,6 +923,31 @@
         }
     
 
+        /* Thermal receipts use named page boxes; keep A4 dimensions isolated to legal invoices. */
+        @page anasThermal58 { size: 58mm auto; margin: 0; }
+        @page anasThermal80 { size: 80mm auto; margin: 0; }
+        @media print {
+            html.anas-thermal-print-mode,
+            body.anas-thermal-print-mode {
+                width: auto !important; min-width: 0 !important; max-width: none !important;
+                height: auto !important; min-height: 0 !important; max-height: none !important;
+                margin: 0 !important; padding: 0 !important; overflow: visible !important;
+            }
+            body.anas-thermal-print-mode { background: #fff !important; }
+            #receiptPrintArea.printable.anas-thermal-paper-58 {
+                page: anasThermal58; width: 58mm !important; max-width: 58mm !important;
+                height: auto !important; min-height: 0 !important; max-height: none !important;
+                margin: 0 !important; padding: 2mm !important; box-sizing: border-box !important;
+                overflow: visible !important; page-break-after: auto !important;
+            }
+            #receiptPrintArea.printable.anas-thermal-paper-80 {
+                page: anasThermal80; width: 80mm !important; max-width: 80mm !important;
+                height: auto !important; min-height: 0 !important; max-height: none !important;
+                margin: 0 !important; padding: 2mm !important; box-sizing: border-box !important;
+                overflow: visible !important; page-break-after: auto !important;
+            }
+        }
+
         /* Anas ERP modern theme system: high contrast, smooth transitions, print-safe */
         :root { color-scheme: light; --anas-bg:#f3f6fb; --anas-surface:#ffffff; --anas-text:#172033; --anas-muted:#526176; --anas-border:#d9e2ef; --anas-input:#ffffff; }
         :root[data-anas-theme="dark"] { color-scheme:dark; --anas-bg:#0b1120; --anas-surface:#151f32; --anas-text:#f3f6fc; --anas-muted:#c2cde0; --anas-border:#3b4b65; --anas-input:#101a2b; --mp-bg:var(--anas-bg); --mp-card-bg:var(--anas-surface); --mp-border:var(--anas-border); --mp-text-dark:var(--anas-text); --mp-text-muted:var(--anas-muted); --mp-blue-light:#1b3658; --mp-green-light:#123d31; --mp-red-light:#4b2630; }
@@ -6231,7 +6256,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
 
             const route = connected => connected === true
                 ? printThermalReceiptWithEngine(invoice, paper)
-                : printThermalReceipt(invoice);
+                : printThermalReceipt(invoice, paper);
             try {
                 const connection = thermal.isPhysicalPrinterConnected();
                 return connection && typeof connection.then === 'function'
@@ -6252,7 +6277,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             const savedPrinterSettings=thermal&&typeof thermal.getSettings==='function'?thermal.getSettings():{};
             const transport=String(configuredStore.printerTransport||savedPrinterSettings.transport||'auto').toLowerCase();
             const networkUrl=String(configuredStore.printerGatewayUrl||savedPrinterSettings.networkUrl||'').trim();
-            if(transport==='system'){printThermalReceipt(inv);return{status:'SYSTEM_PRINT_DIALOG'};}
+            if(transport==='system'){return printThermalReceipt(inv,paper)||{status:'SYSTEM_PRINT_DIALOG'};}
             if(thermal&&typeof thermal.buildInvoiceReceipt==='function'&&typeof thermal.printDocument==='function'&&window.ANASResilientStorage){
                 try{
                     const toMinor=value=>{const cents=anasToCents(value??0);if(!Number.isSafeInteger(cents))throw new Error('مبلغ الفاتورة غير صالح للطباعة الحرارية.');return BigInt(cents);};
@@ -6275,11 +6300,29 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             return printThermalReceipt(inv);
         }
 
-        function printThermalReceipt(inv) {
+        function printThermalReceipt(inv, paper = AppData.storeConfig?.printerWidth || '58mm') {
             const area = document.getElementById('receiptPrintArea');
             const a4Area = document.getElementById('legalInvoiceA4Area');
+            if (!area || !a4Area) { alert('منطقة طباعة الإيصال غير متاحة.'); return null; }
             a4Area.classList.remove('printable');
-            area.classList.add('printable');
+            const paperMode = paper === '80mm' ? 'anas-thermal-paper-80' : 'anas-thermal-paper-58';
+            const htmlRoot = document.documentElement;
+            const bodyRoot = document.body;
+            htmlRoot.classList.add('anas-thermal-print-mode');
+            bodyRoot.classList.add('anas-thermal-print-mode');
+            area.classList.remove('anas-thermal-paper-58', 'anas-thermal-paper-80');
+            area.classList.add('printable', paperMode);
+            let cleanupTimer = null;
+            const cleanupThermalPrintMode = () => {
+                htmlRoot.classList.remove('anas-thermal-print-mode');
+                bodyRoot.classList.remove('anas-thermal-print-mode');
+                area.classList.remove('anas-thermal-paper-58', 'anas-thermal-paper-80');
+                if (cleanupTimer !== null) window.clearTimeout(cleanupTimer);
+                window.removeEventListener('afterprint', cleanupThermalPrintMode);
+            };
+            window.addEventListener('afterprint', cleanupThermalPrintMode, { once: true });
+            // Android PrintManager does not dispatch afterprint in the source WebView.
+            cleanupTimer = window.setTimeout(cleanupThermalPrintMode, 120000);
 
             const sc = AppData.storeConfig;
             let rows = '';
@@ -6327,10 +6370,20 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             // Android WebView has no reliable built-in window.print dialog. Use the
             // native PrintManager bridge when running inside the ANAS Android app.
             if (window.AnasPrintBridge && typeof window.AnasPrintBridge.printCurrentPage === 'function') {
-                try { window.AnasPrintBridge.printCurrentPage(); return; }
-                catch (error) { console.warn('Native Android print bridge failed; falling back to browser printing:', error); }
+                try {
+                    window.AnasPrintBridge.printCurrentPage();
+                    return { status: 'ANDROID_PRINT_DIALOG_REQUESTED', paper };
+                } catch (error) {
+                    console.warn('Native Android print bridge failed; falling back to browser printing:', error);
+                }
             }
-            window.print();
+            try {
+                window.print();
+                return { status: 'SYSTEM_PRINT_DIALOG_REQUESTED', paper };
+            } catch (error) {
+                cleanupThermalPrintMode();
+                throw error;
+            }
         }
 
                 function printLegalA4Invoice(inv, previewOnly = false) {
