@@ -96,7 +96,11 @@ async function printDocument(doc,options={}){const storage=root.ANASResilientSto
 function isPhysicalPrinterConnected(){
  const settings=getSettings(),bridge=root.Android||root.AnasPrinterBridge;
  if(bridge&&typeof bridge.printEscPosBase64==="function")return true;
- const probes=[],bluetoothApi=root.navigator?.bluetooth,usbApi=root.navigator?.usb;
+ const bluetoothApi=root.navigator?.bluetooth,usbApi=root.navigator?.usb;
+ // First-time pairing must be reachable even when getDevices() returns no previously authorized devices.
+ if(bluetoothApi&&typeof bluetoothApi.requestDevice==="function")return true;
+ if(usbApi&&typeof usbApi.requestDevice==="function")return true;
+ const probes=[];
  if(bluetoothApi&&typeof bluetoothApi.getDevices==="function")probes.push(bluetoothApi.getDevices().then(devices=>(devices||[]).some(device=>device&&device.gatt&&typeof device.gatt.connect==="function")).catch(()=>false));
  if(usbApi&&typeof usbApi.getDevices==="function")probes.push(usbApi.getDevices().then(devices=>(devices||[]).length>0).catch(()=>false));
  if(!probes.length)return false;

@@ -98,12 +98,28 @@ test("explicit Bluetooth selection hands off to RawBT when Web Bluetooth is unav
 
 test("thermal system printing selects a dedicated 58mm/80mm page and clears A4 clipping constraints",()=>{
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- assert.ok(html.includes("@page anasThermal58 { size: 58mm auto;"));
- assert.ok(html.includes("@page anasThermal80 { size: 80mm auto;"));
+ assert.ok(html.includes("@page anasThermal58 { size: auto;"));
+ assert.ok(!html.includes("@page anasThermal58 { size: 58mm auto;"));
+ assert.ok(html.includes("@page anasThermal80 { size: auto;"));
+ assert.ok(!html.includes("@page anasThermal80 { size: 80mm auto;"));
  assert.ok(html.includes("html.anas-thermal-print-mode"));
  assert.ok(html.includes("overflow: visible !important"));
  assert.ok(html.includes("#receiptPrintArea.printable.anas-thermal-paper-58"));
  assert.ok(html.includes("#receiptPrintArea.printable.anas-thermal-paper-80"));
  assert.ok(html.includes("function printThermalReceipt(inv, paper = AppData.storeConfig?.printerWidth"));
  assert.ok(html.includes("cleanupThermalPrintMode"));
+});
+
+test("automatic printer discovery allows first-time Bluetooth and USB pairing without pre-authorized devices",async()=>{
+ const oldNavigator=Object.getOwnPropertyDescriptor(globalThis,"navigator");
+ try{
+  Object.defineProperty(globalThis,"navigator",{configurable:true,value:{bluetooth:{requestDevice:async()=>({})}}});
+  assert.equal(await engine.isPhysicalPrinterConnected(),true);
+  Object.defineProperty(globalThis,"navigator",{configurable:true,value:{usb:{requestDevice:async()=>({})}}});
+  assert.equal(await engine.isPhysicalPrinterConnected(),true);
+  Object.defineProperty(globalThis,"navigator",{configurable:true,value:{}});
+  assert.equal(await engine.isPhysicalPrinterConnected(),false);
+ }finally{
+  if(oldNavigator)Object.defineProperty(globalThis,"navigator",oldNavigator);else delete globalThis.navigator;
+ }
 });
