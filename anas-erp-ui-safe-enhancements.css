@@ -2298,3 +2298,95 @@ html:root[data-anas-theme="dark"] body #view-reports .anas-query-toggle input:ch
 :root[data-anas-theme="dark"] #inventoryItemsContainer .anas-inventory-card-actions>button[data-action="delete"]{border-color:#713344!important;background:#482433!important;color:#fecdd3!important;-webkit-text-fill-color:#fecdd3!important}
 @media(max-width:420px){#inventoryItemsContainer{grid-template-columns:minmax(0,1fr)!important;gap:9px!important;padding-inline:0!important}#inventoryItemsContainer>article.menu-action-card.anas-inventory-product-card{min-height:0!important;padding:12px!important;gap:10px!important;border-radius:14px!important}#inventoryItemsContainer .anas-inventory-card-main{grid-template-columns:46px minmax(0,1fr)!important;gap:9px!important}#inventoryItemsContainer .anas-inventory-card-thumb,#inventoryItemsContainer .anas-inventory-card-thumb img,#inventoryItemsContainer .anas-inventory-card-thumb>div{width:46px!important;min-width:46px!important;height:46px!important;flex-basis:46px!important}#inventoryItemsContainer .anas-inventory-product-name{font-size:13px!important}}
 @media(prefers-reduced-motion:reduce){#inventoryItemsContainer>article.menu-action-card.anas-inventory-product-card{transition:none!important}}
+
+
+/* ANAS ERP report layout repair — shared ledger/report tables.
+   Keep columns readable on phones; never compress every character into a vertical strip. */
+#customReportContent,
+#customReportContent * ,
+#view-reports .anas-report-output,
+.anas-report-output {
+  min-width:0;
+  box-sizing:border-box;
+}
+#customReportContent .anas-report-table-scroll,
+.anas-report-table-scroll {
+  display:block;
+  width:100%;
+  max-width:100%;
+  overflow-x:auto!important;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-inline:contain;
+  scrollbar-width:thin;
+}
+#customReportContent .anas-report-table,
+.anas-report-table {
+  width:100%;
+  min-width:720px;
+  border-collapse:collapse;
+  table-layout:auto;
+  direction:rtl;
+}
+#customReportContent .anas-report-table th,
+#customReportContent .anas-report-table td,
+.anas-report-table th,
+.anas-report-table td {
+  min-width:92px;
+  max-width:360px;
+  padding:8px 9px;
+  line-height:1.55;
+  vertical-align:middle;
+  white-space:normal;
+  word-break:normal;
+  overflow-wrap:break-word;
+  text-align:right;
+}
+#customReportContent .anas-report-table th,
+.anas-report-table th {
+  position:sticky;
+  top:0;
+  z-index:1;
+  font-weight:800;
+}
+#customReportContent .anas-report-table tbody tr:nth-child(even),
+.anas-report-table tbody tr:nth-child(even) {
+  background:rgba(148,163,184,.08);
+}
+#customReportContent .anas-report-table td,
+.anas-report-table td {
+  unicode-bidi:plaintext;
+}
+@media(max-width:600px) {
+  #customReportContent .anas-report-table th,
+  #customReportContent .anas-report-table td,
+  .anas-report-table th,
+  .anas-report-table td {
+    min-width:108px;
+    padding:8px 10px;
+    font-size:12px;
+  }
+}
+/* Print is a separate document: the print window receives its own reset in index.html. */
+@media print {
+  #customReportContent .anas-report-table-scroll,
+  .anas-report-table-scroll {
+    max-height:none!important;
+    overflow:visible!important;
+  }
+  #customReportContent .anas-report-table,
+  .anas-report-table {
+    min-width:0!important;
+    width:100%!important;
+    table-layout:auto!important;
+  }
+  #customReportContent .anas-report-table th,
+  #customReportContent .anas-report-table td,
+  .anas-report-table th,
+  .anas-report-table td {
+    min-width:0!important;
+    max-width:none!important;
+    overflow-wrap:break-word!important;
+    word-break:normal!important;
+  }
+}
