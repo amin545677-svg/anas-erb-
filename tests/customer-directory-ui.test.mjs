@@ -11,6 +11,9 @@ test('customer directory sorts a copy and preserves stable ordering for equal va
   const original = rows.map(row => row.id);
   assert.deepEqual(Array.from(ui.sortCustomers(rows, 'debt-desc'), row => row.id), ['b', 'a', 'c']);
   assert.deepEqual(Array.from(ui.sortCustomers(rows, 'name-asc'), row => row.id), ['a', 'c', 'b']);
+  const balances = [...rows, { id: 'd', name: 'زبون دائن', debt: -7.25 }, { id: 'e', name: 'بيانات تالفة', debt: 'bad' }];
+  assert.deepEqual(Array.from(ui.sortCustomers(balances, 'debt-desc'), row => row.id), ['b', 'a', 'c', 'd', 'e']);
+  assert.deepEqual(Array.from(ui.sortCustomers(balances, 'debt-asc'), row => row.id), ['d', 'c', 'b', 'a', 'e']);
   assert.deepEqual(rows.map(row => row.id), original);
 });
 test('customer directory pagination clamps page bounds and returns exact slices', () => {

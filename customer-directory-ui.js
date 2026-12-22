@@ -16,8 +16,8 @@
       let result = 0;
       if (mode === 'debt-desc' || mode === 'debt-asc') {
         const x = balanceOf(av), y = balanceOf(bv);
-        result = (x === null ? -1 : x) - (y === null ? -1 : y);
-        if (mode === 'debt-desc') result *= -1;
+        if (x === null || y === null) result = x === null ? (y === null ? 0 : 1) : -1;
+        else result = mode === 'debt-desc' ? y - x : x - y;
       } else {
         result = collator.compare(String(av.name || ''), String(bv.name || ''));
         if (mode === 'name-desc') result *= -1;
