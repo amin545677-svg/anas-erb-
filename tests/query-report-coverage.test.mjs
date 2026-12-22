@@ -22,7 +22,7 @@ test('inquiries catalog exposes 65 unique destinations across all eight business
 });
 
 test('each new inquiry has a renderer and an auditable source mapping',()=>{
- const mapStart=detail.indexOf('const auditSourceMap={');
+ const mapStart=detail.indexOf('auditSourceMap={');
  const mapEnd=detail.indexOf('const reportSources=',mapStart);
  const auditMap=detail.slice(mapStart,mapEnd);
  for(const title of required){
