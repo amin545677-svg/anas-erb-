@@ -1028,7 +1028,7 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
         print("PASS: legacy Firebase pull validates and transactionally saves cloud backups")
 
     # Sales invoice print templates must escape imported/store/customer/item values before HTML insertion.
-    thermal_start = source.find("function printThermalReceipt(inv) {")
+    thermal_start = source.find("function printThermalReceipt(")
     thermal_end = source.find("function printLegalA4Invoice(inv", thermal_start)
     a4_start = thermal_end
     a4_end = source.find("function openInvoicePreview(title, html, printAction)", a4_start)
