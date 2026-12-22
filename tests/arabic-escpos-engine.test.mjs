@@ -69,7 +69,7 @@ test("saved printer settings override the default auto transport without mutatin
  const live=readFileSync(new URL("../anas-live-status.js",import.meta.url),"utf8");
  assert.match(live,/settings\.transport\|\|configured\|\|'auto'/);
  assert.match(live,/settings\.networkUrl\|\|''/);
- assert.match(live,/wrapped\.finally\(restore\)/);
+ assert.match(live,/result\.finally\(restore\)/);
 });
 test("custom report XLSX export neutralizes formula cells and sanitizes Unicode filenames",()=>{
  const live=readFileSync(new URL("../anas-live-status.js",import.meta.url),"utf8");
