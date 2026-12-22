@@ -229,17 +229,33 @@ test('AI KPI light theme, NIS fiscal fields and narrow labels have explicit mobi
   assert.ok(html.includes('class="anas-ai-priority"'));
 });
 
-test('all 50 visible report entries have explicit AppData-backed routes', () => {
+test('all 65 visible report entries have explicit AppData-backed routes or dedicated destinations', () => {
   const start=html.indexOf('<section id="view-reports"');
   const end=html.indexOf('<!-- 11.',start);
   assert.ok(start>=0&&end>start);
   const markup=html.slice(start,end);
   const groups=[...markup.matchAll(/<section class="anas-query-group"[^>]*>([\s\S]*?)<\/section>/g)];
-  const expected=[2,11,13,1,9,5,3,6];
+  const expected=[2,16,14,3,10,6,4,10];
   assert.equal(groups.length,8);
   const counts=groups.map(match=>(match[1].match(/data-report-entry/g)||[]).length);
   assert.deepEqual(counts,expected);
-  assert.equal(counts.reduce((sum,value)=>sum+value,0),50);
+  assert.equal(counts.reduce((sum,value)=>sum+value,0),65);
+
+  const entries=[...markup.matchAll(/<button\b(?=[^>]*\bdata-report-entry\b)([^>]*)>/g)];
+  assert.equal(entries.length,65,'every visible report row is counted');
+  const actions=entries.map(match=>match[1].match(/onclick="([^"]+)"/)?.[1]||'');
+  assert.ok(actions.every(Boolean),'every report row has an explicit click action');
+  const reportRoutes=actions.filter(action=>action.startsWith('showReportDetails('));
+  const dedicatedActions=actions.filter(action=>!action.startsWith('showReportDetails(')).sort();
+  assert.equal(reportRoutes.length,62);
+  assert.deepEqual(dedicatedActions,[
+    "openView('cust-debts')",
+    "openView('invoices-list')",
+    'showProfitsReportModal()'
+  ]);
+  assert.ok(html.includes('id="view-cust-debts"'),'customer-debt destination exists');
+  assert.ok(html.includes('id="view-invoices-list"'),'invoice-list destination exists');
+
   const reportHandlerStart=html.indexOf('function showReportDetails(title)');
   const reportHandlerEnd=html.indexOf('// أدوات احترافية مشتركة لكل تقارير',reportHandlerStart);
   assert.ok(reportHandlerStart>=0&&reportHandlerEnd>reportHandlerStart);
@@ -248,8 +264,10 @@ test('all 50 visible report entries have explicit AppData-backed routes', () => 
     ...[...handler.matchAll(/case '([^']+)'/g)].map(match=>match[1]),
     ...[...handler.matchAll(/title === '([^']+)'/g)].map(match=>match[1])
   ]);
-  const reportRoutes=[...markup.matchAll(/onclick="showReportDetails\('([^']+)'\)"/g)].map(match=>match[1]);
-  for(const title of reportRoutes)assert.ok(handled.has(title),'missing explicit handler: '+title);
+  for(const action of reportRoutes){
+    const title=action.match(/^showReportDetails\('([^']+)'\)$/)?.[1];
+    assert.ok(title&&handled.has(title),'missing explicit handler: '+action);
+  }
   assert.ok(handler.includes('AppData.clientMovements'));
   assert.ok(handler.includes('AppData.expenses'));
   assert.ok(handler.includes('هذا التقرير غير مربوط حالياً بمصدر بيانات موثوق'));
