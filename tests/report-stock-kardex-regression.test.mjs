@@ -168,11 +168,11 @@ test('Micro POS analytics period adapter scopes only the executive analytics cal
  const modal={querySelector:()=>null};
  const calls=[];
  const data={invoices:[
-  {id:'today',date:'2026-12-15',total:100,paid:100,status:'POSTED'},
+  {id:'recent',date:'2026-12-21',total:100,paid:100,status:'POSTED'},
   {id:'old',date:'2026-11-01',total:200,paid:0,status:'POSTED'},
   {id:'cancelled',date:'2026-12-15',total:999,paid:0,status:'CANCELLED'}
  ],expenses:[
-  {id:'expense-today',date:'2026-12-15',amount:10},
+  {id:'expense-recent',date:'2026-12-21',amount:10},
   {id:'expense-old',date:'2026-11-01',amount:20}
  ],customers:[]};
  const g={
@@ -185,15 +185,20 @@ test('Micro POS analytics period adapter scopes only the executive analytics cal
   switchAnalyticsPeriod:(period)=>g.anasCalculateExecutiveAnalytics(data.invoices,data.expenses,[])
  };
  const helpers=source.slice(start,end);
- vm.runInNewContext(helpers+';installMicroPosAnalyticsPeriodAdapter();', {g,Date,Object,Set});
+ const fixedNow='2026-12-22T12:00:00.000Z';
+ class FixedDate extends Date{
+  constructor(...args){super(...(args.length?args:[fixedNow]));}
+  static now(){return Date.parse(fixedNow);}
+ }
+ vm.runInNewContext(helpers+';installMicroPosAnalyticsPeriodAdapter();', {g,Date:FixedDate,Object,Set});
  const dashboardRows=[{id:'dashboard-only'}];
  g.anasCalculateExecutiveAnalytics(dashboardRows,[],[]);
  assert.equal(calls.length,1);
  assert.equal(calls[0].invoices.length,1,'dashboard analytics must retain its supplied scoped rows');
  g.switchAnalyticsPeriod('7days');
  assert.equal(calls.length,2);
- assert.deepEqual(calls[1].invoices.map(row=>row.id),['today']);
- assert.deepEqual(calls[1].expenses.map(row=>row.id),['expense-today']);
+ assert.deepEqual(calls[1].invoices.map(row=>row.id),['recent']);
+ assert.deepEqual(calls[1].expenses.map(row=>row.id),['expense-recent']);
  assert.equal(data.invoices.length,3,'source invoice collection must remain unchanged');
  assert.equal(data.expenses.length,2,'source expense collection must remain unchanged');
 });
