@@ -31,7 +31,7 @@ test('manual POS line price accepts comma decimal separator', () => {
     posCart: cart,
     anasToCents: value => {
       const raw = String(value).trim();
-      if (!/^\\d+(?:[.,]\\d{1,2})?$/.test(raw)) return NaN;
+      if (!/^\d+(?:[.,]\d{1,2})?$/.test(raw)) return NaN;
       return Math.round(Number(raw.replace(',', '.')) * 100);
     },
     anasCentsToCurrency: cents => cents / 100,
@@ -73,7 +73,7 @@ test('failed price tier write restores previous tier, cart and map identity', ()
 });
 
 test('product form accepts comma decimals and caps money at two decimal places', () => {
-  assert.match(html, /const normalized=raw\\.replace\\(',', '\\\.'\\)/);
+  assert.match(html, /const normalized=raw\.replace\(',', '\\.'\)/);
   assert.match(html, /maxDecimals:2/);
   for (const id of ['newProdPrice1Input','newProdPrice2Input','newProdPrice3Input','newProdBuyCostInput']) {
     assert.match(html, new RegExp('type="text" inputmode="decimal" autocomplete="off" id="' + id + '"'));
