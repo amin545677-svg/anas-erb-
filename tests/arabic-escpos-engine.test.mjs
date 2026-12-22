@@ -133,3 +133,10 @@ test("all system-print fallbacks preserve the selected 58mm/80mm paper width",()
  assert.equal((route.match(/return printThermalReceipt\(invoice, paper\);/g)||[]).length,4);
  assert.ok(!route.includes("return printThermalReceipt(invoice);"));
 });
+
+test("thermal named page stays in normal flow and hides all non-receipt body content",()=>{
+ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ assert.ok(html.includes("body.anas-thermal-print-mode > *:not(#receiptPrintArea)"));
+ assert.ok(html.includes("page: anasThermal58; position: static !important"));
+ assert.ok(html.includes("page: anasThermal80; position: static !important"));
+});

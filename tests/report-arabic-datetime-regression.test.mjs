@@ -112,7 +112,7 @@ test('Z report uses Algeria-local calendar day rather than UTC date at local mid
  let fallbackPrinted=false,fallbackMarkup='';
  const popup={document:{open(){fallbackMarkup='';},write(value){fallbackMarkup+=String(value);},close(){}},focus(){},print(){fallbackPrinted=true;}};
  const context={
-  Date:FixedLocalDate,AppData:{cashMovements:[],caisseBalance:1234,appName:'ANAS ERP'},
+  Date:FixedLocalDate,AppData:{cashMovements:[],caisseBalance:1234,appName:'ANAS ERP',storeConfig:{printerWidth:'80mm'}},
   applyReportDateRange:()=>true,getReportApprovedInvoices:()=>[{total:10,paid:10,remaining:0}],
   getReportRange:()=>({from:'',to:''}),
   reportLocalDateValue:d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),
@@ -127,6 +127,7 @@ test('Z report uses Algeria-local calendar day rather than UTC date at local mid
  assert.equal(captured.balance,1234);
  assert.equal(fallbackPrinted,true);
  assert.ok(fallbackMarkup.includes('@page{size:auto;margin:0}'));
+ assert.ok(fallbackMarkup.includes('width:80mm'));
  assert.ok(!fallbackMarkup.includes('58mm auto'));
 });
 

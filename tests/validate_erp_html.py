@@ -1059,6 +1059,8 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
         "html.anas-thermal-print-mode",
         "#receiptPrintArea.printable.anas-thermal-paper-58",
         "#receiptPrintArea.printable.anas-thermal-paper-80",
+        "body.anas-thermal-print-mode > *:not(#receiptPrintArea)",
+        "position: static !important",
         "cleanupThermalPrintMode",
     ]
     if any(guard not in source for guard in thermal_page_guards):

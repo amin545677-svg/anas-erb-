@@ -934,14 +934,15 @@
                 margin: 0 !important; padding: 0 !important; overflow: visible !important;
             }
             body.anas-thermal-print-mode { background: #fff !important; }
+            body.anas-thermal-print-mode > *:not(#receiptPrintArea) { display: none !important; }
             #receiptPrintArea.printable.anas-thermal-paper-58 {
-                page: anasThermal58; width: 58mm !important; max-width: 58mm !important;
+                page: anasThermal58; position: static !important; left: auto !important; top: auto !important; display: block !important; width: 58mm !important; max-width: 58mm !important;
                 height: auto !important; min-height: 0 !important; max-height: none !important;
                 margin: 0 !important; padding: 2mm !important; box-sizing: border-box !important;
                 overflow: visible !important; page-break-after: auto !important;
             }
             #receiptPrintArea.printable.anas-thermal-paper-80 {
-                page: anasThermal80; width: 80mm !important; max-width: 80mm !important;
+                page: anasThermal80; position: static !important; left: auto !important; top: auto !important; display: block !important; width: 80mm !important; max-width: 80mm !important;
                 height: auto !important; min-height: 0 !important; max-height: none !important;
                 margin: 0 !important; padding: 2mm !important; box-sizing: border-box !important;
                 overflow: visible !important; page-break-after: auto !important;
@@ -14739,7 +14740,8 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     </div>
                 </div>
             `;
-            const zMarkup='<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقرير إغلاق اليومية</title><style>@page{size:auto;margin:0}body{font-family:Arial,Tahoma,sans-serif;width:58mm;margin:0;padding:2mm;color:#111;box-sizing:border-box}</style><body>'+area.innerHTML+'</body></html>';
+            const zPaper = AppData.storeConfig?.printerWidth === '80mm' ? '80mm' : '58mm';
+            const zMarkup='<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقرير إغلاق اليومية</title><style>@page{size:auto;margin:0}body{font-family:Arial,Tahoma,sans-serif;width:'+zPaper+';margin:0;padding:2mm;color:#111;box-sizing:border-box}</style><body>'+area.innerHTML+'</body></html>';
             if(anasPrintWithNativeBridge(zMarkup))return;
             const printWindow=window.open('','_blank');
             if(!printWindow||!printWindow.document){alert('تعذر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.');return;}
