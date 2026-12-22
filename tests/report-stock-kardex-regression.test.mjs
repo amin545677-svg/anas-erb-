@@ -237,7 +237,7 @@ test('customer, supplier and kardex reports expose print and CSV export actions'
  assert.match(runtime,/installReportExportActions\(content,title,headers,rows\.map\(row=>row\.cells\)/);
  assert.match(runtime,/installReportExportActions\(content,title,headers,result\.rows,'product-kardex-report\.csv'\)/);
  assert.match(runtime,/installReportExportActions\(content,title,headers,result\.rows,'supplier-statement-report\.csv'\)/);
- assert.match(runtime,/makeAction\('تصدير CSV','تصدير التقرير بصيغة CSV'\)/);
+ assert.match(runtime,/CSV, XLSX, PDF and print actions are centralized in the report modal toolbar/);
 });
 
 test('report modal toolbar exposes CSV, Excel, PDF and direct print actions',()=>{
