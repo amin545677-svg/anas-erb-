@@ -1062,10 +1062,6 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
         "body.anas-thermal-print-mode > *:not(#receiptPrintArea)",
         "position: static !important",
         "cleanupThermalPrintMode",
-        "BLE_PRINTER_PROFILES",
-        "000018f0-0000-1000-8000-00805f9b34fb",
-        "00002af1-0000-1000-8000-00805f9b34fb",
-        "getPrimaryServices",
         "cfgPrinterBleServiceUuid",
         "cfgPrinterBleCharacteristicUuid",
         "cfgPrinterBleChunkSize",
@@ -1074,6 +1070,20 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
         errors.append("thermal receipt printing must isolate roll paper sizing and restore print mode")
     else:
         print("PASS: thermal receipt page sizing is isolated from A4 and cleanup is wired")
+
+    # BLE profiles live in the dedicated ESC/POS engine, not in the inline HTML bundle.
+    engine_source = (ROOT / "printing" / "arabic-escpos-engine.js").read_text(encoding="utf-8")
+    ble_engine_guards = [
+        "BLE_PRINTER_PROFILES",
+        "000018f0-0000-1000-8000-00805f9b34fb",
+        "00002af1-0000-1000-8000-00805f9b34fb",
+        "getPrimaryServices",
+        "BLE_PRINTER_WRITE_CHARACTERISTIC_NOT_FOUND",
+    ]
+    if any(guard not in engine_source for guard in ble_engine_guards):
+        errors.append("BLE printer profile discovery must remain in the ESC/POS engine")
+    else:
+        print("PASS: BLE GATT profiles and writable-characteristic discovery are present")
 
     if "serviceWorker.register" not in source:
         errors.append("service worker registration is missing")
