@@ -60,6 +60,7 @@ async function main() {
     handlers,
     verifyIdToken: token => auth.verifyIdToken(token, true),
     verifyAppCheck: token => appCheck.verifyToken(token),
+    expectedAppId: process.env.FIREBASE_APP_ID,
     allowedOrigins
   });
   const port = Number(process.env.PORT || 10000);

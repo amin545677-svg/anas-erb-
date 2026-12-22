@@ -33,11 +33,13 @@ function readJson(req, maxBytes) {
     req.on('data', chunk => {
       size += chunk.length;
       if (size > maxBytes) {
-        reject(Object.assign(new Error('Request body too large'), { status: 413 }));
-        req.destroy();
+        if (!req.__anasTooLarge) {
+          req.__anasTooLarge = true;
+          reject(Object.assign(new Error('Request body too large'), { status: 413 }));
+        }
         return;
       }
-      chunks.push(chunk);
+      if (!req.__anasTooLarge) chunks.push(chunk);
     });
     req.on('end', () => {
       if (!chunks.length) return resolve({});
@@ -60,11 +62,13 @@ function createRenderServer({
   verifyIdToken,
   verifyAppCheck,
   allowedOrigins,
+  expectedAppId,
   maxBodyBytes = 64 * 1024
 }) {
   if (!handlers || typeof verifyIdToken !== 'function' ||
       typeof verifyAppCheck !== 'function' || !Array.isArray(allowedOrigins) ||
-      allowedOrigins.length === 0 || allowedOrigins.includes('*')) {
+      allowedOrigins.length === 0 || allowedOrigins.includes('*') ||
+      typeof expectedAppId !== 'string' || !expectedAppId.trim()) {
     throw new Error('Render financial API requires handlers, Firebase verifiers and an explicit origin allowlist.');
   }
   const origins = new Set(allowedOrigins);
@@ -117,6 +121,12 @@ function createRenderServer({
       ]);
       if (!decodedIdToken || !decodedIdToken.uid || !decodedAppCheck) {
         return json(res, 401, { ok: false, error: 'invalid_firebase_credentials' }, cors);
+      }
+      if (decodedAppCheck.appId !== expectedAppId) {
+        return json(res, 403, { ok: false, error: 'app_check_app_mismatch' }, cors);
+      }
+      if (!/^application\\/json(?:;|$)/i.test(String(req.headers['content-type'] || ''))) {
+        return json(res, 415, { ok: false, error: 'application_json_required' }, cors);
       }
       const data = await readJson(req, maxBodyBytes);
       const result = await handlers[handlerName]({
