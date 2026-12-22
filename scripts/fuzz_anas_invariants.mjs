@@ -218,6 +218,8 @@ async function assertOfflineRestartAndCas(seed, scenario) {
   let cloud = clone(scenario.initial);
   let revision = "REV-" + seed + "-0";
   let injectedConcurrentCommit = false;
+  let pullCalls = 0;
+  let pushCalls = 0;
   const storage = memoryStorage({
     [MUTATION_KEYS.appData]: scenario.initial,
     [MUTATION_KEYS.pending]: scenario.operations.map(op => ({ ...clone(op), status: "PENDING" })),
@@ -229,6 +231,7 @@ async function assertOfflineRestartAndCas(seed, scenario) {
     storage,
     maxConflictRetries: 3,
     pullCloud: async () => {
+      pullCalls++;
       const response = { data: clone(cloud), revision };
       if (!injectedConcurrentCommit) {
         injectedConcurrentCommit = true;
@@ -238,6 +241,7 @@ async function assertOfflineRestartAndCas(seed, scenario) {
       return response;
     },
     pushCloud: async ({ data, baseRevision }) => {
+      pushCalls++;
       if (baseRevision !== revision) return { status: 409, currentRevision: revision };
       cloud = clone(data);
       revision = "REV-" + seed + "-SYNCED";
@@ -246,7 +250,32 @@ async function assertOfflineRestartAndCas(seed, scenario) {
   });
 
   const firstQueue = makeQueue();
+  const saleOperations = scenario.operations.filter(operation => operation.type === "SALE_INVOICE");
   const first = await firstQueue.reconcileAndSync();
+  if (saleOperations.length) {
+    assert.equal(first.status, "blocked-server-authoritative",
+      "a pending sale must remain blocked until trusted server posting exists");
+    assert.equal(first.retained, saleOperations.length);
+    assert.equal(pullCalls, 0, "blocked sale must not trigger a generic cloud pull");
+    assert.equal(pushCalls, 0, "blocked sale must not trigger a generic cloud snapshot write");
+    assert.equal(revision, "REV-" + seed + "-0", "blocked sale must not advance the cloud revision");
+    assert.deepEqual(cloud, scenario.initial, "blocked sale must not mutate the cloud snapshot");
+    assert.deepEqual(JSON.parse(storage.getItem(MUTATION_KEYS.pending)),
+      scenario.operations.map(op => ({ ...clone(op), status: "PENDING" })),
+      "all pending operations must remain durable and unretired while a sale is blocked");
+    assert.deepEqual(JSON.parse(storage.getItem(MUTATION_KEYS.quarantined)), [],
+      "blocked sales must not be mislabeled as quarantined operations");
+
+    // Simulate app close/reopen: the same pending sale remains blocked and intact.
+    const reopenedQueue = makeQueue();
+    const second = await reopenedQueue.reconcileAndSync();
+    assert.equal(second.status, "blocked-server-authoritative");
+    assert.equal(second.retained, saleOperations.length);
+    assert.equal(pullCalls, 0);
+    assert.equal(pushCalls, 0);
+    assert.equal(JSON.parse(storage.getItem(MUTATION_KEYS.pending)).length, scenario.operations.length);
+    return;
+  }
   assert.equal(first.status, "synced", "offline queue must recover after a concurrent CAS conflict");
   assert.equal(first.attempts, 2, "the stale first revision must be rejected and replayed against the fresh revision");
   assert.equal(cloud.concurrentDeviceMarker, "DEVICE-B-" + seed, "concurrent device commit must survive replay");
