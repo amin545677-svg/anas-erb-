@@ -124,7 +124,7 @@ test("runtime wiring captures actual V42 cash sale and reconciles all ledgers at
       }
       if (baseRevision !== cloud.revision) return { status: 409 };
       cloud = { data: structuredClone(data), revision: cloud.revision + 1 };
-      return { status: 200, revision: cloud.revision };
+      return { status: 200, revision: String(cloud.revision) };
     }
   });
 
@@ -247,7 +247,7 @@ test("runtime wiring: actual V42 collectCustDebt captures exact 500.50 DZD movem
       }
       if (baseRevision !== cloud.revision) return { status: 409 };
       cloud = { data: structuredClone(data), revision: cloud.revision + 1 };
-      return { status: 200, revision: cloud.revision };
+      return { status: 200, revision: String(cloud.revision) };
     }
   });
   const mapped = [];
@@ -357,7 +357,7 @@ test("runtime wrapper passes every invoice line to reconciliation and quarantine
     pushCloud: async ({ data, baseRevision }) => {
       if (baseRevision !== cloud.revision) return { status: 409 };
       cloud = { data: structuredClone(data), revision: cloud.revision + 1 };
-      return { status: 200, revision: cloud.revision };
+      return { status: 200, revision: String(cloud.revision) };
     }
   });
   let mappedLines = 0;
@@ -775,7 +775,7 @@ test("runtime wiring posts actual V42 partial and credit sales as complete compo
         }
         if (baseRevision !== cloud.revision) return { status: 409 };
         cloud = { data: structuredClone(data), revision: cloud.revision + 1 };
-        return { status: 200, revision: cloud.revision };
+        return { status: 200, revision: String(cloud.revision) };
       }
     });
     const windowObject = {};
@@ -918,7 +918,7 @@ test("actual V42 durable truck sale reconciles only warehouseStock after HTTP 40
       }
       if (baseRevision !== cloud.revision) return { status: 409 };
       cloud = { data: structuredClone(data), revision: cloud.revision + 1 };
-      return { status: 200, revision: cloud.revision };
+      return { status: 200, revision: String(cloud.revision) };
     }
   });
   const windowObject = {};
@@ -1029,7 +1029,7 @@ test("actual V42 sale rollback removes audit, invoice, truck stock and cash chan
   const orchestrator = createMutationQueueOrchestrator({
     storage,
     pullCloud: async () => ({ data: cloudV1(), revision: 1 }),
-    pushCloud: async () => ({ status: 200, revision: 2 })
+    pushCloud: async () => ({ status: 200, revision: "2" })
   });
   const installer = installV42RuntimeWiring({
     windowObject: {}, storage, orchestrator,
@@ -1118,7 +1118,7 @@ test("truck fleet mutation captures and atomically replays related operational c
     pushCloud: async ({ data, baseRevision }) => {
       if (baseRevision !== cloud.revision) return { status: 409 };
       cloud = { data: structuredClone(data), revision: cloud.revision + 1 };
-      return { status: 200, revision: cloud.revision };
+      return { status: 200, revision: String(cloud.revision) };
     }
   });
   const context = {
@@ -1295,7 +1295,7 @@ test("runtime wiring captures and safely replays standalone cashbox add/subtract
       pushCloud: async ({ data, baseRevision }) => {
         if (baseRevision !== cloud.revision) return { status: 409 };
         cloud = { data: structuredClone(data), revision: cloud.revision + 1 };
-        return { status: 200, revision: cloud.revision };
+        return { status: 200, revision: String(cloud.revision) };
       }
     });
     const windowObject = {};
@@ -1582,7 +1582,7 @@ test("runtime wiring persists explicit debt rollback snapshots without creating 
   const orchestrator = createMutationQueueOrchestrator({
     storage,
     pullCloud: async () => ({ data: structuredClone(initial), revision: 1 }),
-    pushCloud: async () => ({ status: 200, revision: 2 })
+    pushCloud: async () => ({ status: 200, revision: "2" })
   });
   const installer = installV42RuntimeWiring({
     windowObject, storage, orchestrator,
