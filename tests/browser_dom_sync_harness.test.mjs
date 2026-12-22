@@ -457,7 +457,7 @@ test("multi-line sale is quarantined atomically and browser DOM shows quarantine
   assert.equal(preparedSale.queue[0].payload.invoice.items.length, 2, "both invoice lines must be captured");
   assert.ok(preparedSale.app.appliedOpIds.includes(preparedSale.queue[0].opId), "durable AppData must contain the operation marker");
   const result = await page.evaluate(() => window.anasFirebaseSyncPull());
-  assert.equal(result.status, "synced");
+  assert.equal(result.status, "blocked-server-authoritative");
   const state = await page.evaluate(() => ({
     app: ANASResilientStorage.decode(localStorage.getItem("ANAS_THE_ENTERPRISE_V11_OFFLINE")),
     quarantine: ANASResilientStorage.decode(localStorage.getItem("ANAS_QUARANTINED_MUTATIONS_V1")),

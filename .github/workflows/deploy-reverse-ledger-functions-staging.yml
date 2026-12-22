@@ -32,7 +32,7 @@ on:
       - 'functions/**'
       - 'index.html'
       - 'sync/**'
-      - 'tests/v42_runtime_installer.test.mjs'
+      - 'tests/**'
       - 'reverse-ledger/**'
       - 'firebase.staging.json'
       - 'cashbox-readonly-ledger.js'
