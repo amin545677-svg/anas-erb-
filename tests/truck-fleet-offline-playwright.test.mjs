@@ -104,8 +104,8 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
    fs.readFile(path.join(out,"erp","index.html"),"utf8"),
    fs.readFile(path.join(out,"erp","sw.js"),"utf8")
   ]);
-  const workerVersionMatch=builtServiceWorker.match(/^\\s*const APP_VERSION\\s*=\\s*['"](r\\d+)['"]\\s*;/m);
-  const buildStampMatch=builtHtml.match(/Build SHA:\\s*([0-9a-f]{7,40})\\s*\\|\\s*SW:\\s*(r\\d+)\\s*\\|\\s*Env:\\s*Staging/);
+  const workerVersionMatch=builtServiceWorker.match(/^\s*const APP_VERSION\s*=\s*['"](r\d+)['"]\s*;/m);
+  const buildStampMatch=builtHtml.match(/Build SHA:\s*([0-9a-f]{7,40})\s*\|\s*SW:\s*(r\d+)\s*\|\s*Env:\s*Staging/);
   assert.ok(workerVersionMatch,"generated Service Worker must expose its canonical APP_VERSION");
   assert.ok(buildStampMatch,"generated ERP shell must expose its canonical staging build stamp");
   assert.equal(buildStampMatch[1],buildSha,"About-app build SHA must match the exact test build SHA");
