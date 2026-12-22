@@ -274,3 +274,15 @@ test('A4 and purchase invoice print surfaces are not removed before print comple
  assert.match(html,/a4Area\.classList\.remove\('printable'\);window\.removeEventListener\('afterprint',cleanup\)/);
  assert.match(html,/area\.classList\.remove\('printable'\);window\.removeEventListener\('afterprint',cleanup\)/);
 });
+
+
+test('Android native print bridge handles A4 sales/purchase invoices, reports, transfers and Z reports',()=>{
+ assert.match(html,/function anasPrintWithNativeBridge\(markup\)/);
+ assert.match(html,/bridge\.printHtmlDocument\(payload\)===true/);
+ const a4=html.slice(html.indexOf('function printLegalA4Invoice'),html.indexOf('function openInvoicePreview'));
+ const purchase=html.slice(html.indexOf('function printPurchaseInvoice(index)'),html.indexOf('function reprintLastInvoice'));
+ const report=html.slice(html.indexOf('function anasPrintCurrentReport()'),html.indexOf('function anasSaveCurrentReportPDF()'));
+ const transfer=html.slice(html.indexOf('function wtPrintVoucher(id)'),html.indexOf('function wtInitStockScreen()'));
+ const z=html.slice(html.indexOf('function printZReport()'),html.indexOf('function updateUIState()'));
+ for(const [name,source] of [['A4 sales invoice',a4],['purchase invoice',purchase],['report',report],['transfer voucher',transfer],['Z report',z]])assert.ok(source.includes('anasPrintWithNativeBridge'),name+' must use native Android printing');
+});
