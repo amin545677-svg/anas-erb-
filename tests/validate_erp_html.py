@@ -1052,6 +1052,20 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
     else:
         print("PASS: thermal and A4 sales invoice templates escape dynamic text fields")
 
+    # Thermal receipt page sizing must override the global A4 box without clipping roll output.
+    thermal_page_guards = [
+        "@page anasThermal58 { size: auto; margin: 0; }",
+        "@page anasThermal80 { size: auto; margin: 0; }",
+        "html.anas-thermal-print-mode",
+        "#receiptPrintArea.printable.anas-thermal-paper-58",
+        "#receiptPrintArea.printable.anas-thermal-paper-80",
+        "cleanupThermalPrintMode",
+    ]
+    if any(guard not in source for guard in thermal_page_guards):
+        errors.append("thermal receipt printing must isolate roll paper sizing and restore print mode")
+    else:
+        print("PASS: thermal receipt page sizing is isolated from A4 and cleanup is wired")
+
     if "serviceWorker.register" not in source:
         errors.append("service worker registration is missing")
     elif not (ROOT / "sw.js").exists():
