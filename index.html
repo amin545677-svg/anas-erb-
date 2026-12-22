@@ -14739,9 +14739,16 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     </div>
                 </div>
             `;
-            const zMarkup='<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقرير إغلاق اليومية</title><style>@page{size:58mm auto;margin:0}body{font-family:Arial,Tahoma,sans-serif;width:58mm;margin:0;padding:2mm;color:#111;box-sizing:border-box}</style><body>'+area.innerHTML+'</body></html>';
+            const zMarkup='<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقرير إغلاق اليومية</title><style>@page{size:auto;margin:0}body{font-family:Arial,Tahoma,sans-serif;width:58mm;margin:0;padding:2mm;color:#111;box-sizing:border-box}</style><body>'+area.innerHTML+'</body></html>';
             if(anasPrintWithNativeBridge(zMarkup))return;
-            window.print();
+            const printWindow=window.open('','_blank');
+            if(!printWindow||!printWindow.document){alert('تعذر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.');return;}
+            printWindow.document.open();
+            printWindow.document.write(zMarkup);
+            printWindow.document.close();
+            if(typeof printWindow.focus==='function')printWindow.focus();
+            if(typeof printWindow.print==='function')printWindow.print();
+            else alert('نافذة الطباعة غير مدعومة في هذا المتصفح.');
         }
 
         function updateUIState() {

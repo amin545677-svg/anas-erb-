@@ -109,19 +109,25 @@ test('Z report uses Algeria-local calendar day rather than UTC date at local mid
   toISOString(){return '2026-11-29T23:30:00.000Z';}
  }
  const area={innerHTML:''};
+ let fallbackPrinted=false,fallbackMarkup='';
+ const popup={document:{open(){fallbackMarkup='';},write(value){fallbackMarkup+=String(value);},close(){}},focus(){},print(){fallbackPrinted=true;}};
  const context={
   Date:FixedLocalDate,AppData:{cashMovements:[],caisseBalance:1234,appName:'ANAS ERP'},
   applyReportDateRange:()=>true,getReportApprovedInvoices:()=>[{total:10,paid:10,remaining:0}],
   getReportRange:()=>({from:'',to:''}),
   reportLocalDateValue:d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),
+  anasPrintWithNativeBridge:()=>false,
   anasGetZReportTotal:()=>10,anasFormatZReportTotal:v=>String(v),
   anasFormatZReportCashBalance:v=>String(v),anasEscapeHTML:v=>String(v),
   document:{getElementById:id=>id==='receiptPrintArea'?area:null},
-  window:{anasBuildCashDailyClosing:(movements,day,balance)=>{captured.day=day;captured.balance=balance;return{matches:true};},print:()=>{}}
+  window:{anasBuildCashDailyClosing:(movements,day,balance)=>{captured.day=day;captured.balance=balance;return{matches:true};},open:()=>popup,print:()=>{}}
  };
  vm.createContext(context);vm.runInContext(html.slice(start,end),context);context.printZReport();
  assert.equal(captured.day,'2026-11-30');
  assert.equal(captured.balance,1234);
+ assert.equal(fallbackPrinted,true);
+ assert.ok(fallbackMarkup.includes('@page{size:auto;margin:0}'));
+ assert.ok(!fallbackMarkup.includes('58mm auto'));
 });
 
 test('sales detail, dashboard statistics and Z report use approved invoice scope',()=>{
