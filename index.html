@@ -6442,7 +6442,10 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 openInvoicePreview('معاينة فاتورة المبيعات', a4Area.innerHTML, () => printLegalA4Invoice(inv, false));
                 return;
             }
+            const cleanup=()=>{a4Area.classList.remove('printable');window.removeEventListener('afterprint',cleanup);};
+            window.addEventListener('afterprint',cleanup,{once:true});
             window.print();
+            setTimeout(()=>{if(!window.matchMedia||!window.matchMedia('print').matches)cleanup();},1500);
         }
 
         function openInvoicePreview(title, html, printAction) {
@@ -6514,8 +6517,10 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             if (!area) { alert('منطقة طباعة الفاتورة غير متاحة.'); return; }
             area.innerHTML = html;
             area.classList.add('printable');
+            const cleanup=()=>{area.classList.remove('printable');window.removeEventListener('afterprint',cleanup);};
+            window.addEventListener('afterprint',cleanup,{once:true});
             window.print();
-            area.classList.remove('printable');
+            setTimeout(()=>{if(!window.matchMedia||!window.matchMedia('print').matches)cleanup();},1500);
         }
 
         function reprintLastInvoice() {
@@ -11091,21 +11096,29 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
         }
 
         function anasPrintCurrentReport() {
-            const title = document.getElementById('customReportTitle')?.textContent || 'تقرير ANAS ERP';
-            const root = document.getElementById('customReportContent');
-            if (!root) return;
-            const w = window.open('', '_blank');
-            if (!w) { alert('اسمح بفتح نافذة الطباعة لهذا الملف ثم أعد المحاولة.'); return; }
-            const escapeHtml = value => String(value ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-            const styles = '<style>body{font-family:Arial,sans-serif;direction:rtl;padding:18px;color:#111}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:7px;text-align:right;font-size:12px}th{background:#eee}button,input{display:none!important}[hidden]{display:none!important}</style>';
-            const printable = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' +
-                escapeHtml(title) + '</title>' + styles + '</head><body><h1>' +
-                escapeHtml(title) + '</h1>' + root.innerHTML + '</body></html>';
-            w.document.open();
-            w.document.write(printable);
-            w.document.close();
-            w.focus();
-            setTimeout(() => { try { w.print(); } catch (_) {} }, 300);
+            const title=document.getElementById('customReportTitle')?.textContent||'تقرير ANAS ERP';
+            const root=document.getElementById('customReportContent');
+            if(!root){alert('لا يوجد تقرير مفتوح للطباعة.');return;}
+            let printWindow=null;
+            try { printWindow=window.open('','_blank'); } catch(error) { console.warn('Print window could not open:',error); }
+            if(!printWindow||!printWindow.document){alert('تعذر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.');return;}
+            const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            const clone=root.cloneNode(true);
+            clone.querySelectorAll('script,button,input,select,textarea,[data-no-print]').forEach(node=>node.remove());
+            clone.querySelectorAll('[hidden]').forEach(node=>node.remove());
+            clone.querySelectorAll('*').forEach(node=>{node.removeAttribute('onclick');node.removeAttribute('onchange');node.removeAttribute('oninput');});
+            const range=typeof getReportRange==='function'?getReportRange():{};
+            const store=AppData&&AppData.storeConfig||{};
+            const period=(range.from||range.to)?('من '+(range.from||'البداية')+' إلى '+(range.to||'الآن')):'جميع الفترات';
+            const generated=new Date().toLocaleString('fr-DZ');
+            const styles='<style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#111}body{font-family:Arial,Tahoma,sans-serif;direction:rtl;font-size:10pt;line-height:1.45}header{border-bottom:2px solid #1e3a6d;padding:0 0 8px;margin:0 0 12px}h1{font-size:17pt;margin:0 0 6px;color:#1e3a6d}.meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#444;font-size:9pt}table{width:100%;border-collapse:collapse;table-layout:auto;page-break-inside:auto}thead{display:table-header-group}tfoot{display:table-footer-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #9ca3af;padding:5px;text-align:right;vertical-align:top;overflow-wrap:anywhere;color:#111!important;background:#fff}th{background:#e8edf5!important;font-weight:700}img{max-width:100%;}footer{margin-top:12px;border-top:1px solid #aaa;padding-top:6px;font-size:8pt;color:#555}@media screen{body{padding:16px}}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>';
+            const markup='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title>'+styles+'</head><body><header><h1>'+esc(title)+'</h1><div class="meta"><span>'+esc(store.name||'ANAS ERP')+'</span><span>'+esc(period)+'</span><span>تاريخ الإنشاء: '+esc(generated)+'</span><span>عدد الجداول: '+clone.querySelectorAll('table').length+'</span></div></header>'+clone.innerHTML+'<footer>ANAS ERP — نسخة طباعة من التقرير المعروض.</footer></body></html>';
+            try {
+                printWindow.document.open();printWindow.document.write(markup);printWindow.document.close();
+                const launch=()=>{try{printWindow.focus();printWindow.print();}catch(error){alert('تعذرت الطباعة: '+String(error&&error.message||error));}};
+                const ready=()=>{const images=Array.from(printWindow.document.images);return Promise.all(images.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));};
+                Promise.resolve(printWindow.document.fonts&&printWindow.document.fonts.ready).catch(()=>{}).then(ready).then(()=>setTimeout(launch,250));
+            } catch(error) { try{printWindow.close();}catch(_){} alert('تعذر تجهيز التقرير للطباعة: '+String(error&&error.message||error)); }
         }
         function anasSaveCurrentReportPDF(){ alert('لحفظ التقرير PDF اختر «Save as PDF / حفظ كملف PDF» من نافذة الطباعة التالية.'); anasPrintCurrentReport(); }
 

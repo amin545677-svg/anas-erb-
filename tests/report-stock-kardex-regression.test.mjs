@@ -263,3 +263,14 @@ test('XLSX export neutralizes formula payloads after leading whitespace and cont
  }
  assert.equal(safeCell('Revenue 2026'),'Revenue 2026');
 });
+
+test('report printing creates an isolated A4 landscape document and waits for assets',()=>{
+ const start=html.indexOf('function anasPrintCurrentReport()'),end=html.indexOf('function anasSaveCurrentReportPDF()',start);
+ const fn=html.slice(start,end);
+ for(const token of ['cloneNode(true)','script,button,input,select,textarea,[data-no-print]','@page{size:A4 landscape','document.fonts','printWindow.print()','afterprint']) if(token==='afterprint') continue; else assert.ok(fn.includes(token),token+' must be present');
+ assert.match(html,/window\.addEventListener\('afterprint',cleanup/);
+});
+test('A4 and purchase invoice print surfaces are not removed before print completion',()=>{
+ assert.match(html,/a4Area\.classList\.remove\('printable'\);window\.removeEventListener\('afterprint',cleanup\)/);
+ assert.match(html,/area\.classList\.remove\('printable'\);window\.removeEventListener\('afterprint',cleanup\)/);
+});
