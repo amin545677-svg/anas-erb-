@@ -46,7 +46,10 @@ test("invoice thermal routing preserves the selected saved transport and network
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
  assert.match(html,/savedPrinterSettings\.transport\|\|'auto'/);
  assert.match(html,/savedPrinterSettings\.networkUrl\|\|''/);
- assert.match(html,/printer:\{paper,transport,networkUrl\}/);
+ assert.match(html,/const printerOptions=\{paper,transport,networkUrl\}/);
+ assert.match(html,/printer:printerOptions/);
+ assert.match(html,/discoverBluetoothPrinter\(printerOptions\)/);
+ assert.match(html,/discoverUsbPrinter\(printerOptions\)/);
  assert.match(html,/if\(transport==='system'\)\{return printThermalReceipt\(inv,paper\)/);
 });
 
@@ -159,6 +162,33 @@ test("BLE printer auto-discovers common 18F0/2AF1 service and writable character
   assert.ok(requestOptions.optionalServices.includes(serviceUuid));
   assert.deepEqual(writes,[[1,2,3,4]]);
   assert.equal(engine.getSettings().serviceUuid,serviceUuid);
+ }finally{
+  if(oldNavigator)Object.defineProperty(globalThis,"navigator",oldNavigator);else delete globalThis.navigator;
+  if(oldStorage)Object.defineProperty(globalThis,"localStorage",oldStorage);else delete globalThis.localStorage;
+ }
+});
+
+test("Bluetooth and USB chooser discovery happens before the durable print queue is awaited",()=>{
+ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ const start=html.indexOf("async function printThermalReceiptWithEngine");
+ const end=html.indexOf("function printThermalReceipt(",start);
+ const source=html.slice(start,end);
+ assert.ok(source.indexOf("discoverBluetoothPrinter(printerOptions)")<source.indexOf("thermal.printDocument(doc"));
+ assert.ok(source.indexOf("discoverUsbPrinter(printerOptions)")<source.indexOf("thermal.printDocument(doc"));
+});
+
+test("Bluetooth first-time discovery persists the selected device before queueing",async()=>{
+ const oldNavigator=Object.getOwnPropertyDescriptor(globalThis,"navigator");
+ const oldStorage=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+ const store=new Map();let requested=null;
+ const device={id:"BLE-PREFLIGHT-1",name:"Thermal Preflight"};
+ Object.defineProperty(globalThis,"navigator",{configurable:true,value:{bluetooth:{requestDevice:async options=>{requested=options;return device;}}}});
+ Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:key=>store.get(key)||null,setItem:(key,value)=>store.set(key,String(value))}});
+ try{
+  const result=await engine.discoverBluetoothPrinter({transport:"auto"});
+  assert.equal(result.deviceId,device.id);
+  assert.ok(requested.optionalServices.includes("000018f0-0000-1000-8000-00805f9b34fb"));
+  assert.equal(engine.getSettings().deviceId,device.id);
  }finally{
   if(oldNavigator)Object.defineProperty(globalThis,"navigator",oldNavigator);else delete globalThis.navigator;
   if(oldStorage)Object.defineProperty(globalThis,"localStorage",oldStorage);else delete globalThis.localStorage;

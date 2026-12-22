@@ -6300,6 +6300,19 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     if(configuredStore.printerBleCharacteristicUuid)printerOptions.characteristicUuid=String(configuredStore.printerBleCharacteristicUuid).trim();
                     const bleChunkSize=Number(configuredStore.printerBleChunkSize);
                     if(Number.isInteger(bleChunkSize)&&bleChunkSize>=20&&bleChunkSize<=180)printerOptions.chunkSize=bleChunkSize;
+                    if(!networkUrl&&transport==='bluetooth'&&!savedPrinterSettings.deviceId&&typeof thermal.discoverBluetoothPrinter==='function'){
+                        await thermal.discoverBluetoothPrinter(printerOptions);
+                    }else if(!networkUrl&&transport==='usb'&&!savedPrinterSettings.usbVendorId&&typeof thermal.discoverUsbPrinter==='function'){
+                        await thermal.discoverUsbPrinter(printerOptions);
+                    }else if(!networkUrl&&transport==='auto'&&!savedPrinterSettings.deviceId&&!savedPrinterSettings.usbVendorId){
+                        try{
+                            if(window.navigator?.bluetooth?.requestDevice&&typeof thermal.discoverBluetoothPrinter==='function')await thermal.discoverBluetoothPrinter(printerOptions);
+                            else if(window.navigator?.usb?.requestDevice&&typeof thermal.discoverUsbPrinter==='function')await thermal.discoverUsbPrinter(printerOptions);
+                        }catch(pairingError){
+                            console.warn('First-time printer pairing was cancelled or unavailable; using system print dialog:',pairingError);
+                            return printThermalReceipt(inv,paper);
+                        }
+                    }
                     let result=await thermal.printDocument(doc,{printer:printerOptions,idempotencyKey:'ANAS-SALE-'+String(inv.id)+'-'+paper+'-'+attemptSuffix});
                     if(result.status==='QUEUED_FOR_RETRY')alert('تعذر إرسال الوصل. حُفظ في قائمة الطباعة دون إعادة إرسال تلقائية: '+result.queuedId+' — السبب: '+(result.error||'غير محدد'));
                     else if(result.status==='HANDED_OFF'){

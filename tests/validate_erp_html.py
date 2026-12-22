@@ -1079,6 +1079,8 @@ console.log('PASS: saveDB runtime tests block writes for corrupt startup state a
         "00002af1-0000-1000-8000-00805f9b34fb",
         "getPrimaryServices",
         "BLE_PRINTER_WRITE_CHARACTERISTIC_NOT_FOUND",
+        "discoverBluetoothPrinter",
+        "discoverUsbPrinter",
     ]
     if any(guard not in engine_source for guard in ble_engine_guards):
         errors.append("BLE printer profile discovery must remain in the ESC/POS engine")

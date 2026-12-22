@@ -25,7 +25,8 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed 2026-12-22: report catalog/customer/pricing changes plus thermal 58/80 sizing, first-pair discovery, Android PrintManager and Z-report fallback. Main remains independently pinned.
 // Reviewed 2026-12-22: named thermal pages stay in normal flow; receipt-only print isolation and 58/80mm report width are enforced.
 // Reviewed 2026-12-22: thermal page isolation, printer BLE profile discovery/settings, and report/A4 browser fallbacks.
-const EXPECTED_CANDIDATE_INDEX_BLOB = '6999994a8a2c79ec78c0b2ceee1b4ee2254b9ab6';
+// Reviewed 2026-12-22: preflight BLE/USB pairing before durable queue writes and prioritize saved/network transports.
+const EXPECTED_CANDIDATE_INDEX_BLOB = '56b7108b8ebbb0a955b51c03c7a7bdf255fae09c';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
 
