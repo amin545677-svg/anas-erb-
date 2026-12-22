@@ -145,9 +145,9 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     assert.match(erp, /ANASFinancialIntegerEngine = Object\.freeze/);
     assert.match(erp, /typeof window\.saveDBDurably === 'function'/, 'bridge readiness must require the durable persistence API');
     assert.match(erp, /anasCompareProductNames/);
-    assert.match(erp, /Build SHA: 1234567 \| SW: r45 \| Env: Staging/, 'explicit ANAS_BUILD_SHA must override runner checkout metadata and match the deployment SHA');
-    assert.match(erp, /data-build-version="r45"/, 'the static status bar must carry the generated r45 identity');
-    assert.match(erp, /<span id="anas-status-version-badge">SW: r45 \| Build SHA: 1234567<\/span>/, 'the status bar must expose the same build SHA as the About-app stamp');
+    assert.match(erp, /Build SHA: 1234567 \| SW: r46 \| Env: Staging/, 'explicit ANAS_BUILD_SHA must override runner checkout metadata and match the deployment SHA');
+    assert.match(erp, /data-build-version="r46"/, 'the static status bar must carry the generated r46 identity');
+    assert.match(erp, /<span id="anas-status-version-badge">SW: r46 \| Build SHA: 1234567<\/span>/, 'the status bar must expose the same build SHA as the About-app stamp');
     assert.doesNotMatch(erp.match(/<div id="anas-live-status-bar"[^>]*>[\s\S]*?<\/div>/)?.[0] || '', /r39/, 'the generated status bar must not retain the old r39 identity');
     assert.match(erp, /anas-pos-floating-cart\.js/);
     assert.match(erp, /anas-pos-floating-cart\.css/);
@@ -201,7 +201,7 @@ test('builds a staging-only full ERP/POS PWA and retains the reverse-ledger cons
     assert.match(importCss, /\.anas-ai-import-head \{ background:linear-gradient\(115deg,#1e293b,#334155\)/,
       'AI import header must use a calm navy palette');
 
-    assert.match(serviceWorker, /anas-erp-v54-25-r45/, 'built PWA must install the r45 cache namespace');
+    assert.match(serviceWorker, /anas-erp-v54-25-r46/, 'built PWA must install the r46 cache namespace');
     assert.match(serviceWorker, /['"]\.\/sales-report-engine\.js['"]/, 'sales report engine must be included in the offline app-shell cache');
     const recoveryRuntime = await fs.readFile(path.join(outDir, 'erp/sync/v42-prepared-recovery-runtime.mjs'), 'utf8');
     assert.match(recoveryRuntime, /recoverPreparedMutationsOnBoot/);
@@ -360,7 +360,7 @@ test('includes App Check in the reverse-ledger console config only when a site k
 });
 
 
-test('live staging verification binds hosted ERP to the exact deployment SHA and r45 cache namespace', async () => {
+test('live staging verification binds hosted ERP to the exact deployment SHA and r46 cache namespace', async () => {
   const rootDir = path.resolve('.');
   const workflow = await fs.readFile(
     path.join(rootDir, '.github/workflows/deploy-reverse-ledger-console-staging.yml'),
@@ -371,11 +371,11 @@ test('live staging verification binds hosted ERP to the exact deployment SHA and
   assert.ok(workflow.includes('short_sha="${DEPLOY_SHA:0:7}"'),
     'live verification must derive the build stamp from the deployment SHA');
   assert.ok(workflow.includes(
-    'fetch_expect "/erp/" "exact deployed commit and r45 build stamp" "Build SHA: ${short_sha} | SW: r45 | Env: Staging"'
-  ), 'live ERP HTML must prove the exact deployed commit and r45 build stamp');
+    'fetch_expect "/erp/" "exact deployed commit and r46 build stamp" "Build SHA: ${short_sha} | SW: r46 | Env: Staging"'
+  ), 'live ERP HTML must prove the exact deployed commit and r46 build stamp');
   assert.ok(workflow.includes(
-    'fetch_expect "/erp/sw.js" "r45 service-worker cache namespace" "const CACHE = \'anas-erp-v54-25-r45\';"'
-  ), 'live service worker must prove the expected r45 cache namespace');
+    'fetch_expect "/erp/sw.js" "r46 service-worker cache namespace" "const CACHE = \'anas-erp-v54-25-r46\';"'
+  ), 'live service worker must prove the expected r46 cache namespace');
   assert.ok(workflow.includes(
     'fetch_expect "/erp/sales-report-engine.js" "sales report engine asset" "ANASSalesReports"'
   ), 'live staging verification must confirm the sales report engine is deployed');
