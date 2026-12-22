@@ -2,7 +2,7 @@ name: ANAS ERP Android Native Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging/unified-release-candidate]
     paths:
       - "android/**"
       - ".github/workflows/android-native-checks.yml"
