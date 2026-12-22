@@ -19,7 +19,8 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed candidate shell includes the isolated ESC/POS invoice reprint routing and truthful handoff status; the preceding reviewed AI import safety and provenance shell is retained.
 // Reviewed candidate shell retains the approved AI import safeguards and ESC/POS routing, adds USB/network transport configuration, and requires explicit paper-output confirmation.
 // Reviewed inventory valuation hardening rejects negative stock and returns per-item diagnostics; main remains pinned independently.
-const EXPECTED_CANDIDATE_INDEX_BLOB = '2660203a0d039c32430144dc64dc51d49efceac8';
+// Pricing repair: localized decimal input, exact centime bulk updates, and rollback-safe POS tier cart persistence.
+const EXPECTED_CANDIDATE_INDEX_BLOB = '2da42932fe00ef3d98c84111edb4521c820726f0';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed AI import safety and source-row provenance blob.');
 
