@@ -70,6 +70,44 @@ test('failed price tier write restores previous tier, cart and map identity', ()
   assert.equal(app.activePriceTier, 1);
   assert.equal(sandbox.posCart[0].price, 10);
   assert.equal(app.posScreensCarts, map);
+  assert.equal(map.tab1[0].price, 10, 'failed tier save must not mutate the original persisted cart row');
+});
+
+test('bulk price correction preserves centimes and accepts comma percentages', () => {
+  const product = { id: 'p1', name: 'Tea', price1: 19.95, price2: 0.5, price3: '' };
+  const alerts = [];
+  const sandbox = isolate('function bulkEditPricesPrompt', '// ================= بطاقة المنتج والوحدة والصور =================', {
+    AppData: { products: [product] },
+    prompt: () => '5,25', confirm: () => true,
+    anasDecimalToScaledInteger: (value, places) => {
+      const raw = String(value).trim();
+      if (!/^[+-]?\\d+(?:[.,]\\d*)?$/.test(raw)) return NaN;
+      return Math.round(Number(raw.replace(',', '.')) * (10 ** places));
+    },
+    anasToCents: value => Math.round(Number(String(value).replace(',', '.')) * 100),
+    anasCentsToCurrency: cents => cents / 100,
+    saveDB: () => true, renderQuickProducts() {}, renderInventoryList() {},
+    alert: message => alerts.push(String(message)), confirm: () => true
+  });
+  vm.runInContext('bulkEditPricesPrompt()', sandbox);
+  assert.equal(product.price1, 21);
+  assert.equal(product.price2, 0.53);
+  assert.equal(alerts.length, 1);
+});
+
+test('bulk price correction restores all original prices when persistence fails', () => {
+  const product = { id: 'p1', name: 'Tea', price1: 19.95, price2: 0.5, price3: 0 };
+  const sandbox = isolate('function bulkEditPricesPrompt', '// ================= بطاقة المنتج والوحدة والصور =================', {
+    AppData: { products: [product] }, prompt: () => '-10', confirm: () => true,
+    anasDecimalToScaledInteger: (value, places) => Math.round(Number(String(value).replace(',', '.')) * (10 ** places)),
+    anasToCents: value => Math.round(Number(value) * 100),
+    anasCentsToCurrency: cents => cents / 100,
+    saveDB: () => false, alert() {}, console
+  });
+  vm.runInContext('bulkEditPricesPrompt()', sandbox);
+  assert.equal(product.price1, 19.95);
+  assert.equal(product.price2, 0.5);
+  assert.equal(product.price3, 0);
 });
 
 test('product form accepts comma decimals and caps money at two decimal places', () => {
