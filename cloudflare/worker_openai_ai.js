@@ -186,10 +186,71 @@ export default {
     const allowed = allowedOrigins(env);
     const originAllowed = originHeader && allowed.includes(originHeader);
     const origin = originAllowed ? originHeader : "";
+    const url = new URL(request.url);
+    const requestId = crypto.randomUUID();
+    const requestStartedAt = Date.now();
+    let requestModel = null;
+    let usageMetrics = null;
+    let streamOutcomeLogged = false;
+    const normalizeUsage = usage => {
+      if (!usage || typeof usage !== "object") return null;
+      const input = Number(usage.input_tokens);
+      const output = Number(usage.output_tokens);
+      const total = Number(usage.total_tokens);
+      if (!Number.isFinite(input) && !Number.isFinite(output) && !Number.isFinite(total)) return null;
+      const inputTokens = Number.isFinite(input) ? input : 0;
+      const outputTokens = Number.isFinite(output) ? output : 0;
+      return {
+        inputTokens,
+        outputTokens,
+        totalTokens: Number.isFinite(total) ? total : inputTokens + outputTokens
+      };
+    };
+    const logStreamOutcome = outcome => {
+      if (streamOutcomeLogged) return;
+      streamOutcomeLogged = true;
+      const entry = {
+        event: "ai_gateway_stream",
+        requestId,
+        outcome,
+        durationMs: Date.now() - requestStartedAt
+      };
+      if (requestModel) entry.model = requestModel;
+      if (usageMetrics) entry.usage = usageMetrics;
+      console.log(JSON.stringify(entry));
+    };
+    const withRequestId = response => {
+      const headers = new Headers(response.headers);
+      headers.set("X-Request-ID", requestId);
+      const exposed = (headers.get("Access-Control-Expose-Headers") || "")
+        .split(",").map(value => value.trim()).filter(Boolean);
+      if (!exposed.some(value => value.toLowerCase() === "x-request-id")) exposed.push("X-Request-ID");
+      headers.set("Access-Control-Expose-Headers", exposed.join(", "));
+      if (request.method !== "OPTIONS") {
+        const entry = {
+          event: "ai_gateway_response",
+          requestId,
+          method: request.method,
+          path: url.pathname,
+          status: response.status,
+          durationMs: Date.now() - requestStartedAt
+        };
+        if (requestModel) entry.model = requestModel;
+        if (usageMetrics) entry.usage = usageMetrics;
+        console.log(JSON.stringify(entry));
+      }
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      });
+    };
+    const respond = (data, status = 200, responseOrigin = origin, extraHeaders = {}) =>
+      withRequestId(json(data, status, responseOrigin, extraHeaders));
 
     if (request.method === "OPTIONS") {
-      if (!originAllowed) return new Response(null, { status: 403 });
-      return new Response(null, {
+      if (!originAllowed) return withRequestId(new Response(null, { status: 403 }));
+      return withRequestId(new Response(null, {
         status: 204,
         headers: {
           "Access-Control-Allow-Origin": origin,
@@ -198,14 +259,13 @@ export default {
           "Access-Control-Max-Age": "86400",
           "Vary": "Origin"
         }
-      });
+      }));
     }
 
-    const url = new URL(request.url);
     // Allow direct, read-only health checks without an Origin header.
     // All browser POST/OPTIONS requests still require an explicitly allowed origin.
     if (request.method === "GET" && url.pathname === "/health" && !originHeader) {
-      return json({
+      return respond({
         ok: true,
         service: env.WORKER_SERVICE_NAME || "anas-erp-openai-ai",
         configured: Boolean(env.OPENAI_API_KEY),
@@ -219,10 +279,10 @@ export default {
       }, 200);
     }
 
-    if (!originAllowed) return json({ error: "Origin is not allowed. Configure ALLOWED_ORIGINS for the ANAS ERP site." }, 403);
+    if (!originAllowed) return respond({ error: "Origin is not allowed. Configure ALLOWED_ORIGINS for the ANAS ERP site." }, 403);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({
+      return respond({
         ok: true,
         service: env.WORKER_SERVICE_NAME || "anas-erp-openai-ai",
         configured: Boolean(env.OPENAI_API_KEY),
@@ -236,39 +296,39 @@ export default {
     }
 
     if (request.method !== "POST" || (url.pathname !== "/" && url.pathname !== "/chat")) {
-      return json({ error: "Not found" }, 404, origin);
+      return respond({ error: "Not found" }, 404, origin);
     }
     // Fail closed on missing server configuration before authentication; no upstream call is possible.
     if (!env.OPENAI_API_KEY) {
-      return json({ error: "AI gateway is missing the OPENAI_API_KEY secret." }, 503, origin);
+      return respond({ error: "AI gateway is missing the OPENAI_API_KEY secret." }, 503, origin);
     }
 
     let raw;
     try {
       raw = await readLimitedRequestBody(request, MAX_BODY_BYTES);
       if (raw === null) {
-        return json({ error: "Request is too large. Reduce the question or attached business summary." }, 413, origin);
+        return respond({ error: "Request is too large. Reduce the question or attached business summary." }, 413, origin);
       }
     } catch (_) {
-      return json({ error: "Could not read request body." }, 400, origin);
+      return respond({ error: "Could not read request body." }, 400, origin);
     }
 
     let body;
     try { body = JSON.parse(raw); }
-    catch (_) { return json({ error: "Request body must be valid JSON." }, 400, origin); }
+    catch (_) { return respond({ error: "Request body must be valid JSON." }, 400, origin); }
     // JSON may be syntactically valid while still having an unusable top-level
     // shape (null, arrays, strings, numbers or booleans). Reject it before
     // reading properties so malformed clients receive a controlled 400.
     if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return json({ error: "Request body must be a JSON object." }, 400, origin);
+      return respond({ error: "Request body must be a JSON object." }, 400, origin);
     }
 
     const question = cleanText(body.message || body.prompt || body.text, 6000);
-    if (!question) return json({ error: "Enter a question first." }, 400, origin);
+    if (!question) return respond({ error: "Enter a question first." }, 400, origin);
 
     const conversationHistory = normalizeConversationHistory(body.history);
     if (conversationHistory === null) {
-      return json({
+      return respond({
         error: "Conversation history is invalid or exceeds the allowed limits (12 messages, 4,000 characters per message, 16,000 characters total)."
       }, 400, origin);
     }
@@ -279,26 +339,26 @@ export default {
       try {
         businessText = typeof businessData === "string" ? businessData : JSON.stringify(businessData);
       } catch (_) {
-        return json({ error: "Business summary is not valid JSON data." }, 400, origin);
+        return respond({ error: "Business summary is not valid JSON data." }, 400, origin);
       }
       if (businessText.length > MAX_BUSINESS_DATA_CHARS) {
-        return json({ error: "Business summary is too large. Send a smaller summary." }, 413, origin);
+        return respond({ error: "Business summary is too large. Send a smaller summary." }, 413, origin);
       }
     }
 
     const identity = await verifyFirebaseIdToken(request, env);
-    if (!identity.ok) return json({ error: identity.error }, identity.status, origin);
+    if (!identity.ok) return respond({ error: identity.error }, identity.status, origin);
 
     const rateLimit = await enforceAiRateLimits(request, env, identity.uid, identity.isAnonymous);
     if (!rateLimit.ok) {
-      return json({ error: rateLimit.error }, rateLimit.status, origin,
+      return respond({ error: rateLimit.error }, rateLimit.status, origin,
         rateLimit.status === 429 ? { "Retry-After": "60" } : {});
     }
 
     const webSearch = body.webSearch === true;
     const outputFormat = body.outputFormat === "xlsx" ? "xlsx" : "text";
     if (outputFormat === "xlsx" && body.stream === true) {
-      return json({ error: "Excel generation requires a complete response. Disable streaming and retry." }, 400, origin);
+      return respond({ error: "Excel generation requires a complete response. Disable streaming and retry." }, 400, origin);
     }
 
     const instructions = [
@@ -354,6 +414,7 @@ export default {
         store: false,
         stream: body.stream === true
       };
+      requestModel = openAiPayload.model;
       if (webSearch) {
         openAiPayload.tools = [{
           type: "web_search",
@@ -378,9 +439,9 @@ export default {
     } catch (_) {
       cleanupUpstream();
       if (upstreamTimedOut) {
-        return json({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
+        return respond({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
       }
-      return json({ error: "Could not reach the OpenAI API. Check Worker network access and configuration." }, 502, origin);
+      return respond({ error: "Could not reach the OpenAI API. Check Worker network access and configuration." }, 502, origin);
     }
 
     if (body.stream === true) {
@@ -389,18 +450,18 @@ export default {
         try { errorText = await upstream.text(); }
         catch (_) {
           cleanupUpstream();
-          if (upstreamTimedOut) return json({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
-          return json({ error: "The AI provider returned an unreadable error response. Retry shortly." }, 502, origin);
+          if (upstreamTimedOut) return respond({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
+          return respond({ error: "The AI provider returned an unreadable error response. Retry shortly." }, 502, origin);
         }
         cleanupUpstream();
         let errorData = {};
         try { errorData = JSON.parse(errorText); } catch (_) {}
         const apiMessage = errorData.error && errorData.error.message;
-        return json({ error: "OpenAI API request failed (HTTP " + upstream.status + "). " + cleanText(apiMessage || "Check API key, billing, permissions, and model availability.", 500) }, upstream.status === 429 ? 429 : 502, origin);
+        return respond({ error: "OpenAI API request failed (HTTP " + upstream.status + "). " + cleanText(apiMessage || "Check API key, billing, permissions, and model availability.", 500) }, upstream.status === 429 ? 429 : 502, origin);
       }
       if (!upstream.body) {
         cleanupUpstream();
-        return json({ error: "The AI service did not provide a streaming response." }, 502, origin);
+        return respond({ error: "The AI service did not provide a streaming response." }, 502, origin);
       }
       const encoder = new TextEncoder();
       const decoder = new TextDecoder();
@@ -409,8 +470,9 @@ export default {
       const send = (controller, payload) => controller.enqueue(
         encoder.encode("data: " + (payload === "[DONE]" ? payload : JSON.stringify(payload)) + "\n\n")
       );
-      const finish = controller => {
+      const finish = (controller, outcome = "completed") => {
         if (!terminalSent) { terminalSent = true; send(controller, "[DONE]"); }
+        logStreamOutcome(outcome);
       };
       const consumeEvent = (eventText, controller) => {
         const data = eventText.split(/\r?\n/)
@@ -419,7 +481,7 @@ export default {
         if (!data.length) return;
         const rawEvent = data.join("\n").trim();
         if (!rawEvent) return;
-        if (rawEvent === "[DONE]") { finish(controller); return; }
+        if (rawEvent === "[DONE]") { finish(controller, "completed"); return; }
         let event;
         try { event = JSON.parse(rawEvent); } catch (_) { return; }
         if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
@@ -427,9 +489,10 @@ export default {
         } else if (event.type === "error" || event.type === "response.failed") {
           const message = event.error && event.error.message || event.response && event.response.error && event.response.error.message || "The AI stream failed.";
           send(controller, { error: cleanText(message, 400) });
-          finish(controller);
+          finish(controller, "failed");
         } else if (event.type === "response.completed") {
-          finish(controller);
+          usageMetrics = normalizeUsage(event.response && event.response.usage);
+          finish(controller, "completed");
         }
       };
       const transformedStream = upstream.body.pipeThrough(new TransformStream({
@@ -445,7 +508,7 @@ export default {
           if (carry.trim()) consumeEvent(carry, controller);
           if (!terminalSent) {
             send(controller, { error: "The AI stream ended before completion. Retry the request." });
-            finish(controller);
+            finish(controller, "incomplete");
           }
         }
       }));
@@ -468,18 +531,19 @@ export default {
                   ? "The OpenAI API stream timed out. Retry shortly."
                   : "The OpenAI API stream ended unexpectedly. Retry the request."
               });
-              finish(controller);
+              finish(controller, upstreamTimedOut ? "timeout" : "error");
             }
             controller.close();
           }
         },
         async cancel(reason) {
+          logStreamOutcome("cancelled");
           cleanupUpstream();
           if (!upstreamController.signal.aborted) upstreamController.abort(reason);
           try { await streamReader.cancel(reason); } catch (_) {}
         }
       });
-      return new Response(stream, { status: 200, headers: {
+      return withRequestId(new Response(stream, { status: 200, headers: {
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-store, no-transform",
         "X-Accel-Buffering": "no",
@@ -487,24 +551,25 @@ export default {
         "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type,Accept,Authorization",
         "Vary": "Origin"
-      }});
+      }}));
     }
 
     let upstreamText = "";
     try { upstreamText = await upstream.text(); }
     catch (_) {
       cleanupUpstream();
-      if (upstreamTimedOut) return json({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
-      return json({ error: "The AI provider connection ended before a complete response arrived. Check Worker network access and retry." }, 502, origin);
+      if (upstreamTimedOut) return respond({ error: "The OpenAI API request timed out. Retry shortly." }, 504, origin);
+      return respond({ error: "The AI provider connection ended before a complete response arrived. Check Worker network access and retry." }, 502, origin);
     }
     cleanupUpstream();
     let result;
     try { result = JSON.parse(upstreamText); }
     catch (_) { result = {}; }
+    usageMetrics = normalizeUsage(result.usage);
 
     if (!upstream.ok) {
       const apiMessage = result.error && result.error.message;
-      return json({
+      return respond({
         error: "OpenAI API request failed (HTTP " + upstream.status + "). " +
           cleanText(apiMessage || "Check API key, project billing, permissions, and model availability.", 500)
       }, upstream.status === 429 ? 429 : 502, origin);
@@ -533,7 +598,7 @@ export default {
       }
     }
     answer = answer.trim();
-    if (!answer) return json({ error: "The AI service returned no text. Please try again." }, 502, origin);
+    if (!answer) return respond({ error: "The AI service returned no text. Please try again." }, 502, origin);
 
     const sources = Array.from(sourceMap.values()).slice(0, 50);
     if (outputFormat === "xlsx") {
@@ -542,20 +607,20 @@ export default {
         const jsonText = answer.replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/i, "").trim();
         workbook = JSON.parse(jsonText);
       } catch (_) {
-        return json({ error: "تعذر تحويل إجابة الذكاء الاصطناعي إلى جدول Excel صالح. أعد الطلب بصياغة أبسط." }, 502, origin);
+        return respond({ error: "تعذر تحويل إجابة الذكاء الاصطناعي إلى جدول Excel صالح. أعد الطلب بصياغة أبسط." }, 502, origin);
       }
       if (!workbook || typeof workbook !== "object" || Array.isArray(workbook) ||
           !Array.isArray(workbook.headers) || !Array.isArray(workbook.rows) ||
           workbook.headers.length < 1 || workbook.headers.length > 40 ||
           workbook.rows.length > 2000) {
-        return json({ error: "بنية ملف Excel الناتج غير صالحة أو تتجاوز الحدود الآمنة." }, 502, origin);
+        return respond({ error: "بنية ملف Excel الناتج غير صالحة أو تتجاوز الحدود الآمنة." }, 502, origin);
       }
       const headers = workbook.headers.map(value => cleanText(value, 120));
-      if (headers.some(value => !value)) return json({ error: "يحتوي ملف Excel على عنوان عمود فارغ." }, 502, origin);
+      if (headers.some(value => !value)) return respond({ error: "يحتوي ملف Excel على عنوان عمود فارغ." }, 502, origin);
       const rows = [];
       for (const row of workbook.rows) {
         if (!Array.isArray(row) || row.length > headers.length) {
-          return json({ error: "يوجد صف غير متوافق مع أعمدة ملف Excel الناتج." }, 502, origin);
+          return respond({ error: "يوجد صف غير متوافق مع أعمدة ملف Excel الناتج." }, 502, origin);
         }
         rows.push(headers.map((_, index) => {
           const value = row[index] ?? "";
@@ -567,7 +632,7 @@ export default {
       }
       const title = cleanText(workbook.title || "ANAS_ERP_AI_Report", 100) || "ANAS_ERP_AI_Report";
       const sheetName = cleanText(workbook.sheetName || "التقرير", 31).replace(/[\\/?*\[\]:]/g, " ").trim() || "التقرير";
-      return json({
+      return respond({
         ok: true,
         text: "تم تجهيز ملف Excel: " + title + " — عدد الصفوف: " + rows.length,
         workbook: { title, sheetName, headers, rows, sources },
@@ -585,6 +650,6 @@ export default {
 
     const responseData = { ok: true, text: answer, model: env.OPENAI_MODEL || DEFAULT_MODEL };
     if (webSearch) responseData.sources = sources;
-    return json(responseData, 200, origin);
+    return respond(responseData, 200, origin);
   }
 };

@@ -133,7 +133,28 @@ test("health reports service status without exposing the API key", async () => {
   assert.equal(data.ok, true);
   assert.equal(data.configured, true);
   assert.equal(data.rateLimitConfigured, true);
+  assert.match(response.headers.get("X-Request-ID") || "", /^[0-9a-f-]{36}$/i);
+  assert.match(response.headers.get("Access-Control-Expose-Headers") || "", /X-Request-ID/i);
   assert.equal(JSON.stringify(data).includes("test-secret"), false);
+});
+
+test("responses expose trace IDs and emit structured, content-free diagnostics", async () => {
+  const oldLog = console.log;
+  const entries = [];
+  console.log = value => entries.push(JSON.parse(String(value)));
+  try {
+    const response = await worker.fetch(request("/health"), testEnv());
+    const requestId = response.headers.get("X-Request-ID");
+    assert.match(requestId || "", /^[0-9a-f-]{36}$/i);
+    const entry = entries.find(value => value.event === "ai_gateway_response" && value.requestId === requestId);
+    assert.ok(entry, "a structured response log must carry the same Request ID");
+    assert.equal(entry.path, "/health");
+    assert.equal(entry.status, 200);
+    assert.ok(Number.isFinite(entry.durationMs));
+    assert.equal(JSON.stringify(entry).includes("test-secret"), false);
+  } finally {
+    console.log = oldLog;
+  }
 });
 
 test("browser requests from an unapproved origin are rejected", async () => {
@@ -212,6 +233,8 @@ test("successful request returns only the expected answer contract", async () =>
     }), testEnv());
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("Access-Control-Allow-Origin"), allowedOrigin);
+    assert.match(response.headers.get("X-Request-ID") || "", /^[0-9a-f-]{36}$/i);
+    assert.match(response.headers.get("Access-Control-Expose-Headers") || "", /X-Request-ID/i);
     assert.deepEqual(await response.json(), { ok: true, text: "تحليل تجريبي", model: "gpt-4.1-mini" });
   } finally {
     globalThis.fetch = oldFetch;
@@ -236,6 +259,9 @@ test("AI gateway explicitly treats browser-supplied ERP summaries as unverified 
     assert.match(sentPayload.instructions, /مصدره متصفح المستخدم وليس قراءة موثقة من قاعدة بيانات الخادم/);
     assert.match(sentPayload.instructions, /لا تستنتج صلاحيات المستخدم/);
     assert.match(sentPayload.instructions, /لم تجلبه من قاعدة البيانات/);
+    assert.match(sentPayload.instructions, /businessData\.source\.serverVerified/);
+    assert.match(sentPayload.instructions, /businessData\.scope\.storeScoped/);
+    assert.match(sentPayload.instructions, /totals\.invoiceTotalsDZD/);
   } finally {
     globalThis.fetch = oldFetch;
   }
@@ -268,6 +294,8 @@ test("streaming requests forward text deltas as server-sent events", async () =>
       body: { message: "اختبار بث", stream: true }
     }), testEnv());
     assert.equal(response.status, 200);
+    assert.match(response.headers.get("X-Request-ID") || "", /^[0-9a-f-]{36}$/i);
+    assert.match(response.headers.get("Access-Control-Expose-Headers") || "", /X-Request-ID/i);
     assert.match(response.headers.get("content-type"), /text\/event-stream/);
     const body = await response.text();
     assert.match(body, /"delta":"مرحبا "/);
@@ -292,6 +320,8 @@ test("streaming upstream failures become a readable SSE error and release the ti
       method: "POST", origin: allowedOrigin, body: { message: "اختبار مهلة البث", stream: true }
     }), { ...testEnv(), AI_UPSTREAM_TIMEOUT_MS: 1000 });
     assert.equal(response.status, 200);
+    assert.match(response.headers.get("X-Request-ID") || "", /^[0-9a-f-]{36}$/i);
+    assert.match(response.headers.get("Access-Control-Expose-Headers") || "", /X-Request-ID/i);
     assert.match(response.headers.get("content-type"), /text\/event-stream/);
     const body = await response.text();
     assert.match(body, /stream timed out/i);

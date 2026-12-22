@@ -4,6 +4,7 @@ const apiKey = (process.env.FIREBASE_STAGING_WEB_API_KEY || "").trim();
 const workerUrl = "https://anas-erp-openai-ai-staging.amin545677.workers.dev";
 const stagingOrigin = "https://anas-erp-staging-a25e1.web.app";
 let idToken = null;
+let requestId = null;
 let failure = null;
 let cleanupFailure = null;
 
@@ -62,6 +63,7 @@ try {
     const body = await response.text().catch(() => "");
     throw new Error("Staging AI Worker returned HTTP " + response.status + ": " + body.slice(0, 180));
   }
+  if (!requestId) throw new Error("Staging AI Worker response did not expose a trace Request ID.");
   const contentType = (response.headers.get("content-type") || "").toLowerCase();
   if (!contentType.includes("text/event-stream")) {
     throw new Error("Staging AI Worker did not return a Server-Sent Events stream.");
