@@ -6580,20 +6580,28 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
         }
         function anasInventoryCostAggregateCents(products) {
             let total=0n,validRecords=0,invalidRecords=0;
+            const invalidItems=[];
             for (const product of (Array.isArray(products)?products:[])) {
-                const quantity=anasPurchaseToQtyUnits(product && product.stock != null ? product.stock : 0);
-                if (!Number.isSafeInteger(quantity)) { invalidRecords++; continue; }
-                const units=Math.max(0,quantity);
-                if (units===0) { validRecords++; continue; }
+                const productId=product && product.id != null ? String(product.id) : '';
+                const productName=product && product.name != null ? String(product.name) : '';
+                const rawStock=product && product.stock != null ? product.stock : 0;
+                const quantity=anasPurchaseToQtyUnits(rawStock);
+                const reject=(reason) => {
+                    invalidRecords++;
+                    invalidItems.push({productId,productName,stock:rawStock,reason});
+                };
+                if (!Number.isSafeInteger(quantity)) { reject('INVALID_STOCK_QUANTITY'); continue; }
+                if (quantity<0) { reject('NEGATIVE_STOCK_QUANTITY'); continue; }
+                if (quantity===0) { validRecords++; continue; }
                 const unitCost=anasPurchaseToCents(product && product.buyPrice);
-                if (!Number.isSafeInteger(unitCost) || unitCost<0) { invalidRecords++; continue; }
-                const line=anasPurchaseStockValueCents(units,unitCost);
-                if (!Number.isSafeInteger(line) || line<0) { invalidRecords++; continue; }
+                if (!Number.isSafeInteger(unitCost) || unitCost<0) { reject('INVALID_UNIT_COST'); continue; }
+                const line=anasPurchaseStockValueCents(quantity,unitCost);
+                if (!Number.isSafeInteger(line) || line<0) { reject('INVALID_STOCK_VALUE'); continue; }
                 const next=total+BigInt(line);
-                if (next>BigInt(Number.MAX_SAFE_INTEGER)) { invalidRecords++; continue; }
+                if (next>BigInt(Number.MAX_SAFE_INTEGER)) { reject('STOCK_VALUE_OVERFLOW'); continue; }
                 total=next; validRecords++;
             }
-            return {totalCentimes:Number(total),validRecords,invalidRecords};
+            return {totalCentimes:Number(total),validRecords,invalidRecords,invalidItems,complete:invalidRecords===0};
         }
 
         function anasPurchaseLineTotalForRecordCents(record) {
