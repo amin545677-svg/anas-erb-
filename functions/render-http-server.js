@@ -125,7 +125,7 @@ function createRenderServer({
       if (decodedAppCheck.appId !== expectedAppId) {
         return json(res, 403, { ok: false, error: 'app_check_app_mismatch' }, cors);
       }
-      if (!/^application\\/json(?:;|$)/i.test(String(req.headers['content-type'] || ''))) {
+      if (String(req.headers['content-type'] || '').split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
         return json(res, 415, { ok: false, error: 'application_json_required' }, cors);
       }
       const data = await readJson(req, maxBodyBytes);
