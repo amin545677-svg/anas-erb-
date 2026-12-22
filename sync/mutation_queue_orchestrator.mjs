@@ -27,6 +27,7 @@ const uniqueByOpId = items => {
   });
 };
 const statusOf = response => response?.status ?? response?.httpStatus ?? 200;
+const hasCommittedRevision = value => typeof value === "string" && value.trim().length > 0;
 const isConflict = error => statusOf(error) === 409 || error?.status === 409 || error?.httpStatus === 409;
 const SERVER_OWNED_MUTATION_TYPES = new Set([
   "SALE_RETURN",
@@ -169,6 +170,11 @@ export function createMutationQueueOrchestrator({
       if (statusOf(response) < 200 || statusOf(response) >= 300) {
         return { status: "failed", httpStatus: statusOf(response), retained: capturedIds.size };
       }
+      // A 2xx without the new Firestore updateTime is not a durable sync acknowledgement.
+      // Keep the local outbox intact until the next verified read.
+      if (!hasCommittedRevision(response?.revision)) {
+        return { status: "invalid-cloud-ack", reason: "MISSING_OR_INVALID_REVISION", retained: capturedIds.size };
+      }
       const current = readJson(storage, MUTATION_KEYS.pending, []);
       writeJson(storage, MUTATION_KEYS.pending, current.filter(item => !capturedIds.has(item?.opId)));
       if (response?.revision != null) writeJson(storage, MUTATION_KEYS.revision, response.revision);
@@ -289,6 +295,12 @@ export function createMutationQueueOrchestrator({
         }
         if (statusOf(response) < 200 || statusOf(response) >= 300) {
           throw Object.assign(new Error(`Cloud push failed with HTTP ${statusOf(response)}`), { status: statusOf(response) });
+        }
+
+        // Do not retire the local journal or commit quarantine without the server revision.
+        // A lost or malformed acknowledgement is ambiguous and must remain recoverable.
+        if (!hasCommittedRevision(response?.revision)) {
+          throw Object.assign(new Error("Cloud accepted snapshot without a valid revision acknowledgement"), { code: "INVALID_CLOUD_ACK" });
         }
 
         const currentPending = readJson(storage, MUTATION_KEYS.pending, []);

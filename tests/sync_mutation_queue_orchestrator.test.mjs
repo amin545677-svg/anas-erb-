@@ -213,3 +213,49 @@ test("409 rollback preserves operations queued while the cloud request is in fli
     "newly queued offline work must survive conflict rollback");
   assert.equal(storage.getItem(MUTATION_KEYS.rescue), null, "completed rollback must clear the rescue marker");
 });
+
+
+test("pushCurrent retains pending operations when a 2xx response omits the committed revision", async () => {
+  const pending = [{ opId: "ack-missing-push", type: "DEBT_COLLECTION", status: "PENDING", payload: {} }];
+  const storage = new MemoryStorage({
+    [MUTATION_KEYS.appData]: json({ customers: [], cashMovements: [], appliedOpIds: [] }),
+    [MUTATION_KEYS.pending]: json(pending),
+    [MUTATION_KEYS.revision]: json("rev-before")
+  });
+  const orchestrator = createMutationQueueOrchestrator({
+    storage,
+    pullCloud: async () => { throw new Error("pushCurrent must not pull"); },
+    pushCloud: async () => ({ status: 200, saved: true })
+  });
+  const result = await orchestrator.pushCurrent();
+  assert.equal(result.status, "invalid-cloud-ack");
+  assert.equal(result.reason, "MISSING_OR_INVALID_REVISION");
+  assert.deepEqual(read(storage, MUTATION_KEYS.pending), pending);
+  assert.equal(read(storage, MUTATION_KEYS.revision, null), "rev-before");
+});
+
+
+test("reconciliation rolls back local retirement when a 2xx response omits the committed revision", async () => {
+  const appData = { customers: [{ id: "c1", debt: 100 }], cashMovements: [], appliedOpIds: [] };
+  const pending = [{ opId: "ack-missing-reconcile", type: "DEBT_COLLECTION", status: "PENDING", payload: {} }];
+  const storage = new MemoryStorage({
+    [MUTATION_KEYS.appData]: json(appData),
+    [MUTATION_KEYS.pending]: json(pending),
+    [MUTATION_KEYS.revision]: json("rev-before"),
+    [MUTATION_KEYS.quarantined]: json([])
+  });
+  const orchestrator = createMutationQueueOrchestrator({
+    storage,
+    pullCloud: async () => ({ data: structuredClone(appData), revision: "rev-cloud" }),
+    pushCloud: async () => ({ status: 200, saved: true }),
+    reconcile: snapshot => ({ snapshot: structuredClone(snapshot), review: [], appliedNow: [] })
+  });
+  const result = await orchestrator.reconcileAndSync();
+  assert.equal(result.status, "failed");
+  assert.match(result.error, /valid revision acknowledgement/);
+  assert.deepEqual(read(storage, MUTATION_KEYS.appData), appData);
+  assert.deepEqual(read(storage, MUTATION_KEYS.pending), pending);
+  assert.equal(read(storage, MUTATION_KEYS.revision, null), "rev-before");
+  assert.deepEqual(read(storage, MUTATION_KEYS.quarantined), []);
+  assert.equal(storage.getItem(MUTATION_KEYS.rescue), null);
+});
