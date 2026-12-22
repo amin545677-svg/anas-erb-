@@ -1,5 +1,5 @@
-const APP_VERSION = 'r46';
-const CACHE = 'anas-erp-v54-25-r46';
+const APP_VERSION = 'r47';
+const CACHE = 'anas-erp-v54-25-r47';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './icons/icon.svg',
   './anas-erp-ui-safe-enhancements.css',
