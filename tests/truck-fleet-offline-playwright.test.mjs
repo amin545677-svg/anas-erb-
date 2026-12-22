@@ -186,7 +186,14 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
      contentType:"application/json",body:JSON.stringify(body)});
     return;
    }
-      if(url.hostname==="anas-erp-firebase-snapshot-staging.amin545677.workers.dev"&&url.pathname==="/snapshot"){
+      if(url.hostname==="anas-erp-firebase-snapshot-staging.amin545677.workers.dev"&&url.pathname==="/health"&&(request.method()==="GET"||request.method()==="OPTIONS")){
+    const origin=request.headers().origin||"*";
+    const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":request.headers()["access-control-request-headers"]||"Authorization, Content-Type, Accept","Access-Control-Max-Age":"86400","Vary":"Origin"};
+    if(request.method()==="OPTIONS"){await route.fulfill({status:204,headers});return;}
+    await route.fulfill({status:200,headers:{...headers,"Content-Type":"application/json; charset=utf-8"},body:JSON.stringify({ok:true,service:"anas-erp-firebase-snapshot-staging",projectId:"anas-erp-staging-a25e1",configured:true})});
+    return;
+   }
+   if(url.hostname==="anas-erp-firebase-snapshot-staging.amin545677.workers.dev"&&url.pathname==="/snapshot"){
     await route.fallback();
     return;
    }
@@ -253,7 +260,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
    console.error("[truck-offline] build identity diagnostics:",JSON.stringify(identityDiagnostics));
    throw error;
   }
-  assert.equal(await page.locator('#anas-status-version-badge').innerText(),'SW: r45 | Build SHA: d3adb33');
+  assert.equal(await page.locator('#anas-status-version-badge').innerText(),'SW: r46 | Build SHA: d3adb33');
   const runtimeReady=()=>window.ANASResilientStorage?.ready()===true&&window.ANASMutationSync?.status==="installed"&&document.getElementById("anasFleetEnginePanel");
   try{
    await page.waitForFunction(runtimeReady,null,{timeout:30000});
