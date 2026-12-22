@@ -403,68 +403,10 @@
     return '\uFEFF'+[headers,...rows].map(row=>row.map(cell).join(',')).join('\r\n');
   }
   g.anasBuildReportExportCsv=buildReportExportCsv;
-  function installReportExportActions(content,title,headers,rows,fileName){
-    const doc=g.document;if(!content||!doc||typeof doc.createElement!=='function')return false;
-    const safeTitle=String(title||'تقرير ANAS ERP').slice(0,120);
-    const safeRows=Array.isArray(rows)?rows:[];
-    const actions=doc.createElement('div');actions.className='anas-report-actions';
-    const makeAction=(label,aria)=>{const button=doc.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-label',aria);actions.appendChild(button);return button;};
-    const csv=makeAction('تصدير CSV','تصدير التقرير بصيغة CSV');
-    const excel=makeAction('تصدير Excel','تصدير التقرير بصيغة Excel XLSX');
-    const pdf=makeAction('حفظ PDF','حفظ التقرير بصيغة PDF عبر نافذة الطباعة');
-    const print=makeAction('طباعة','طباعة التقرير مباشرة');
-    content.appendChild(actions);
-    const download=(blob,name)=>{
-      if(typeof g.Blob!=='function'||!g.URL||typeof g.URL.createObjectURL!=='function')throw new Error('تنزيل الملفات غير مدعوم في هذا المتصفح.');
-      const url=g.URL.createObjectURL(blob),link=doc.createElement('a');link.href=url;link.download=name;link.style.display='none';doc.body.appendChild(link);link.click();link.remove();
-      const revoke=()=>g.URL.revokeObjectURL(url);if(typeof g.setTimeout==='function')g.setTimeout(revoke,1000);else revoke();
-    };
-    csv.addEventListener('click',()=>{
-      try{download(new g.Blob([buildReportExportCsv(headers,safeRows)],{type:'text/csv;charset=utf-8'}),fileName||'anas-report.csv');}
-      catch(error){if(typeof g.alert==='function')g.alert('تعذر تصدير CSV: '+String(error&&error.message||error));}
-    });
-    excel.addEventListener('click',async()=>{
-      try{
-        if(safeRows.length>10000||!Array.isArray(headers)||headers.length>60)throw new Error('حجم التقرير يتجاوز حدود تصدير Excel الآمنة (10,000 صف و60 عموداً).');
-        const loader=g.anasLoadSheetJs;
-        const xlsx= g.XLSX && g.XLSX.utils ? g.XLSX : (typeof loader==='function'?await loader():null);
-        if(!xlsx||!xlsx.utils||typeof xlsx.write!=='function')throw new Error('مكتبة Excel المحلية غير متاحة؛ لا يوجد تحميل من CDN.');
-        const safeCell=value=>{
-          if(value==null)return '';
-          if(typeof value==='number'&&Number.isFinite(value))return value;
-          if(typeof value==='boolean')return value;
-          const text=String(value).slice(0,4000);
-          return /^[\s\u0000-\u001f]*[=+@-]/.test(text)?("'"+text):text;
-        };
-        const matrix=[headers.map(safeCell),...safeRows.map(row=>headers.map((_,index)=>safeCell(Array.isArray(row)?row[index]:'')))];
-        const sheet=xlsx.utils.aoa_to_sheet(matrix);
-        sheet['!autofilter']={ref:xlsx.utils.encode_range({s:{r:0,c:0},e:{r:matrix.length-1,c:Math.max(0,headers.length-1)}})};
-        sheet['!cols']=headers.map((header,index)=>({wch:Math.min(34,Math.max(12,String(header||'').length+4))}));
-        const workbook=xlsx.utils.book_new();xlsx.utils.book_append_sheet(workbook,sheet,'التقرير');
-        const range=typeof g.getReportRange==='function'?g.getReportRange():{};
-        const info=xlsx.utils.aoa_to_sheet([['ANAS ERP — معلومات التقرير'],['التقرير',safeTitle],['الفترة',reportPeriodCaption(range)],['تاريخ الإنشاء',new Date().toISOString()],['عدد السجلات',safeRows.length],['العملة','DZD']]);
-        xlsx.utils.book_append_sheet(workbook,info,'معلومات التقرير');
-        const bytes=xlsx.write(workbook,{bookType:'xlsx',type:'array',compression:true});
-        const base=String(fileName||'anas-report').replace(/\.[^.]+$/,'').replace(/[\\\\/:*?"<>|]+/g,'_').slice(0,80)||'anas-report';
-        download(new g.Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),base+'.xlsx');
-      }catch(error){if(typeof g.alert==='function')g.alert('تعذر تصدير Excel: '+String(error&&error.message||error));}
-    });
-    const openPrint=(asPdf)=>{
-      if(typeof g.open!=='function')throw new Error('نافذة الطباعة غير متاحة.');
-      const popup=g.open('','_blank');if(!popup||!popup.document)throw new Error('حظر المتصفح نافذة التقرير. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.');
-      const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-      const range=typeof g.getReportRange==='function'?g.getReportRange():{};
-      const period=reportPeriodCaption(range);
-      const table='<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
-        safeRows.map(row=>'<tr>'+headers.map((_,index)=>'<td>'+esc(Array.isArray(row)?row[index]:'')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
-      const store=g.AppData&&g.AppData.storeConfig||{};
-      const generated=new Date().toLocaleString('fr-DZ');
-      popup.document.open();popup.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(safeTitle)+'</title><style>@page{size:A4 landscape;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,Tahoma,sans-serif;padding:0;color:#111;font-size:10pt}header{border-bottom:2px solid #1e3a6d;padding-bottom:10px;margin-bottom:14px}h1{font-size:18pt;margin:0 0 8px;color:#1e3a6d}.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#444;font-size:9pt}table{width:100%;border-collapse:collapse;table-layout:auto}thead{display:table-header-group}tr{break-inside:avoid}th,td{border:1px solid #9ca3af;padding:6px;text-align:right;vertical-align:top;overflow-wrap:anywhere}th{background:#e8edf5;color:#111;font-weight:700}tbody tr:nth-child(even){background:#f8fafc}footer{margin-top:14px;border-top:1px solid #aaa;padding-top:7px;font-size:8pt;color:#555}@media screen{body{padding:18px} .hint{background:#fff7df;border:1px solid #d6a12a;padding:9px;margin-bottom:12px}}@media print{.hint{display:none}}</style></head><body><div class="hint">'+(asPdf?'اختر «حفظ كملف PDF / Save as PDF» من وجهة الطباعة لحفظ نسخة PDF.':'اختر الطابعة المطلوبة من نافذة الطباعة.')+'</div><header><h1>'+esc(safeTitle)+'</h1><div class="meta"><span>'+esc(store.name||'ANAS ERP')+'</span><span>'+esc(period)+'</span><span>تاريخ الإنشاء: '+esc(generated)+'</span><span>عدد السجلات: '+safeRows.length+'</span></div></header>'+table+'<footer>ANAS ERP — تقرير مولّد من البيانات المعروضة ضمن نطاق الصلاحيات المحدد.</footer></body></html>');popup.document.close();
-      if(typeof popup.focus==='function')popup.focus();if(typeof popup.print==='function')popup.print();
-    };
-    pdf.addEventListener('click',()=>{try{openPrint(true);}catch(error){if(typeof g.alert==='function')g.alert('تعذر إنشاء PDF: '+String(error&&error.message||error));}});
-    print.addEventListener('click',()=>{try{openPrint(false);}catch(error){if(typeof g.alert==='function')g.alert('تعذرت الطباعة: '+String(error&&error.message||error));}});
-    return true;
+  function installReportExportActions(content){
+    // CSV, XLSX, PDF and print actions are centralized in the report modal toolbar.
+    // Keep compatibility for specialized renderers without injecting duplicate controls.
+    return !!content;
   }
   function reportPeriodCaption(range){
     const from=reportDayKey(range&&range.from),to=reportDayKey(range&&range.to);

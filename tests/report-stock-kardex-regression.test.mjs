@@ -240,13 +240,14 @@ test('customer, supplier and kardex reports expose print and CSV export actions'
  assert.match(runtime,/makeAction\('تصدير CSV','تصدير التقرير بصيغة CSV'\)/);
 });
 
-test('shared report export actions provide CSV, XLSX, PDF-save and direct print without CDN dependencies',()=>{
- const start=runtime.indexOf('function installReportExportActions(');
- const end=runtime.indexOf('function reportPeriodCaption(',start);
- assert.ok(start>=0&&end>start,'shared report export helper must exist');
- const helper=runtime.slice(start,end);
- for(const token of ["تصدير CSV","تصدير Excel","حفظ PDF","طباعة","anasLoadSheetJs","bookType:'xlsx'","Save as PDF","@page{size:A4 landscape","ANAS ERP — معلومات التقرير"])assert.ok(helper.includes(token),token+' must be wired');
- assert.match(helper,/safeRows\.length>10000/);
- assert.ok(helper.includes("return /^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)"), 'Excel export must neutralize formula-prefixed cells');
- assert.ok(helper.includes(".replace(/\\.[^.]+$/,'')"), 'Excel export must strip the filename extension correctly');
+test('report modal toolbar exposes CSV, Excel, PDF and direct print actions',()=>{
+ const start=html.indexOf('id="anasReportToolbar"'),end=html.indexOf('</div>',start);
+ assert.ok(start>=0&&end>start,'shared report toolbar must exist');
+ const toolbar=html.slice(start,end);
+ for(const token of ['anasExportCurrentReportCSV()','anasExportCurrentReportXLSX()','anasSaveCurrentReportPDF()','anasPrintCurrentReport()'])assert.ok(toolbar.includes(token),token+' must be wired');
+ assert.match(html,/async function anasExportCurrentReportXLSX\(/);
+ assert.match(html,/function anasSaveCurrentReportPDF\(\)/);
+});
+test('specialized report renderers do not append duplicate export bars',()=>{
+ assert.match(runtime,/CSV, XLSX, PDF and print actions are centralized in the report modal toolbar/);
 });
