@@ -299,6 +299,8 @@ test("fleet stock and mirrored audit rows use one durable writer and retain roll
  assert.match(persist,/const before=structuredClone\(d\);[\s\S]*?mirror\(d,s\);[\s\S]*?W\.saveDBDurably\(\)!==true[\s\S]*?restoreFleetAppData\(d,before\)/);
  assert.doesNotMatch(persist,/W\.saveDB\s*\(/,"saveDB also starts an IndexedDB write; do not pair it with saveDBDurably");
  assert.equal((persist.match(/W\.saveDBDurably\s*\(/g)||[]).length,1,"one fleet operation must enqueue exactly one durable snapshot write");
+ assert.doesNotMatch(source,/W\.saveDB\s*\(\s*\)/,"fleet flows must not pair the asynchronous saveDB mirror with saveDBDurably");
+ assert.match(source,/name==="pos"[\s\S]{0,260}W\.saveDBDurably\(\)!==true/,"selecting the truck POS warehouse must use one durable save");
 });
 
 test("fleet debt collection rebases when cloud and local debt use equivalent numeric representations", () => {
