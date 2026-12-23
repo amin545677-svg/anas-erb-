@@ -241,3 +241,21 @@ test('5. Draft, pending, unconfirmed and explicitly unposted invoices never infl
  assert.equal(row.periodDebitCents,2000n);
  assert.equal(row.closingBalanceCents,2000n);
 });
+
+
+test('Customer reconciliation exposes source IDs and explicit reasons for rejected financial rows',()=>{
+ const rows=reconciliationRows({
+  customers:[{id:'DIAG-C1',name:'عميل تشخيص'}],invoices:[],returns:[],
+  clientMovements:[
+   {id:'BAD-AMOUNT-1',clientId:'DIAG-C1',type:'receipt',direction:'credit',amount:'not-money',date:'2026-02-04'},
+   {id:'MISSING-DATE-1',clientId:'DIAG-C1',type:'receipt',direction:'credit',amount:5}
+  ]
+ });
+ const row=rows.find(item=>item.customerId==='DIAG-C1');
+ assert.equal(row.invalidRows,1);
+ assert.equal(row.missingDateRows,1);
+ assert.deepEqual(rows.rejectedRecords.map(item=>[item.recordId,item.reasonCode]).sort(),[
+  ['BAD-AMOUNT-1','INVALID_MOVEMENT_AMOUNT'],['MISSING-DATE-1','MISSING_MOVEMENT_DATE']
+ ]);
+ assert.equal(row.rejectedRecords.length,2);
+});

@@ -177,6 +177,13 @@
     movements.forEach(row=>{if(row&&row.clientId!=null)ids.add(String(row.clientId));});
     invoices.forEach(row=>{const id=invoiceClientId(row);if(id)ids.add(id);});
     const totals=new Map(),ensure=id=>{if(!totals.has(id))totals.set(id,{opening:0n,debit:0n,credit:0n,invalid:0,missingDate:0});return totals.get(id);};
+    const rejectedRecords=[];
+    const rejectRecord=(clientId,sourceCollection,record,reasonCode,reason,kind='invalid')=>{
+      const customerId=clientId==null?'':String(clientId);
+      if(customerId){const target=ensure(customerId);if(kind==='missing_date')target.missingDate++;else target.invalid++;}
+      rejectedRecords.push({customerId,sourceCollection,recordId:String(record&&(record.id??record.movementId??record.allocationId??record.returnId)??''),
+        referenceId:String(record&&(record.referenceId??record.invoiceId??record.refId)??''),reasonCode,reason});
+    };
     const invoiceDebitIds=new Set();
     // A V42 opening_balance is the aggregate receivable snapshot used when a
     // legacy customer is first migrated. Legacy invoices without invoice_debit
@@ -225,7 +232,11 @@
         !sourceId||!sourceCash||sourceCash.type!=='add'||
         String(sourceCash.referenceType||'')!=='sales_invoice'||String(sourceCash.referenceId||'')!==ref||
         amount===null||amount<=0n||sourceAmount===null||sourceAmount!==amount){
-        ensure(clientId).invalid++;continue;
+        const reasonCode=!invoice?'INVOICE_NOT_FOUND':cancelled(invoice)?'INVOICE_NOT_POSTED':invoiceClientId(invoice)!==clientId?'CLIENT_MISMATCH':
+          !sourceId?'SOURCE_MOVEMENT_ID_MISSING':!sourceCash?'SOURCE_CASH_MOVEMENT_NOT_FOUND':sourceCash.type!=='add'?'SOURCE_CASH_NOT_RECEIPT':
+          String(sourceCash.referenceType||'')!=='sales_invoice'||String(sourceCash.referenceId||'')!==ref?'SOURCE_CASH_REFERENCE_MISMATCH':
+          amount===null?'INVALID_ALLOCATION_AMOUNT':amount<=0n?'NON_POSITIVE_ALLOCATION_AMOUNT':sourceAmount===null?'INVALID_SOURCE_AMOUNT':'ALLOCATION_AMOUNT_MISMATCH';
+        rejectRecord(clientId,'settlementAllocations',allocation,reasonCode,'تخصيص التسديد لا يطابق الفاتورة أو حركة القبض أو المبلغ.');continue;
       }
       const key=String(allocation.allocationId??'')||
         [sourceId,ref,String(allocation.amountCentimes??allocation.amount_cents??allocation.amount??'')].join('|');
@@ -238,7 +249,10 @@
     for(const [ref,entry] of saleAllocationsByInvoice){
       const invoice=invoiceById.get(ref),total=invoiceTotalCentsOf(invoice),paid=invoicePaidCentsOf(invoice);
       if(!invoice||total===null||total<=0n||paid===null||entry.totalCents!==paid||entry.totalCents>total){
-        ensure(entry.clientId).invalid++;entry.valid=false;continue;
+        const reasonCode=!invoice?'INVOICE_NOT_FOUND':total===null?'INVALID_INVOICE_TOTAL':total<=0n?'NON_POSITIVE_INVOICE_TOTAL':
+          paid===null?'INVALID_INVOICE_PAID_AMOUNT':entry.totalCents>total?'ALLOCATIONS_EXCEED_INVOICE_TOTAL':'ALLOCATION_TOTAL_DOES_NOT_MATCH_PAID';
+        rejectRecord(entry.clientId,'settlementAllocations',entry.rows[0]?.allocation||{invoiceId:ref},reasonCode,'مجموع تخصيصات التسديد لا يطابق المدفوع الموثق في الفاتورة.');
+        entry.valid=false;continue;
       }
       entry.valid=true;
     }
@@ -267,12 +281,12 @@
         const saleInfo=saleAllocationsByInvoice.get(ref);
         if(saleInfo&&saleInfo.valid){
           const gross=invoiceTotalCentsOf(invoiceById.get(ref));
-          if(gross===null||gross<=0n){target.invalid++;continue;}
+          if(gross===null||gross<=0n){rejectRecord(id,'invoices',linkedInvoice||{id:ref},gross===null?'INVALID_INVOICE_TOTAL':'NON_POSITIVE_INVOICE_TOTAL','إجمالي الفاتورة المرتبطة غير صالح.');continue;}
           amount=gross;
         }
       }
-      if(amount===null){target.invalid++;continue;}
-      const day=dayOf(movement);if(!day&&(from||to)){target.missingDate++;continue;}
+      if(amount===null){rejectRecord(id,'clientMovements',movement,'INVALID_MOVEMENT_AMOUNT','مبلغ حركة دفتر العميل غير صالح.');continue;}
+      const day=dayOf(movement);if(!day&&(from||to)){rejectRecord(id,'clientMovements',movement,'MISSING_MOVEMENT_DATE','تاريخ حركة دفتر العميل مفقود أو غير صالح.','missing_date');continue;}
       if(from&&day&&day<from){target.opening+=amount;continue;}
       if(inRange(movement)){if(amount>0n)target.debit+=amount;else if(amount<0n)target.credit+=-amount;}
     }
@@ -288,7 +302,7 @@
         if(alreadyInClientLedger)continue;
         const dateRecord={date:row.sourceCash.date,createdAt:row.allocation.createdAt};
         const day=dayOf(dateRecord);
-        if(!day&&(from||to)){target.missingDate++;continue;}
+        if(!day&&(from||to)){rejectRecord(entry.clientId,'settlementAllocations',row.allocation,'MISSING_SOURCE_CASH_DATE','تاريخ حركة القبض المرتبطة بالتخصيص مفقود أو غير صالح.','missing_date');continue;}
         if(from&&day&&day<from){target.opening-=row.amount;continue;}
         if(inRange(dateRecord))target.credit+=row.amount;
       }
@@ -365,7 +379,8 @@
       if(!id||!ref||invoiceDebitIds.has(ref)||openingBalanceCustomerIds.has(id))continue;
       const invoiceTotalCents=invoiceTotalCentsOf(invoice);
       const invoicePaidCents=invoicePaidCentsOf(invoice);
-      if(invoiceTotalCents===null||invoiceTotalCents<=0n)continue;
+      if(invoiceTotalCents===null||invoiceTotalCents<=0n){rejectRecord(id,'invoices',invoice,invoiceTotalCents===null?'INVALID_INVOICE_TOTAL':'NON_POSITIVE_INVOICE_TOTAL','إجمالي الفاتورة القديمة غير صالح للمصادقة.');continue;}
+      if(invoicePaidCents===null){rejectRecord(id,'invoices',invoice,'INVALID_INVOICE_PAID_AMOUNT','مبلغ المدفوع في الفاتورة غير صالح للمصادقة.');continue;}
       const paid=invoicePaidCents!==null&&invoicePaidCents>0n?invoicePaidCents:0n;
       const linkedMovementCreditsCents=linkedCreditsForInvoice(invoice,id);
       // Verified immediate sale allocations are gross-invoice credits. Legacy invoices
@@ -380,7 +395,7 @@
         invoiceTotalCents:invoiceTotalCents-initialPaidCents;
       if(originalReceivableCents<=0n)continue;
       const target=ensure(id),day=dayOf(invoice);
-      if(!day&&(from||to)){target.missingDate++;continue;}
+      if(!day&&(from||to)){rejectRecord(id,'invoices',invoice,'MISSING_INVOICE_DATE','تاريخ الفاتورة مفقود أو غير صالح ضمن الفترة.','missing_date');continue;}
       if(from&&day&&day<from){target.opening+=originalReceivableCents;continue;}
       if(inRange(invoice))target.debit+=originalReceivableCents;
     }
@@ -388,15 +403,18 @@
       const abs=cents<0n?-cents:cents;
       return(cents<0n?'−':'')+(abs/100n).toLocaleString('fr-DZ')+','+(abs%100n).toString().padStart(2,'0')+' د.ج';
     };
-    return[...ids].sort((a,b)=>a.localeCompare(b)).map(id=>{
+    const rows=[...ids].sort((a,b)=>a.localeCompare(b)).map(id=>{
       const customer=customerById.get(id),target=ensure(id);
       const name=String(customer&&customer.name||movements.find(m=>String(m.clientId)===id)?.clientName||'عميل غير مسمى');
       const closing=target.opening+target.debit-target.credit;
       return{customerId:id,openingBalanceCents:target.opening,periodDebitCents:target.debit,periodCreditCents:target.credit,
         closingBalanceCents:closing,invalidRows:target.invalid,missingDateRows:target.missingDate,
+        rejectedRecords:rejectedRecords.filter(record=>record.customerId===id),
         cells:[name,String(customer&&(customer.phone||customer.mobile)||id),format(target.opening),format(target.debit),
           format(target.credit),format(closing),'بانتظار المطابقة — توقيع/ختم العميل: __________________']};
     });
+    rows.rejectedRecords=rejectedRecords;
+    return rows;
   }
   function buildReportExportCsv(headers,rows){
     const cell=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
@@ -439,8 +457,11 @@
       '</tr></thead><tbody>'+body+'</tbody></table></div>'+
       '<p class="anas-report-integrity-note">الحساب بالسنتيم باستخدام BigInt. لا تُدرج المرتجعات إلا إذا كانت POSTED ومرتبطة بحركة دفتر العميل. الإجماليات في هذا الملخص محسوبة من صفوف التقرير نفسها.</p></div>';
     const invalid=rows.reduce((sum,row)=>sum+row.invalidRows+row.missingDateRows,0);
+    const rejected=Array.isArray(rows.rejectedRecords)?rows.rejectedRecords:[];
     if(invalid&&typeof content.insertAdjacentHTML==='function')content.insertAdjacentHTML('afterbegin',
-      '<p class="anas-report-integrity-warning">سجلات مستبعدة للمراجعة: '+invalid+' (مبالغ غير صالحة أو تواريخ غير متاحة ضمن الفترة).</p>');
+      '<div class="anas-report-integrity-warning"><p>سجلات مستبعدة للمراجعة: '+invalid+' (تفاصيل المصدر والمعرف والسبب أدناه).</p><ul>'+rejected.map(record=>
+        '<li>'+escape(record.sourceCollection)+' — '+escape(record.recordId||'بلا معرّف')+' — '+escape(record.referenceId||'بلا مرجع')+' — '+escape(record.reasonCode)+': '+escape(record.reason)+'</li>').join('')+
+      '</ul></div>');
     installReportExportActions(content,title,headers,rows.map(row=>row.cells),'customer-reconciliation-report.csv');
     modal.classList.add('active');
     const search=g.document.getElementById('anasReportSearch');if(search)search.value='';
