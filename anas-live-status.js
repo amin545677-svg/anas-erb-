@@ -29,6 +29,7 @@
   let durableWriteFailed = false;
   let durableWritesInFlight = 0;
   let appDataMutationSeq = 0;
+  let latestDurableWriteSeq = 0;
   let durableRetryScheduled = false;
   function markAppDataMutated() {
     appDataMutationSeq += 1;
@@ -112,7 +113,9 @@
   function syncLiveDurabilityStatusBar() {
     if (!bar()) return false;
     if (durableWritesInFlight > 0) {
-      durability('saving', '… جارٍ الحفظ'); return false;
+      durability('saving', appDataMutationSeq > latestDurableWriteSeq
+        ? '… جارٍ حفظ التعديلات الأحدث' : '… جارٍ الحفظ');
+      return false;
     }
     if (durableWriteFailed) {
       durability('error', '⚠ فشل الحفظ المحلي'); return false;
@@ -140,6 +143,7 @@
     const original = g.saveDBDurably;
     const wrapped = async function () {
       const writeSeq = appDataMutationSeq;
+      latestDurableWriteSeq = writeSeq;
       beginDurableWrite();
       try {
         const result = await original.apply(this, arguments);
