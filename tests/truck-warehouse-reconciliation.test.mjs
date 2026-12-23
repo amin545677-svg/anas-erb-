@@ -80,5 +80,9 @@ test('V42 metadata compatibility wrapper does not treat non-durable saveDB as a 
  assert.match(hook,/normalizeCommittedInvoiceMetadata\(\)/);
  assert.match(hook,/normalizeCommittedCashMovementMetadata\(\)/);
  assert.match(hook,/original\.apply\(this,arguments\)/);
- assert.doesNotMatch(hook,/beginDurableWrite\(|finishDurableWrite\(/);
+ assert.match(hook,/pendingSaveDBAckTokens/);
+ assert.match(hook,/token\.promise/);
+ assert.match(hook,/if\(!token\.joined\)/);
+ const synchronousPart=hook.slice(0,hook.indexOf('if(token.promise)'));
+ assert.doesNotMatch(synchronousPart,/beginDurableWrite\(|finishDurableWrite\(/);
 });

@@ -256,12 +256,13 @@ test('report range hook restores invoices on an inclusive last-seven-days bounda
   assert.equal(h.window.reportItemInRange({ id: 'INV-TODAY', date: '2026-11-24T11:30:00' }), true);
 });
 
-test('durability badge fails closed after a failed persistent write and turns green only after a confirmed commit', () => {
+test('durability badge fails closed after a failed persistent write and turns green only after a confirmed commit', async () => {
   const snapshot = { value: { revision: 1 } };
   const appData = { revision: 1 };
   const h = harness(snapshot, appData);
   let writer = () => { throw new Error('disk quota exceeded'); };
-  h.window.saveDB = () => writer();
+  h.window.ANASResilientStorage.setSync = () => writer();
+  h.window.saveDB = () => h.window.ANASResilientStorage.setSync('appData', JSON.stringify(appData));
   h.window.ANASMutationSync = { status: 'installed' };
   assert.throws(() => h.window.saveDB(), /disk quota exceeded/);
   assert.equal(h.bar.dataset.durabilityState, 'error');
@@ -273,6 +274,7 @@ test('durability badge fails closed after a failed persistent write and turns gr
   assert.equal(h.bar.dataset.durabilityState, 'error');
   writer = () => { snapshot.value = { revision: 2 }; appData.revision = 2; return true; };
   assert.equal(h.window.saveDB(), true);
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.bar.dataset.durabilityState, 'committed');
   assert.equal(h.durabilityBadge.textContent, '✓ محفوظ بأمان');
 });
@@ -314,7 +316,7 @@ test('sales and profit report handlers normalize slash and day-first invoice dat
 });
 
 
-test('offline POS, unshift debt collection, product and customer saves preserve cash ledger identity and reject financial mutations', () => {
+test('offline POS, unshift debt collection, product and customer saves preserve cash ledger identity and reject financial mutations', async () => {
   const committed = {
     invoices: [{ id: 'INV-BASE', total: 2000, paid: 2000, syncOpId: 'invoice-op', syncCreatedAt: '2026-11-24T10:00:00.000Z' }],
     cashMovements: [
@@ -331,26 +333,32 @@ test('offline POS, unshift debt collection, product and customer saves preserve 
   h.window.ANASMutationQueue = { keys: { appData: 'appData' } };
   let persisted = structuredClone(committed);
   h.window.ANASResilientStorage.getItem = key => key === 'appData' ? persisted : null;
-  h.window.saveDB = () => {
+  h.window.ANASResilientStorage.setSync = () => {
     persisted = structuredClone(appData);
     snapshot.value = structuredClone(appData);
     return true;
   };
+  h.window.saveDB = () => h.window.ANASResilientStorage.setSync('appData', JSON.stringify(appData));
   h.window.ANASMutationSync = { status: 'installed' };
   h.window.dispatchEvent({ type: 'anas:storage-hydrated' });
   const cashBase = () => appData.cashMovements.find(row => row.id === 'CASH-BASE');
   const saleRow = () => appData.cashMovements.find(row => row.id === 'SALE-CASH-INV-TEST');
-  const save = mutate => { mutate(); assert.equal(h.window.saveDB(), true); assert.equal(h.durabilityBadge.textContent, '✓ محفوظ بأمان'); };
-  save(() => appData.invoices.push({ id: 'INV-POS-NEW', total: 2000, paid: 2000 }));
-  save(() => appData.products.push({ id: 'P-NEW', name: 'شاي قرية', stock: 1 }));
-  save(() => appData.cashMovements.push({ id: 'CASH-NEW', amount: 2000, type: 'add', currency: 'DZD', date: '2026-11-24T10:02:00.000Z' }));
-  save(() => appData.cashMovements.unshift({ id: 'DEBT-RECEIPT-NEW', amount: 2000, type: 'add', currency: 'DZD', date: '2026-11-24', description: 'Debt collection' }));
+  const save = async mutate => {
+    mutate();
+    assert.equal(h.window.saveDB(), true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(h.durabilityBadge.textContent, '✓ محفوظ بأمان');
+  };
+  await save(() => appData.invoices.push({ id: 'INV-POS-NEW', total: 2000, paid: 2000 }));
+  await save(() => appData.products.push({ id: 'P-NEW', name: 'شاي قرية', stock: 1 }));
+  await save(() => appData.cashMovements.push({ id: 'CASH-NEW', amount: 2000, type: 'add', currency: 'DZD', date: '2026-11-24T10:02:00.000Z' }));
+  await save(() => appData.cashMovements.unshift({ id: 'DEBT-RECEIPT-NEW', amount: 2000, type: 'add', currency: 'DZD', date: '2026-11-24', description: 'Debt collection' }));
   assert.equal(appData.cashMovements[1].id, 'SALE-CASH-INV-TEST', 'the committed sale row may shift from index 0 to index 1 after unshift');
   assert.equal(saleRow().description, 'POS sale');
-  save(() => appData.customers.push({ id: 'C-NEW', name: 'محمد دربا', city: 'النعامة' }));
+  await save(() => appData.customers.push({ id: 'C-NEW', name: 'محمد دربا', city: 'النعامة' }));
   assert.equal(cashBase().syncOpId, 'cash-op');
   assert.equal(appData.invoices[0].syncOpId, 'invoice-op');
-  save(() => {
+  await save(() => {
     cashBase().date = '2026/11/24';
     cashBase().syncStatus = 'synced';
     cashBase().synced = true;

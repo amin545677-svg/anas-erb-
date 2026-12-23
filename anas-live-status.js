@@ -31,6 +31,7 @@
   let appDataMutationSeq = 0;
   let latestDurableWriteSeq = 0;
   let durableRetryScheduled = false;
+  const pendingSaveDBAckTokens = [];
   function markAppDataMutated() {
     appDataMutationSeq += 1;
     if (durableWritesInFlight > 0) durability('saving', '… جارٍ حفظ التعديلات الأحدث');
@@ -198,6 +199,7 @@
     if (typeof g.saveDBDurably !== 'function' || g.saveDBDurably.__anasR40Wrapped) return false;
     const original = g.saveDBDurably;
     const wrapped = async function () {
+      pendingSaveDBAckTokens.forEach(token => { token.joined = true; });
       const writeSeq = appDataMutationSeq;
       latestDurableWriteSeq = writeSeq;
       beginDurableWrite();
@@ -876,26 +878,57 @@
     const original=g.saveDB;
     if(typeof original!=='function'||original.__anasInvoiceMetadataCompat)return false;
     const wrapped=function(){
-      let result;
+      // A newer save supersedes any older non-durable snapshot still in flight.
+      pendingSaveDBAckTokens.forEach(token=>{token.joined=true;});
+      const storage=g.ANASResilientStorage;
+      const originalSetSync=storage&&storage.setSync;
+      const token={writeSeq:appDataMutationSeq,joined:false,promise:null};
+      let patchedSetSync=false,result;
+      if(typeof originalSetSync==='function'){
+        try{
+          storage.setSync=function(){
+            const writeResult=originalSetSync.apply(this,arguments);
+            token.promise=Promise.resolve(writeResult);
+            return writeResult;
+          };
+          patchedSetSync=true;
+        }catch(_){}
+      }
       try{
         normalizeCommittedInvoiceMetadata();
         normalizeCommittedCashMovementMetadata();
         result=original.apply(this,arguments);
       }catch(error){
+        if(patchedSetSync)storage.setSync=originalSetSync;
         failDurableWrite();
         throw error;
+      }finally{
+        if(patchedSetSync)storage.setSync=originalSetSync;
+      }
+      if(token.promise){
+        pendingSaveDBAckTokens.push(token);
+        Promise.all([token.promise,Promise.resolve(result)]).then(([storageAck,saveResult])=>{
+          Promise.resolve().then(()=>{
+            if(!token.joined){
+              beginDurableWrite();
+              finishDurableWrite(storageAck!==false&&saveResult!==false,token.writeSeq);
+            }
+            const index=pendingSaveDBAckTokens.indexOf(token);
+            if(index>=0)pendingSaveDBAckTokens.splice(index,1);
+          });
+        },error=>{
+          if(!token.joined)failDurableWrite();
+          const index=pendingSaveDBAckTokens.indexOf(token);
+          if(index>=0)pendingSaveDBAckTokens.splice(index,1);
+        });
+      }else if(result===false){
+        failDurableWrite();
       }
       if(result&&typeof result.then==='function'){
-        return result.then(value=>{
-          if(value===false)failDurableWrite();
-          return value;
-        },error=>{failDurableWrite();throw error;});
+        return result.then(value=>{if(value===false&&!token.promise)failDurableWrite();return value;},error=>{if(!token.promise)failDurableWrite();throw error;});
       }
-      if(result===false)failDurableWrite();
       return result;
     };
-    // saveDB() is a non-durable write request. Only saveDBDurably() may
-    // begin/finish the durable-ack lifecycle or schedule a durable retry.
     wrapped.__anasInvoiceMetadataCompat=true;
     g.saveDB=wrapped;
     return true;
