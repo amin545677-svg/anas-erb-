@@ -93,7 +93,7 @@ function createRenderServer({
 
     const url = new URL(req.url, 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/healthz') {
-      return json(res, 200, { ok: true, service: 'anas-erp-financial-api', mode: 'staging' }, cors);
+      return json(res, 200, { ok: true, service: 'anas-erp-financial-api', mode: 'staging', financialApiReady: true }, cors);
     }
 
     if (req.method !== 'POST') {

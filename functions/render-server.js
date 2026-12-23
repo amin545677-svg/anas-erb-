@@ -40,7 +40,7 @@ function startHealthOnlyServer(missingKeys) {
   });
   const port = Number(process.env.PORT || 10000);
   server.listen(port, '0.0.0.0', () => {
-    process.stderr.write('ANAS ERP staging health-only mode; missing configuration keys: ' + missingKeys.join(', ') + '\\n');
+    process.stderr.write('ANAS ERP staging health-only mode; financialApiReady: false; missing configuration keys: ' + missingKeys.join(', ') + '\\n');
   });
   const shutdown = () => server.close(() => process.exit(0));
   process.on('SIGTERM', shutdown);
@@ -93,7 +93,7 @@ async function main() {
   });
   const port = Number(process.env.PORT || 10000);
   server.listen(port, '0.0.0.0', () => {
-    process.stdout.write('ANAS ERP staging financial API listening on ' + port + '\n');
+    process.stdout.write('ANAS ERP staging financial API listening on ' + port + '; financialApiReady: true; '\n');
   });
   const shutdown = () => server.close(() => process.exit(0));
   process.on('SIGTERM', shutdown);

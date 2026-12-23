@@ -43,7 +43,7 @@ test('health endpoint is read-only and returns minimal status', async () => {
   await withServer(baseOptions(), async base => {
     const response = await request(base, '/healthz');
     assert.equal(response.status, 200);
-    assert.deepEqual(response.body, { ok: true, service: 'anas-erp-financial-api', mode: 'staging' });
+    assert.deepEqual(response.body, { ok: true, service: 'anas-erp-financial-api', mode: 'staging', financialApiReady: true });
   });
 });
 
