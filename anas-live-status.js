@@ -181,8 +181,8 @@
     const rejectRecord=(clientId,sourceCollection,record,reasonCode,reason,kind='invalid')=>{
       const customerId=clientId==null?'':String(clientId);
       if(customerId){const target=ensure(customerId);if(kind==='missing_date')target.missingDate++;else target.invalid++;}
-      rejectedRecords.push({customerId,sourceCollection,recordId:String(record&&(record.id??record.movementId??record.allocationId??record.returnId)??''),
-        referenceId:String(record&&(record.referenceId??record.invoiceId??record.refId)??''),reasonCode,reason});
+      rejectedRecords.push({customerId,sourceCollection,recordId:String((record&&(record.id??record.movementId??record.allocationId??record.returnId))??''),
+        referenceId:String((record&&(record.referenceId??record.invoiceId??record.refId))??''),reasonCode,reason});
     };
     const invoiceDebitIds=new Set();
     // A V42 opening_balance is the aggregate receivable snapshot used when a
