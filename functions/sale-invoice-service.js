@@ -241,7 +241,6 @@ function buildSalePosting(state, request, ids, createdAt) {
         state.settlementAllocations.push(allocation);
       }
     }
-  }
   return { invoice, stockMovements, financialMovement, totalCentimes, remainingCentimes };
 }
 function ReverseLedgerSafeSealClient(state,input) {
