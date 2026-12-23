@@ -28,8 +28,8 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed 2026-12-22: preflight BLE/USB pairing before durable queue writes and prioritize saved/network transports.
 // Reviewed 2026-12-22: keep RawBT fallback when Web Bluetooth is unavailable; preserve A4/thermal print isolation.
 // Reviewed 2026-12-22: responsive report table wrappers and A4 print table reset; production main remains independently pinned.
-// Reviewed 2026-12-23 commit a34b42f: report/mobile and warehouse-transfer hardening lives in the runtime; the candidate HTML shell remains at its previously reviewed blob.
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'da67625f550434375df4d48e39ac1b8281aa86fd';
+// Reviewed 2026-12-23: candidate shell adds same-snapshot durable-write deduplication; production main remains independently pinned.
+const EXPECTED_CANDIDATE_INDEX_BLOB = '0e4fe96b2eab13e9c5bc1b0ab53e1d84dc22eb49';
 const EXPECTED_CANDIDATE_UI_CSS_BLOB = '53be26706c43589e8c79078c89e873ed2c443e17';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
