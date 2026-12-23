@@ -206,7 +206,7 @@ function buildSalePosting(state, request, ids, createdAt) {
     const customers = (state.customers || []).filter(c=>c && String(c.id)===request.customerId);
     if (customers.length!==1) throw new Error('customer is missing or ambiguous');
     const customer=customers[0];
-    if (customer.ledgerVersion!==2) throw new Error('customer ledger must already be reconciled to version 2');
+    if (customer.ledgerVersion!==2) throw new Error('Credit sale blocked: customer ledger must be reconciled to ledgerVersion 2 before posting.');
     if (!Array.isArray(state.clientMovements)) state.clientMovements=[];
     if (!Array.isArray(state.settlementAllocations)) state.settlementAllocations=[];
     const debit = ReverseLedgerSafeSealClient(state, {
