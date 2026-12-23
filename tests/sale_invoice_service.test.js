@@ -205,3 +205,13 @@ test('sale callable rejects closed periods and missing operation permission with
   await assert.rejects(()=>denied.handler(denied.request),e=>e.code==='permission-denied');
   assert.equal(denied.db.commitCount,0);
 });
+
+
+test('sale discount requires a separate trusted discount-approval permission',async()=>{
+  const {handler,db,request,uid}=handlerFixture({permissions:['sale_invoice_post']});
+  request.data.discountCentimes=100;
+  const before=db.read('users/'+uid+'/snapshots/latest').payload;
+  await assert.rejects(()=>handler(request),e=>e.code==='permission-denied'&&/discount approval/.test(e.message));
+  assert.equal(db.read('users/'+uid+'/snapshots/latest').payload,before);
+  assert.equal(db.commitCount,0);
+});

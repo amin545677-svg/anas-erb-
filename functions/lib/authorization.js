@@ -18,7 +18,8 @@ const PERMISSIONS = Object.freeze({
   LIQUIDITY_OVERRIDE: 'reverse_liquidity_override',
   LEGACY_RECONCILE: 'reverse_legacy_reconcile',
   SETTLEMENT_ALLOCATION: 'settlement_allocation_post',
-  SALE_INVOICE_POST: 'sale_invoice_post'
+  SALE_INVOICE_POST: 'sale_invoice_post',
+  SALE_DISCOUNT_APPROVE: 'sale_invoice_discount'
 });
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 

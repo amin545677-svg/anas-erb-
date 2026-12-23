@@ -10,6 +10,7 @@ const FINANCIAL_ACTIONS = new Set([
   'reverse_invoice_cancel',
   'settlement_allocation_post',
   'sale_invoice_post',
+  'sale_invoice_discount',
   'capital.contribute', 'capital.withdraw', 'capital.reduce',
   'capital.close_period', 'capital.correct'
 ]);

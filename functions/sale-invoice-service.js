@@ -145,7 +145,7 @@ function buildSalePosting(state, request, ids, createdAt) {
     throw new Error('deterministic sale identifiers already exist');
   }
   if (request.paidCentimes > 0) {
-    const paymentRows = request.paymentChannel === 'cash' ? (state.cashMovements || []) : (state.bankMovements || []);
+    const paymentRows = [...(state.cashMovements || []), ...(state.bankMovements || [])];
     if (paymentRows.some(row=>row && String(row.id)===ids.paymentMovementId)) throw new Error('duplicate deterministic payment movement ID');
   }
   const stockMovements = [];
@@ -297,11 +297,13 @@ function createSaleInvoiceHandler({ db, getUser, FieldValue, HttpsError, Reverse
         const grant=grantSnap.data();
         if(grant.uid!==uid||String(grant.status||(grant.active===true?'active':'')).toLowerCase()!=='active'||grant.schemaVersion!==1||
           !Array.isArray(grant.permissions)||!grant.permissions.includes(PERMISSIONS.SALE_INVOICE_POST))fail('permission-denied','An active sale-invoice posting grant is required.');
+        if(normalized.discountCentimes>0&&!grant.permissions.includes(PERMISSIONS.SALE_DISCOUNT_APPROVE))fail('permission-denied','An explicit sale-discount approval permission is required.');
         const payload=snapshotSnap.get('payload');
         if(Buffer.byteLength(payload,'utf8')>MAX_SNAPSHOT_BYTES)fail('resource-exhausted','Cloud snapshot exceeds the 700 KiB transaction safety limit.');
         let state;try{state=JSON.parse(payload);}catch(_){fail('failed-precondition','Cloud snapshot payload is not valid JSON.');}
         if(!state||typeof state!=='object'||Array.isArray(state))fail('failed-precondition','Cloud snapshot payload is malformed.');
-        for(const name of ['products','invoices','warehouses','customers','clientMovements','settlementAllocations','stockMovements'])
+        for(const name of ['products','invoices','warehouses'])if(!Array.isArray(state[name]))fail('failed-precondition',name+' collection is missing or malformed.');
+        for(const name of ['products','invoices','warehouses','customers','clientMovements','settlementAllocations','stockMovements','cashMovements','bankMovements'])
           if(state[name]!==undefined&&!Array.isArray(state[name]))fail('failed-precondition',name+' collection is malformed.');
         state.currentUser={id:uid,name:authUser.displayName||uid};
         const warehouse=(state.warehouses||[]).find(row=>row&&String(row.id)===normalized.warehouseId);
