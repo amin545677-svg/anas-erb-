@@ -234,7 +234,7 @@ test('credit sale rejects customer ledger below version 2 with a specific error 
  snapshot.customers[0].ledgerVersion=1;
  db.records.set(path,{payload:JSON.stringify(snapshot)});
  request.data.paidCentimes=0;
- await assert.rejects(()=>handler(request),e=>e.code==='failed-precondition'&&/Credit sale blocked: customer ledger must be reconciled to ledgerVersion 2/.test(e.message));
+ await assert.rejects(()=>handler(request),e=>e.code==='failed-precondition'&&/Customer sale blocked: customer ledger must be reconciled to ledgerVersion 2/.test(e.message));
  assert.equal(db.commitCount,0);
  assert.equal(JSON.parse(db.read(path).payload).invoices.length,0);
 });
