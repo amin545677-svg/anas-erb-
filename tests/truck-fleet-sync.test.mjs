@@ -290,9 +290,15 @@ test("fleet audit bridge assigns backup-valid identity and merges every event ex
  assert.equal(mergeFleetAuditTrail(restored,next.auditTrail),0);
 });
 
-test("fleet stock and mirrored audit rows share one rollback-protected durable save",()=>{
+test("fleet stock and mirrored audit rows use one durable writer and retain rollback protection",()=>{
  const source=readFileSync(new URL("../fleet/truck-runtime.mjs",import.meta.url),"utf8");
- assert.match(source,/const before=structuredClone\(d\);[\s\S]*?mirror\(d,s\);[\s\S]*?W\.saveDB\(\)!==true[\s\S]*?W\.saveDBDurably\(\)!==true[\s\S]*?restoreFleetAppData\(d,before\)/);
+ const start=source.indexOf("async function persist(s){");
+ const end=source.indexOf("const uuid=",start);
+ assert.ok(start>=0&&end>start,"fleet persistence boundary must exist");
+ const persist=source.slice(start,end);
+ assert.match(persist,/const before=structuredClone\(d\);[\s\S]*?mirror\(d,s\);[\s\S]*?W\.saveDBDurably\(\)!==true[\s\S]*?restoreFleetAppData\(d,before\)/);
+ assert.doesNotMatch(persist,/W\.saveDB\s*\(/,"saveDB also starts an IndexedDB write; do not pair it with saveDBDurably");
+ assert.equal((persist.match(/W\.saveDBDurably\s*\(/g)||[]).length,1,"one fleet operation must enqueue exactly one durable snapshot write");
 });
 
 test("fleet debt collection rebases when cloud and local debt use equivalent numeric representations", () => {
