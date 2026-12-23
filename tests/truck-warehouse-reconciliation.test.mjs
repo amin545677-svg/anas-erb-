@@ -70,3 +70,15 @@ test('fleet POS barrier waits for scheduled V42 durable retries to become quiesc
  assert.match(live,/__ANAS_AWAIT_DURABLE_SAVE_QUIESCENCE__/);
  assert.match(fleet,/await W\.__ANAS_AWAIT_DURABLE_SAVE_QUIESCENCE__\(15000\)/);
 });
+
+test('V42 metadata compatibility wrapper does not treat non-durable saveDB as a durable acknowledgement',()=>{
+ const live=readFileSync(new URL('../anas-live-status.js',import.meta.url),'utf8');
+ const start=live.indexOf('function hookV42InvoiceMetadataSave(){');
+ const end=live.indexOf('function watchV42RuntimeInstall(){',start);
+ assert.ok(start>=0&&end>start,'V42 metadata save hook must exist');
+ const hook=live.slice(start,end);
+ assert.match(hook,/normalizeCommittedInvoiceMetadata\(\)/);
+ assert.match(hook,/normalizeCommittedCashMovementMetadata\(\)/);
+ assert.match(hook,/original\.apply\(this,arguments\)/);
+ assert.doesNotMatch(hook,/beginDurableWrite\(|finishDurableWrite\(/);
+});

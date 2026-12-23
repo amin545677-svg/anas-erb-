@@ -873,18 +873,32 @@
     return true;
   }
   function hookV42InvoiceMetadataSave(){
-    const original=g.saveDB;if(typeof original!=='function'||original.__anasInvoiceMetadataCompat)return false;
-    const fail=()=>failDurableWrite();
-    const finish=value=>finishDurableWrite(value);
+    const original=g.saveDB;
+    if(typeof original!=='function'||original.__anasInvoiceMetadataCompat)return false;
     const wrapped=function(){
-      beginDurableWrite();
       let result;
-      try{normalizeCommittedInvoiceMetadata();normalizeCommittedCashMovementMetadata();result=original.apply(this,arguments);}
-      catch(error){fail();throw error;}
-      if(result&&typeof result.then==='function')return result.then(finish,error=>{fail();throw error;});
-      return finish(result);
+      try{
+        normalizeCommittedInvoiceMetadata();
+        normalizeCommittedCashMovementMetadata();
+        result=original.apply(this,arguments);
+      }catch(error){
+        failDurableWrite();
+        throw error;
+      }
+      if(result&&typeof result.then==='function'){
+        return result.then(value=>{
+          if(value===false)failDurableWrite();
+          return value;
+        },error=>{failDurableWrite();throw error;});
+      }
+      if(result===false)failDurableWrite();
+      return result;
     };
-    wrapped.__anasInvoiceMetadataCompat=true;g.saveDB=wrapped;return true;
+    // saveDB() is a non-durable write request. Only saveDBDurably() may
+    // begin/finish the durable-ack lifecycle or schedule a durable retry.
+    wrapped.__anasInvoiceMetadataCompat=true;
+    g.saveDB=wrapped;
+    return true;
   }
   function watchV42RuntimeInstall(){
     let api=g.ANASMutationSync;
