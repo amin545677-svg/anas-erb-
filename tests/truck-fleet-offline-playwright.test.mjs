@@ -304,11 +304,13 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   await page.evaluate(()=>{
    const original=window.saveDBDurably,originalSaveDB=window.saveDB;
    if(typeof original!=="function"||typeof originalSaveDB!=="function")throw new Error("Durable save functions are unavailable after Service Worker activation");
-   const stats={calls:0,completed:0,rejected:0,saveDBCalls:0,lastState:"not-called",lastError:null};
+   const stats={calls:0,completed:0,rejected:0,saveDBCalls:0,lastState:"not-called",lastError:null,callTraces:[],saveDBTraces:[]};
    window.__ANAS_DURABLE_SAVE_DIAGNOSTICS__=stats;
-   window.saveDB=function(...args){stats.saveDBCalls++;return originalSaveDB.apply(this,args);};
+   window.saveDB=function(...args){stats.saveDBCalls++;stats.saveDBTraces.push(new Error("saveDB call #"+stats.saveDBCalls).stack);return originalSaveDB.apply(this,args);};
    window.saveDBDurably=async function(...args){
-    stats.calls++;stats.lastState="pending";stats.lastError=null;
+    const callNumber=++stats.calls;
+    stats.callTraces.push({callNumber,stack:new Error("saveDBDurably call #"+callNumber).stack});
+    stats.lastState="pending";stats.lastError=null;
     try{const result=await original.apply(this,args);stats.completed++;stats.lastState="completed";return result;}
     catch(error){stats.rejected++;stats.lastState="rejected";stats.lastError=String(error?.stack||error);throw error;}
    };
