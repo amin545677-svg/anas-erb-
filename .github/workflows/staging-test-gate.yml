@@ -212,6 +212,7 @@ jobs:
           node --check functions/reverse-ledger-service.js
           node --check functions/reverse-ledger-backup-service.js
           node --check functions/settlement-allocation-service.js
+          node --check functions/sale-invoice-service.js
       - name: Install and load the Firebase Functions runtime package
         run: |
           npm install --prefix functions --omit=dev --no-audit --no-fund
@@ -221,7 +222,7 @@ jobs:
       - name: Run staging Firebase callable client and isolated browser console tests
         run: node --test tests/reverse_ledger_firebase_callable_client.test.cjs tests/reverse_ledger_staging_console.test.cjs tests/reverse_ledger_staging_app_check_optional.test.cjs tests/staging_hosting_bundle.test.mjs tests/staging_functions_dispatch_contract.test.mjs
       - name: Run trusted reverse-ledger authorization, server adapter, bank settlement, reservation Worker and sync CAS integration tests
-        run: node --test tests/legacy_invoice_ledger_v2_migration.test.js tests/reverse_ledger_authorization.test.js tests/reverse_ledger_server_adapter.test.js tests/reverse_ledger_server_transaction.test.js tests/settlement_allocation_server.test.js tests/reverse_ledger_bank_settlement.test.js tests/worker_reverse_ledger.test.mjs tests/reverse_ledger_sync_cas_integration.test.mjs
+        run: node --test tests/legacy_invoice_ledger_v2_migration.test.js tests/reverse_ledger_authorization.test.js tests/reverse_ledger_server_adapter.test.js tests/reverse_ledger_server_transaction.test.js tests/settlement_allocation_server.test.js tests/sale_invoice_service.test.js tests/reverse_ledger_bank_settlement.test.js tests/worker_reverse_ledger.test.mjs tests/reverse_ledger_sync_cas_integration.test.mjs
       - name: Run isolated two-device HTTP 409 CAS acceptance protocol
         run: node --test tests/multi_device_acceptance_protocol.test.mjs tests/reverse_ledger_sync_cas_integration.test.mjs
       - name: Install Firestore Rules emulator test dependencies

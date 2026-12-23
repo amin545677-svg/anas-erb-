@@ -190,10 +190,11 @@ jobs:
           node --check functions/reverse-ledger-service.js
           node --check functions/reverse-ledger-backup-service.js
           node --check functions/settlement-allocation-service.js
+          node --check functions/sale-invoice-service.js
           node --check functions/capital-ledger-service.js
 
       - name: Run reverse-ledger adapter and authorization tests
-        run: node --test tests/reverse_ledger_authorization.test.js tests/reverse_ledger_server_adapter.test.js tests/reverse_ledger_primitives.test.js tests/settlement_allocation_server.test.js tests/capital_ledger.test.js tests/capital_ledger_service.test.js
+        run: node --test tests/reverse_ledger_authorization.test.js tests/reverse_ledger_server_adapter.test.js tests/reverse_ledger_primitives.test.js tests/settlement_allocation_server.test.js tests/sale_invoice_service.test.js tests/capital_ledger.test.js tests/capital_ledger_service.test.js
 
       - name: Authenticate to Firebase Staging with service-account JSON
         if: ${{ steps.auth_preflight.outputs.auth_mode == 'json' }}
