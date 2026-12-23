@@ -239,6 +239,14 @@ test('credit sale rejects customer ledger below version 2 with a specific error 
  assert.equal(JSON.parse(db.read(path).payload).invoices.length,0);
 });
 
+test('legacy credit sale is rejected before any in-memory invoice, stock or cash mutation',()=>{
+ const state=fixture();
+ state.customers[0].ledgerVersion=1;
+ const before=JSON.stringify(state);
+ assert.throws(()=>buildSalePosting(state,request({paidCentimes:0}),ids,'2026-12-23T12:00:00.000Z'),/Customer credit sale blocked/);
+ assert.equal(JSON.stringify(state),before);
+});
+
 test('fully paid sale may reference a legacy customer without mutating its legacy ledger',async()=>{
  const {handler,db,request,uid}=handlerFixture();
  const path='users/'+uid+'/snapshots/latest';

@@ -127,6 +127,15 @@ function buildSalePosting(state, request, ids, createdAt) {
   if (request.paidCentimes > totalCentimes) throw new Error('paid amount exceeds invoice total');
   const remainingCentimes = totalCentimes-request.paidCentimes;
   if (remainingCentimes > 0 && !request.customerId) throw new Error('credit sales require a registered customer');
+  let saleCustomer = null;
+  if (request.customerId) {
+    const matches = (state.customers || []).filter(c => c && String(c.id) === request.customerId);
+    if (matches.length !== 1) throw new Error('customer is missing or ambiguous');
+    saleCustomer = matches[0];
+    if (saleCustomer.ledgerVersion !== 2 && remainingCentimes > 0) {
+      throw new Error('Customer credit sale blocked: customer ledger must be reconciled to ledgerVersion 2 before posting.');
+    }
+  }
   const invoiceItems = discountedLines.map(line => ({ ...line, quantity: line.quantityMicroUnits/1000000, qty: line.quantityMicroUnits/1000000, unitPrice: line.unitPriceCentimes/100, price: line.unitPriceCentimes/100, total: line.netLineTotalCentimes/100 }));
   const invoice = {
     id: ids.invoiceId, status: 'POSTED', invoiceType: 'SALE_INVOICE',
@@ -202,16 +211,8 @@ function buildSalePosting(state, request, ids, createdAt) {
     }
     financialMovement = movement;
   }
-  if (request.customerId) {
-    const customers = (state.customers || []).filter(c=>c && String(c.id)===request.customerId);
-    if (customers.length!==1) throw new Error('customer is missing or ambiguous');
-    const customer=customers[0];
-    // A legacy customer may be referenced on a fully paid sale, but must never
-    // receive credit or be mutated until its ledger has been reconciled to V2.
-    if (customer.ledgerVersion!==2 && remainingCentimes>0) {
-      throw new Error('Customer credit sale blocked: customer ledger must be reconciled to ledgerVersion 2 before posting.');
-    }
-    if (customer.ledgerVersion===2) {
+  if (saleCustomer && saleCustomer.ledgerVersion===2) {
+    const customer=saleCustomer;
       if (!Array.isArray(state.clientMovements)) state.clientMovements=[];
       if (!Array.isArray(state.settlementAllocations)) state.settlementAllocations=[];
       const debit = ReverseLedgerSafeSealClient(state, {
