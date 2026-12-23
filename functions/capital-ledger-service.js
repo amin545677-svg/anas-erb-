@@ -10,6 +10,15 @@ function requiredText(value, label, max = 160) {
   if (typeof value !== 'string' || !value.trim() || value.length > max) fail('invalid-argument', label + ' is invalid');
   return value.trim();
 }
+function requiredIsoDate(value, label = 'effectiveDate') {
+  const date = requiredText(value, label, 10);
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) fail('invalid-argument', label + ' must use YYYY-MM-DD.');
+  const parsed = new Date(date + 'T00:00:00.000Z');
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+    fail('invalid-argument', label + ' is not a valid calendar date.');
+  }
+  return date;
+}
 function normalizeCapitalRequest(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail('invalid-argument', 'Capital operation request is required.');
   if (own(input, 'tenantId') || own(input, 'storeId') || own(input, 'ownerUid')) {
@@ -31,7 +40,7 @@ function normalizeCapitalRequest(input) {
     fail('invalid-argument', 'amountCents must be a positive safe integer.');
   }
   return Object.freeze({
-    operationId, periodId, operationType, effectiveDate: requiredText(input.effectiveDate, 'effectiveDate', 10),
+    operationId, periodId, operationType, effectiveDate: requiredIsoDate(input.effectiveDate),
     amountCents: close ? null : input.amountCents,
     sourceAccount: input.sourceAccount || null, destinationAccount: input.destinationAccount || null,
     assetType: input.assetType || null,

@@ -68,6 +68,14 @@ const baseRequest = overrides => ({
   reason: 'Owner contribution', ...overrides
 });
 
+test('rejects missing, malformed and impossible effective dates before financial writes', async () => {
+  const h = createHarness(seedBase());
+  for (const effectiveDate of [undefined, '', '2026/12/22', '2026-02-31', '2026-12-22T10:00:00Z']) {
+    await assert.rejects(() => h.invoke(baseRequest({ effectiveDate })), error => error.code === 'invalid-argument');
+  }
+  assert.equal([...h.records.keys()].filter(key => key.startsWith('capitalLedgerEntries/')).length, 0);
+});
+
 test('posts cash contribution atomically to balanced journal and existing cashbox snapshot', async () => {
   const h = createHarness(seedBase());
   const first = await h.invoke(baseRequest());
