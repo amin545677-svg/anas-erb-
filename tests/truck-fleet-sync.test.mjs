@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import vm from "node:vm";
 import {createFleetState,openTrip,loadTrip,recordTruckSale,recordCustomerReturn,recordFieldExpense,transferBetweenTrucks,settleTrip} from "../fleet/truck-settlement-engine.mjs";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
@@ -343,4 +344,25 @@ test("fleet debt collection rebases when cloud and local debt use equivalent num
   const unsafe = reconcilePendingMutations(unsafeSnapshot, [{ ...operation, status: "PENDING", localSeq: 1 }]);
   assert.equal(unsafe.review[0]?.reason, "TRUCK_FLEET_COLLECTION_CONFLICT",
     "only debt currency representation may be normalized; unrelated customer edits must remain conflicts");
+});
+
+
+test("saveDB and saveDBDurably share one in-flight write for the same snapshot",async()=>{
+ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ const start=html.indexOf("let anasPendingAppSnapshotWrite = null;");
+ const end=html.indexOf("let anasStorageHydrationComplete",start);
+ assert.ok(start>=0&&end>start,"durable snapshot deduplication helper must exist");
+ const sandbox={ANAS_DB_KEY:"ANAS_DB"};
+ vm.runInNewContext(html.slice(start,end)+";globalThis.persistOnce=anasPersistAppSnapshotOnce;",sandbox);
+ let writes=0;
+ const storage={setSync(key,payload){writes++;assert.equal(key,"ANAS_DB");return Promise.resolve({revision:writes,payload});}};
+ const prepared=sandbox.persistOnce(storage,"same-snapshot",false);
+ const acknowledged=sandbox.persistOnce(storage,"same-snapshot",true);
+ assert.equal(writes,1,"the durable acknowledgement must reuse the synchronous facade's pending write");
+ const first=await prepared,second=await acknowledged;
+ assert.equal(first.revision,1);
+ assert.equal(second.revision,1);
+ const next=await sandbox.persistOnce(storage,"changed-snapshot",true);
+ assert.equal(next.revision,2,"a changed snapshot must still create a new durable write");
+ assert.equal(writes,2);
 });
