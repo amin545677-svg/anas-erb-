@@ -199,3 +199,10 @@ test("explicit Bluetooth mode keeps RawBT fallback when Web Bluetooth is unavail
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
  assert.match(html,/transport==='bluetooth'&&window.navigator\?\.bluetooth\?\.requestDevice/);
 });
+
+test("printer errors are localized and Web Bluetooth guidance points to RawBT or Android",()=>{
+ assert.match(engine.printerErrorMessage(Object.assign(new Error("unsupported"),{code:"WEB_BLUETOOTH_UNAVAILABLE"})),/لا يدعم Web Bluetooth/);
+ assert.match(engine.printerErrorMessage(Object.assign(new Error("cancelled"),{name:"NotAllowedError"})),/لم يُسمح/);
+ assert.match(engine.printerErrorMessage(Object.assign(new Error("cancelled"),{name:"NotFoundError"})),/أُلغِي اختيار الطابعة/);
+ assert.match(engine.printerErrorMessage(Object.assign(new Error("missing"),{code:"RAWBT_UNAVAILABLE"})),/تطبيق RawBT غير متاح/);
+});
