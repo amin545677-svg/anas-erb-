@@ -254,8 +254,8 @@ test('Customer reconciliation exposes source IDs and explicit reasons for reject
  const row=rows.find(item=>item.customerId==='DIAG-C1');
  assert.equal(row.invalidRows,1);
  assert.equal(row.missingDateRows,1);
- assert.deepEqual(rows.rejectedRecords.map(item=>[item.recordId,item.reasonCode]).sort(),[
+ assert.equal(JSON.stringify(rows.rejectedRecords.map(item=>[item.recordId,item.reasonCode]).sort()),JSON.stringify([
   ['BAD-AMOUNT-1','INVALID_MOVEMENT_AMOUNT'],['MISSING-DATE-1','MISSING_MOVEMENT_DATE']
- ]);
+ ]));
  assert.equal(row.rejectedRecords.length,2);
 });
