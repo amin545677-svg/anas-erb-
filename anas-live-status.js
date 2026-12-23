@@ -64,6 +64,39 @@
   }
   function finishDurableWrite(result, writeSeq = appDataMutationSeq) {
     durableWritesInFlight = Math.max(0, durableWritesInFlight - 1);
+    // Temporary, value-free diagnostic: record only top-level keys that differ.
+    const storage = g.ANASResilientStorage;
+    const seqAtFinish = appDataMutationSeq;
+    const currentAppData = g.AppData;
+    let committedSnap = null;
+    let hasUncommitted = false;
+    try {
+      committedSnap = storage && typeof storage.getCommittedSnapshot === 'function'
+        ? storage.getCommittedSnapshot() : null;
+    } catch (_) {}
+    try { hasUncommitted = hasUncommittedAppDataChanges(); } catch (_) {}
+    const diffKeys = [];
+    if (committedSnap && currentAppData && typeof committedSnap === 'object' &&
+        typeof currentAppData === 'object' && storage &&
+        typeof storage.canonicalizeJson === 'function') {
+      const keys = new Set([...Object.keys(committedSnap), ...Object.keys(currentAppData)]);
+      for (const key of keys) {
+        try {
+          if (storage.canonicalizeJson(committedSnap[key]) !==
+              storage.canonicalizeJson(currentAppData[key])) diffKeys.push(key);
+        } catch (_) { diffKeys.push(key); }
+      }
+    }
+    try {
+      if (g.console && typeof g.console.info === 'function') {
+        g.console.info('[DIAG-DURABLE]', {
+          writeSeq,
+          appDataMutationSeq: seqAtFinish,
+          hasUncommitted,
+          diffKeys
+        });
+      }
+    } catch (_) {}
     if (result === false) {
       if (durableWritesInFlight > 0) {
         durableWriteFailed = true;
@@ -79,7 +112,7 @@
     }
     // A successful older snapshot is not a failed write when AppData changed
     // while it was being persisted. Queue one guaranteed follow-up durable save.
-    if (appDataMutationSeq > writeSeq || hasUncommittedAppDataChanges()) {
+    if (seqAtFinish > writeSeq || hasUncommitted) {
       durableWriteFailed = false;
       scheduleDurableSaveRetry();
       return result;
