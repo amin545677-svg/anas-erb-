@@ -135,7 +135,7 @@ test('4. Actual production search, CSV export and print run on the generated rec
   });
   await page.waitForTimeout(350);
   const printed=await page.evaluate(()=>({html:window.__printedHtml,didPrint:!!window.__didPrint}));
-  assert.equal(printed.didPrint,true);assert.match(printed.html,/عميل المصادقة/);assert.match(printed.html,/عميل قديم/);assert.match(printed.html,/<table>/);assert.match(printed.html,/تقرير مصادقة حساب العميل/);
+  assert.equal(printed.didPrint,true);assert.match(printed.html,/عميل المصادقة/);assert.match(printed.html,/عميل قديم/);assert.match(printed.html,/<table(?:\\s|>)/);assert.match(printed.html,/تقرير مصادقة حساب العميل/);
  }finally{await browser.close();}
 });
 
