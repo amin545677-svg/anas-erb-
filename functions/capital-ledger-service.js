@@ -12,7 +12,7 @@ function requiredText(value, label, max = 160) {
 }
 function requiredIsoDate(value, label = 'effectiveDate') {
   const date = requiredText(value, label, 10);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) fail('invalid-argument', label + ' must use YYYY-MM-DD.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail('invalid-argument', label + ' must use YYYY-MM-DD.');
   const parsed = new Date(date + 'T00:00:00.000Z');
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
     fail('invalid-argument', label + ' is not a valid calendar date.');
