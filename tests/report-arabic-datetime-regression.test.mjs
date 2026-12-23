@@ -35,7 +35,7 @@ test('report range prioritizes supported alternate date fields',()=>{
 });
 
 test('store movement buttons render the full modal with SVG, print and CSV actions',()=>{
- const runtime=fs.readFileSync('anas-live-status.js','utf8');
+ const runtime=readFileSync(new URL('../anas-live-status.js',import.meta.url),'utf8');
  for(const token of ['renderStoreMovementReport','customReportModal','anas-store-movement-kpis','data-store-print','data-store-csv','<svg viewBox'])assert.ok(runtime.includes(token),token+' must be wired');
  assert.match(runtime,/title==='حركة المتجر'\|\|title==='حركة المتجر - رسم بياني'/);
 });
