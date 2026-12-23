@@ -94,7 +94,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),"anas-truck-offline-"));
  const out=path.join(temp,"site");
  let server,browser,context,page;
- const errors=[],consoleErrors=[],dialogMessages=[],local404s=[],externalScripts=[],mockRequests=[],snapshotTrace=[],firebaseAuthRequests=[],requestFailures=[],blockedRequests=[];
+ const errors=[],consoleErrors=[],durableDiagnostics=[],durableDiagTasks=[],dialogMessages=[],local404s=[],externalScripts=[],mockRequests=[],snapshotTrace=[],firebaseAuthRequests=[],requestFailures=[],blockedRequests=[];
  try{
   const buildSha="d3adb33fd3adb33fd3adb33fd3adb33fd3adb33f";
   await buildStagingHosting({rootDir:process.cwd(),outDir:out,env:{FIREBASE_STAGING_WEB_API_KEY:"STAGING_PUBLIC_API_KEY",FIREBASE_STAGING_WEB_APP_ID:"1:123456:web:staging",GITHUB_SHA:buildSha,ANAS_BUILD_SHA:buildSha}});
@@ -123,7 +123,13 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
   page.on("requestfailed",request=>requestFailures.push({
    url:request.url(),method:request.method(),failureText:request.failure()?.errorText||"unknown request failure"
   }));
-  page.on("console",msg=>{if(msg.type()==="error")consoleErrors.push(msg.text());});
+  page.on("console",msg=>{
+   if(msg.type()==="error")consoleErrors.push(msg.text());
+   if(msg.text().includes("[DIAG-DURABLE]"))durableDiagTasks.push((async()=>{
+    const args=await Promise.all(msg.args().map(arg=>arg.jsonValue().catch(()=>null)));
+    durableDiagnostics.push(args[1]||msg.text());
+   })());
+  });
   page.on("response",response=>{
    if(response.status()===404&&response.url().startsWith(localOrigin+"/"))local404s.push(response.url());
   });
@@ -851,8 +857,9 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
       storageStatus
      };
     },{pendingKey:MUTATION_KEYS.pending});
+    await Promise.allSettled(durableDiagTasks);
     const diagnosticPayload={
-     error:error?.stack||String(error),...diagnostics,pageErrors:errors,consoleErrors,dialogs:dialogMessages,
+     error:error?.stack||String(error),...diagnostics,pageErrors:errors,consoleErrors,durableDiagnostics,dialogs:dialogMessages,
      local404s,externalScripts,mockRequests,firebaseAuthRequests,requestFailures,blockedRequests,syncResult:null
     };
     console.error("[truck-offline] GLOBAL FAILURE DIAGNOSTICS:",safeJson(diagnosticPayload));
