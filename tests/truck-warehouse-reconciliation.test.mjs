@@ -52,7 +52,7 @@ test('truck-to-truck transfers are included in both custody equations and stockt
 test('warehouse transfer runtime excludes the source warehouse and disables confirmation without a valid destination',()=>{
  const runtime=readFileSync(new URL('../anas-live-status.js',import.meta.url),'utf8');
  assert.match(runtime,/function applyWarehouseTransferDestinationGuard\(\)/);
- assert.match(runtime,/sourceNames\.filter\(name=>name!==String\(from\.value\|\|' '\)\)/);
+ assert.ok(runtime.includes("const targets=sourceNames.filter(name=>name!==String(from.value||''));"));
  assert.match(runtime,/button\.disabled=!targets\.length\|\|!to\.value\|\|to\.value===from\.value/);
 });
 test('warehouse transfer rechecks source and destination balances after explicit confirmation',()=>{
