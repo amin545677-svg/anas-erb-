@@ -254,6 +254,24 @@ function calculateSaleLineProfit(lineRevenueCentimes, stockMovement) {
   }
   return Object.freeze({ valuationStatus:'VALUED', revenueCentimes:lineRevenueCentimes, costCentimes:stockMovement.originalSaleCostCentimes, profitCentimes:lineRevenueCentimes-stockMovement.originalSaleCostCentimes, profitReportable:true });
 }
+function buildSaleProfitReport(invoice, stockMovements) {
+  if (!invoice || typeof invoice !== 'object' || !Array.isArray(invoice.items)) throw new Error('a posted sales invoice with items is required');
+  if (!Array.isArray(stockMovements)) throw new Error('stock movements must be an array');
+  const rows = invoice.items.map(item => {
+    const productId = String(item.productId ?? '');
+    if (!productId) throw new Error('invoice item productId is missing');
+    const matches = stockMovements.filter(m => m && m.type === 'SALE_OUT' && String(m.referenceId) === String(invoice.id) && String(m.productId) === productId);
+    if (matches.length > 1) throw new Error('sale cost movement is ambiguous for product ' + productId);
+    const movement = matches[0] || { type:'SALE_OUT', valuationStatus:'MISSING', originalSaleCostCentimes:null };
+    const revenue = Number.isSafeInteger(item.netLineTotalCentimes) ? item.netLineTotalCentimes : moneyToCentimes(item.total, 'invoice line revenue');
+    return { productId, ...calculateSaleLineProfit(revenue, movement) };
+  });
+  const complete = rows.every(row => row.valuationStatus === 'VALUED');
+  const revenueCentimes = rows.reduce((sum,row)=>sum+row.revenueCentimes,0);
+  const knownCostCentimes = rows.reduce((sum,row)=>sum+(row.costCentimes ?? 0),0);
+  const knownProfitCentimes = rows.filter(row=>row.profitCentimes!==null).reduce((sum,row)=>sum+row.profitCentimes,0);
+  return Object.freeze({ invoiceId:String(invoice.id), lineCount:rows.length, valuationComplete:complete, revenueCentimes, knownCostCentimes, knownProfitCentimes, profitCentimes:complete?knownProfitCentimes:null, unvaluedLineCount:rows.filter(row=>!row.profitReportable).length, lines:rows });
+}
 function createSaleInvoiceHandler({ db, getUser, FieldValue, HttpsError, ReverseLedger, now = Date.now }) {
   const fail=(code,message)=>{ throw new HttpsError(code,message); };
   const mapError=error=>{
@@ -345,4 +363,4 @@ function createSaleInvoiceHandler({ db, getUser, FieldValue, HttpsError, Reverse
     }catch(error){throw mapError(error);}
   };
 }
-module.exports=Object.freeze({moneyToCentimes,decimalMicroUnits,normalizeSaleRequest,resolveUnitPrice,allocateDiscount,buildSalePosting,calculateSaleLineProfit,createSaleInvoiceHandler});
+module.exports=Object.freeze({moneyToCentimes,decimalMicroUnits,normalizeSaleRequest,resolveUnitPrice,allocateDiscount,buildSalePosting,calculateSaleLineProfit,buildSaleProfitReport,createSaleInvoiceHandler});

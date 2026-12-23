@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   moneyToCentimes, decimalMicroUnits, normalizeSaleRequest,
-  resolveUnitPrice, allocateDiscount, buildSalePosting, calculateSaleLineProfit, createSaleInvoiceHandler
+  resolveUnitPrice, allocateDiscount, buildSalePosting, calculateSaleLineProfit, buildSaleProfitReport, createSaleInvoiceHandler
 } = require('../functions/sale-invoice-service.js');
 const ReverseLedger = require('../functions/lib/reverse-ledger.js');
 
@@ -237,4 +237,15 @@ test('credit sale rejects customer ledger below version 2 with a specific error 
  await assert.rejects(()=>handler(request),e=>e.code==='failed-precondition'&&/Customer sale blocked: customer ledger must be reconciled to ledgerVersion 2/.test(e.message));
  assert.equal(db.commitCount,0);
  assert.equal(JSON.parse(db.read(path).payload).invoices.length,0);
+});
+
+test('profit report returns null total profit when any SALE_OUT valuation is MISSING',()=>{
+ const report=buildSaleProfitReport({id:'INV-1',items:[{productId:'P-1',netLineTotalCentimes:1000},{productId:'P-2',netLineTotalCentimes:500}]},[
+  {type:'SALE_OUT',referenceId:'INV-1',productId:'P-1',valuationStatus:'VALUED',originalSaleCostCentimes:600},
+  {type:'SALE_OUT',referenceId:'INV-1',productId:'P-2',valuationStatus:'MISSING',originalSaleCostCentimes:null}
+ ]);
+ assert.equal(report.valuationComplete,false);
+ assert.equal(report.profitCentimes,null);
+ assert.equal(report.knownProfitCentimes,400);
+ assert.equal(report.unvaluedLineCount,1);
 });
