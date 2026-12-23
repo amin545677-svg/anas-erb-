@@ -905,6 +905,7 @@
       }finally{
         if(patchedSetSync)storage.setSync=originalSetSync;
       }
+      if(result===false)failDurableWrite();
       if(token.promise){
         pendingSaveDBAckTokens.push(token);
         Promise.all([token.promise,Promise.resolve(result)]).then(([storageAck,saveResult])=>{
