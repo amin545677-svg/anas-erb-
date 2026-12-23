@@ -2134,6 +2134,14 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
 </style>
 <style id="anas-r39-financial-numerals">.erp-num,[data-type="currency"],[data-type="amount"],[data-type="balance"],[data-type="quantity"],[data-type="weight"],[data-testid="pos-cart-total"],[data-testid="pos-cart-count"],.anas-weight-chip,.pos-price,.pos-qty,.pos-line-total,.ledger-amount,.balance-badge,.cashbox-balance,.supplier-balance,.customer-balance,.mstore-stock-qty,table td:nth-child(n+2),input[type="number"]{font-variant-numeric:tabular-nums!important;font-feature-settings:"tnum" 1!important}</style>
 <style id="anas-r39-live-status-style">#anas-live-status-bar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:6px 10px;background:var(--mp-card,#fff);color:var(--mp-text,#172033);border-bottom:1px solid var(--mp-border,#dbe3ed);font-size:11px;font-weight:800}#anas-live-status-bar [id^="anas-status-"]{display:inline-flex;align-items:center;min-height:24px;padding:3px 8px;border-radius:999px;background:var(--mp-bg,#f1f5f9);color:var(--mp-text,#172033)}#anas-live-status-bar[data-network-state="offline"] #anas-status-network-badge{background:#fee2e2;color:#991b1b}#anas-live-status-bar[data-durability-state="saving"] #anas-status-durability-badge{background:#fef3c7;color:#92400e}#anas-live-status-bar[data-durability-state="uncommitted"] #anas-status-durability-badge{background:#fee2e2;color:#991b1b}#anas-live-status-bar[data-durability-state="committed"] #anas-status-durability-badge{background:#dcfce7;color:#166534}:root[data-anas-theme="dark"] #anas-live-status-bar{background:#111c2e;color:#f1f5f9;border-color:#334155}</style>
+<style id="anas-report-mobile-rtl-hardening">
+#customReportModal #customReportContent{width:100%;max-width:100%;min-width:0;overflow-x:hidden;direction:rtl}
+#customReportModal #customReportContent .anas-report-table-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;direction:rtl}
+#customReportModal #customReportContent .anas-report-table{direction:rtl;min-width:560px;max-width:none;font-variant-numeric:tabular-nums}
+#customReportModal #customReportContent .anas-report-table th,#customReportModal #customReportContent .anas-report-table td{box-sizing:border-box;max-width:240px;overflow-wrap:anywhere;word-break:normal;white-space:normal}
+#customReportModal #customReportContent .anas-report-table th{position:sticky;top:0;z-index:2}
+@media(max-width:480px){#customReportModal #customReportContent .anas-report-table-scroll{max-height:65vh}#customReportModal #customReportContent .anas-report-table{min-width:560px;font-size:11px}}
+</style>
 </head>
 <body>
 
@@ -10402,7 +10410,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             }
             const content = document.getElementById('customReportContent');
             const renderQueryTable = (headers, rows, emptyText) => rows.length
-                ? '<div class="anas-report-table-scroll"><table class="anas-report-table" style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;background:var(--mp-card-bg,#fff);color:var(--mp-text-dark,#0f172a);"><thead><tr style="background:var(--mp-table-head,#f1f5f9);color:var(--mp-text-dark,#0f172a);">' + headers.map(h=>'<th style="padding:7px;border-bottom:1px solid var(--mp-border,#cbd5e1);color:var(--mp-text-dark,#0f172a);">'+esc(h)+'</th>').join('') + '</tr></thead><tbody>' + rows.map(row=>'<tr style="border-bottom:1px solid var(--mp-border,#e2e8f0);color:var(--mp-text-dark,#0f172a);">'+row.map(cell=>'<td style="padding:7px;color:var(--mp-text-dark,#0f172a);">'+esc(cell)+'</td>').join('')+'</tr>').join('') + '</tbody></table></div>'
+                ? '<div class="anas-report-table-scroll" dir="rtl"><table class="anas-report-table" dir="rtl" style="width:100%;min-width:560px;table-layout:fixed;border-collapse:collapse;font-size:12px;text-align:center;background:var(--mp-card-bg,#fff);color:var(--mp-text-dark,#0f172a);font-variant-numeric:tabular-nums;"><thead><tr style="background:var(--mp-table-head,#f1f5f9);color:var(--mp-text-dark,#0f172a);">' + headers.map(h=>'<th scope="col" style="position:sticky;top:0;z-index:2;padding:7px;border-bottom:1px solid var(--mp-border,#cbd5e1);color:var(--mp-text-dark,#0f172a);">'+esc(h)+'</th>').join('') + '</tr></thead><tbody>' + rows.map(row=>'<tr style="border-bottom:1px solid var(--mp-border,#e2e8f0);color:var(--mp-text-dark,#0f172a);">'+row.map(cell=>'<td style="padding:7px;color:var(--mp-text-dark,#0f172a);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;">'+esc(reportDisplayDate(cell))+'</td>').join('')+'</tr>').join('') + '</tbody></table></div>'
                 : '<p style="text-align:center;color:var(--mp-text-muted,#94a3b8);">'+esc(emptyText)+'</p>';
 
             let resolvedReportAuditRows = null;
@@ -14883,6 +14891,13 @@ function anasGetAiHubKpiMetrics(tabKey) {
             if (year < 1000 || month < 1 || month > 12 || day < 1 || day > 31) return null;
             const d = new Date(year, month-1, day);
             return d.getFullYear()===year && d.getMonth()===month-1 && d.getDate()===day ? d : null;
+        }
+        function reportDisplayDate(value) {
+            const raw = String(value ?? '').trim();
+            if (!/^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$/.test(raw)) return String(value ?? '');
+            const parsed = reportParseDate(raw);
+            if (!parsed) return raw;
+            return new Intl.DateTimeFormat('ar-DZ', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(parsed);
         }
         const ANAS_REPORT_RANGE_STORAGE_KEY = 'ANAS_REPORT_RANGE_V1';
         function anasPersistReportDateRange() {

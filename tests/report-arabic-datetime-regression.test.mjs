@@ -234,3 +234,20 @@ test('store movement invoice table uses the same cash-paid precedence and centim
   assert.ok(nodes.content.innerHTML.includes('<span>الرصيد الحالي للصندوق</span><strong>غير صالح</strong>'),
    'the report must not fabricate a cash balance from invoice receipts minus expenses');
 });
+
+test('ISO report date cells are rendered as localized Algeria dates without changing invalid values',()=>{
+ const start=html.indexOf('function reportDisplayDate(value) {');
+ const end=html.indexOf('const ANAS_REPORT_RANGE_STORAGE_KEY',start);
+ assert.ok(start>=0&&end>start,'report date display formatter must exist');
+ const formatter=vm.runInNewContext('(()=>{'+html.slice(start,end)+';return reportDisplayDate;})()');
+ assert.match(formatter('2026-11-06T09:15:00'),'2026');
+ assert.equal(formatter('not-an-iso-date'),'not-an-iso-date');
+ assert.equal(formatter('2026-02-31'),'2026-02-31');
+});
+test('report tables are RTL, horizontally contained, sticky-headed and use tabular numerals',()=>{
+ assert.match(html,/anas-report-mobile-rtl-hardening/);
+ assert.match(html,/anas-report-table-scroll\" dir=\"rtl/);
+ assert.match(html,/table-layout:fixed/);
+ assert.match(html,/font-variant-numeric:tabular-nums/);
+ assert.match(html,/position:sticky;top:0/);
+});
