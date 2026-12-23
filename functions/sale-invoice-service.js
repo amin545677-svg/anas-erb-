@@ -246,6 +246,14 @@ function ReverseLedgerSafeSealAllocation(state,input) {
   const { makeSettlementAllocation } = require('./lib/reverse-ledger.js');
   return Object.freeze({ ...makeSettlementAllocation(input), ledgerVersion:2 });
 }
+function calculateSaleLineProfit(lineRevenueCentimes, stockMovement) {
+  if (!Number.isSafeInteger(lineRevenueCentimes) || lineRevenueCentimes < 0) throw new Error('line revenue must be a non-negative safe integer number of centimes');
+  if (!stockMovement || stockMovement.type !== 'SALE_OUT') throw new Error('a SALE_OUT stock movement is required');
+  if (stockMovement.valuationStatus !== 'VALUED' || !Number.isSafeInteger(stockMovement.originalSaleCostCentimes) || stockMovement.originalSaleCostCentimes < 0) {
+    return Object.freeze({ valuationStatus:'MISSING', revenueCentimes:lineRevenueCentimes, costCentimes:null, profitCentimes:null, profitReportable:false });
+  }
+  return Object.freeze({ valuationStatus:'VALUED', revenueCentimes:lineRevenueCentimes, costCentimes:stockMovement.originalSaleCostCentimes, profitCentimes:lineRevenueCentimes-stockMovement.originalSaleCostCentimes, profitReportable:true });
+}
 function createSaleInvoiceHandler({ db, getUser, FieldValue, HttpsError, ReverseLedger, now = Date.now }) {
   const fail=(code,message)=>{ throw new HttpsError(code,message); };
   const mapError=error=>{
@@ -337,4 +345,4 @@ function createSaleInvoiceHandler({ db, getUser, FieldValue, HttpsError, Reverse
     }catch(error){throw mapError(error);}
   };
 }
-module.exports=Object.freeze({moneyToCentimes,decimalMicroUnits,normalizeSaleRequest,resolveUnitPrice,allocateDiscount,buildSalePosting,createSaleInvoiceHandler});
+module.exports=Object.freeze({moneyToCentimes,decimalMicroUnits,normalizeSaleRequest,resolveUnitPrice,allocateDiscount,buildSalePosting,calculateSaleLineProfit,createSaleInvoiceHandler});

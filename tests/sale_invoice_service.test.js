@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   moneyToCentimes, decimalMicroUnits, normalizeSaleRequest,
-  resolveUnitPrice, allocateDiscount, buildSalePosting, createSaleInvoiceHandler
+  resolveUnitPrice, allocateDiscount, buildSalePosting, calculateSaleLineProfit, createSaleInvoiceHandler
 } = require('../functions/sale-invoice-service.js');
 const ReverseLedger = require('../functions/lib/reverse-ledger.js');
 
@@ -77,7 +77,7 @@ test('main warehouse sale posts one SALE_OUT and exact historical cost without t
 test('truck sale debits only warehouseStock[warehouseId]',()=>{
   const state=fixture({warehouse:'truck'});
   const posted=buildSalePosting(state,request({warehouseId:'WH-TRUCK'}),ids,'2026-12-23T12:00:00.000Z');
-  assert.equal(state.products[0].stock,9);
+  assert.equal(state.products[0].stock,'9');
   assert.equal(state.products[0].warehouseStock['WH-TRUCK'],3);
   assert.equal(posted.stockMovements[0].warehouseId,'WH-TRUCK');
 });
@@ -214,4 +214,27 @@ test('sale discount requires a separate trusted discount-approval permission',as
   await assert.rejects(()=>handler(request),e=>e.code==='permission-denied'&&/discount approval/.test(e.message));
   assert.equal(db.read('users/'+uid+'/snapshots/latest').payload,before);
   assert.equal(db.commitCount,0);
+});
+
+test('MISSING historical cost is excluded from profit, never treated as zero',()=>{
+ const result=calculateSaleLineProfit(1000,{type:'SALE_OUT',valuationStatus:'MISSING',originalSaleCostCentimes:null});
+ assert.equal(result.costCentimes,null);
+ assert.equal(result.profitCentimes,null);
+ assert.equal(result.profitReportable,false);
+});
+test('VALUED historical cost produces exact centime profit',()=>{
+ const result=calculateSaleLineProfit(1000,{type:'SALE_OUT',valuationStatus:'VALUED',originalSaleCostCentimes:600});
+ assert.equal(result.profitCentimes,400);
+ assert.equal(result.profitReportable,true);
+});
+test('credit sale rejects customer ledger below version 2 with a specific error and no commit',async()=>{
+ const {handler,db,request,uid}=handlerFixture();
+ const path='users/'+uid+'/snapshots/latest';
+ const snapshot=JSON.parse(db.read(path).payload);
+ snapshot.customers[0].ledgerVersion=1;
+ db.records.set(path,{payload:JSON.stringify(snapshot)});
+ request.data.paidCentimes=0;
+ await assert.rejects(()=>handler(request),e=>e.code==='failed-precondition'&&/Credit sale blocked: customer ledger must be reconciled to ledgerVersion 2/.test(e.message));
+ assert.equal(db.commitCount,0);
+ assert.equal(JSON.parse(db.read(path).payload).invoices.length,0);
 });
