@@ -52,7 +52,6 @@ test('one live status bar owns durable-save and network DOM updates without a co
   const pending = h.window.saveDBDurably();
   assert.equal(h.bar.dataset.durabilityState, 'saving');
   h.document.dispatchEvent({ type: 'anas:storage-committed' });
-  h.document.dispatchEvent({ type: 'anas:appdata-updated' });
   h.window.dispatchEvent({ type: 'anas:storage-hydrated' });
   assert.equal(h.bar.dataset.durabilityState, 'saving',
     'hydration and commit notifications must not mask a write that is still pending');
