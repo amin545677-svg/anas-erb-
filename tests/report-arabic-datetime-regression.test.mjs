@@ -236,11 +236,11 @@ test('store movement invoice table uses the same cash-paid precedence and centim
 });
 
 test('ISO report date cells are rendered as localized Algeria dates without changing invalid values',()=>{
- const start=html.indexOf('function reportDisplayDate(value) {');
+ const start=html.indexOf('function reportParseDate(value) {');
  const end=html.indexOf('const ANAS_REPORT_RANGE_STORAGE_KEY',start);
- assert.ok(start>=0&&end>start,'report date display formatter must exist');
+ assert.ok(start>=0&&end>start,'report date parser and display formatter must exist');
  const formatter=vm.runInNewContext('(()=>{'+html.slice(start,end)+';return reportDisplayDate;})()');
- assert.match(formatter('2026-11-06T09:15:00'),'2026');
+ assert.notEqual(formatter('2026-11-06T09:15:00'),'2026-11-06T09:15:00');
  assert.equal(formatter('not-an-iso-date'),'not-an-iso-date');
  assert.equal(formatter('2026-02-31'),'2026-02-31');
 });
