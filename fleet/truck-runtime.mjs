@@ -228,6 +228,10 @@ let pendingTruckInvoiceRollback=null;
 let pendingFleetDurableAck=null;
 async function awaitPendingV42DurableSaveAck(){
  if(pendingFleetDurableAck)await pendingFleetDurableAck;
+ if(typeof W.__ANAS_AWAIT_DURABLE_SAVE_QUIESCENCE__==="function"){
+  const quiescent=await W.__ANAS_AWAIT_DURABLE_SAVE_QUIESCENCE__(15000);
+  if(quiescent!==true)throw Error("V42 durable writes did not reach a quiescent acknowledged state before POS commit");
+ }
  const storage=W.ANASResilientStorage;
  if(!storage||typeof storage.getItem!=="function")throw Error("V42 durable-save journal is unavailable before POS commit");
  const queue=storage.getItem(MUTATION_KEYS.pending)||[];

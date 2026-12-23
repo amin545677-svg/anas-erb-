@@ -57,6 +57,29 @@
       try { await g.saveDBDurably(); } catch (_) { /* the wrapper publishes the durable failure */ }
     });
   }
+  async function awaitDurableSaveQuiescence(timeoutMs = 15000) {
+    const timeout = Number.isFinite(Number(timeoutMs)) ? Math.max(1000, Math.min(30000, Number(timeoutMs))) : 15000;
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      if (durableWritesInFlight > 0 || durableRetryScheduled) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+        continue;
+      }
+      if (hasUncommittedAppDataChanges()) {
+        if (typeof g.saveDBDurably !== 'function') {
+          throw Object.assign(new Error('ANAS_DURABLE_SAVE_UNAVAILABLE'), { code: 'ANAS_DURABLE_SAVE_UNAVAILABLE' });
+        }
+        if (await g.saveDBDurably() !== true) {
+          throw Object.assign(new Error('ANAS_DURABLE_SAVE_NOT_ACKNOWLEDGED'), { code: 'ANAS_DURABLE_SAVE_NOT_ACKNOWLEDGED' });
+        }
+        continue;
+      }
+      await Promise.resolve();
+      if (durableWritesInFlight === 0 && !durableRetryScheduled && !hasUncommittedAppDataChanges()) return true;
+    }
+    throw Object.assign(new Error('ANAS_DURABLE_SAVE_NOT_QUIESCENT'), { code: 'ANAS_DURABLE_SAVE_NOT_QUIESCENT' });
+  }
+
   function beginDurableWrite() {
     durableWritesInFlight += 1;
     durability('saving', '… جارٍ الحفظ');
@@ -207,6 +230,7 @@
   g.document.addEventListener('anas:pos-cart-updated', markAppDataMutated);
   g.document.addEventListener('anas:pos-cart-updated', syncLiveDurabilityStatusBar);
   g.markAppDataMutated = markAppDataMutated;
+  g.__ANAS_AWAIT_DURABLE_SAVE_QUIESCENCE__ = awaitDurableSaveQuiescence;
   hookDurableSave(); syncLiveDurabilityStatusBar();
 
   // Customer reconciliation: clientMovements is canonical. Invoices fill legacy missing

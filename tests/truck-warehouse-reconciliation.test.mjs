@@ -62,3 +62,11 @@ test('warehouse transfer rechecks source and destination balances after explicit
  assert.match(runtime,/qty>available/);
  assert.match(runtime,/destinationBalance\+qty>Number\.MAX_SAFE_INTEGER/);
 });
+
+test('fleet POS barrier waits for scheduled V42 durable retries to become quiescent before posting',()=>{
+ const live=readFileSync(new URL('../anas-live-status.js',import.meta.url),'utf8');
+ const fleet=readFileSync(new URL('../fleet/truck-runtime.mjs',import.meta.url),'utf8');
+ assert.match(live,/function awaitDurableSaveQuiescence\(/);
+ assert.match(live,/__ANAS_AWAIT_DURABLE_SAVE_QUIESCENCE__/);
+ assert.match(fleet,/await W\.__ANAS_AWAIT_DURABLE_SAVE_QUIESCENCE__\(15000\)/);
+});
