@@ -14,7 +14,7 @@ const fixture={
  returns:[{returnId:'RET1',originalInvoiceId:'INV1',originalInvoiceType:'sales_invoice',returnType:'SALE_RETURN',status:'POSTED',financialMovementIds:['M-RETURN']},{returnId:'RET-DRAFT',originalInvoiceId:'INV1',originalInvoiceType:'sales_invoice',returnType:'SALE_RETURN',status:'DRAFT',financialMovementIds:[]}]};
 const parseDate=v=>v?new Date(String(v).slice(0,10)+'T00:00:00'):null,range={from:'2026-02-01',to:'2026-02-28'};
 test('Node: BigInt reconciliation, POSTED return gate, invoice fallback and cancelled invoice exclusion',()=>{
- const win={document:{getElementById:()=>null,addEventListener:()=>{}},navigator:{onLine:true},addEventListener:()=>{},showReportDetails:()=>'original'};
+ const win={document:{getElementById:()=>null,addEventListener:()=>{},createElement:()=>({style:{},setAttribute(){}}),head:{appendChild(){}}},navigator:{onLine:true},addEventListener:()=>{},showReportDetails:()=>'original'};
  vm.runInNewContext(script,{window:win,BigInt,Map,Set,Date,String,Number,Object,Array});
  const rows=win.anasBuildCustomerReconciliationRows(fixture,range,parseDate),a=rows.find(r=>r.customerId==='C1'),b=rows.find(r=>r.customerId==='C2');
  assert.equal(a.openingBalanceCents,1000000n);assert.equal(a.periodDebitCents,2000n);assert.equal(a.periodCreditCents,750n);assert.equal(a.closingBalanceCents,1001250n);
@@ -50,7 +50,7 @@ test('Chromium: report DOM, LTR tax fields, nowrap badges and KPI light/dark con
 
 
 function reconciliationRows(data,range={from:'2026-02-01',to:'2026-02-28'}){
- const win={document:{getElementById:()=>null,addEventListener:()=>{}},navigator:{onLine:true},addEventListener:()=>{},showReportDetails:()=>'original'};
+ const win={document:{getElementById:()=>null,addEventListener:()=>{},createElement:()=>({style:{},setAttribute(){}}),head:{appendChild(){}}},navigator:{onLine:true},addEventListener:()=>{},showReportDetails:()=>'original'};
  vm.runInNewContext(script,{window:win,BigInt,Map,Set,Date,String,Number,Object,Array});
  return win.anasBuildCustomerReconciliationRows(data,range,v=>v?new Date(String(v).slice(0,10)+'T00:00:00'):null);
 }
@@ -217,7 +217,7 @@ test('8. Exact financial triangle: 900.00 invoice, 400.00 initial cash and 200.0
 });
 
 test('Node: customer reconciliation falls through an invalid preferred date to a valid alternate date',()=>{
- const win={document:{getElementById:()=>null,addEventListener:()=>{}},navigator:{onLine:true},addEventListener:()=>{},showReportDetails:()=>'original'};
+ const win={document:{getElementById:()=>null,addEventListener:()=>{},createElement:()=>({style:{},setAttribute(){}}),head:{appendChild(){}}},navigator:{onLine:true},addEventListener:()=>{},showReportDetails:()=>'original'};
  vm.runInNewContext(script,{window:win,BigInt,Map,Set,Date,String,Number,Object,Array});
  const rows=win.anasBuildCustomerReconciliationRows({
   customers:[{id:'C1',name:'عميل التاريخ البديل'}],
