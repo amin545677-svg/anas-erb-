@@ -86,3 +86,15 @@ test('V42 metadata compatibility wrapper does not treat non-durable saveDB as a 
  const synchronousPart=hook.slice(0,hook.indexOf('if(token.promise)'));
  assert.doesNotMatch(synchronousPart,/beginDurableWrite\(|finishDurableWrite\(/);
 });
+
+test('fleet persist prepares a typed V42 journal operation before durable acknowledgement',()=>{
+ const fleet=readFileSync(new URL('../fleet/truck-runtime.mjs',import.meta.url),'utf8');
+ const start=fleet.indexOf('async function persist(s)');
+ const end=fleet.indexOf('const uuid=',start);
+ assert.ok(start>=0&&end>start,'fleet persist function must exist');
+ const persist=fleet.slice(start,end);
+ assert.match(persist,/await awaitPendingV42DurableSaveAck\(\)/);
+ assert.match(persist,/W\.saveDB\(\)!==true/);
+ assert.match(persist,/await W\.saveDBDurably\(\)!==true/);
+ assert.ok(persist.indexOf('W.saveDB()')<persist.indexOf('W.saveDBDurably()'),'V42 operation preparation must precede durable acknowledgement');
+});

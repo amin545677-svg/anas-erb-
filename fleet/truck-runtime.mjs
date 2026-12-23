@@ -19,8 +19,13 @@ async function persist(s){
  if(!d||typeof d!=="object")throw Error("بيانات التطبيق غير جاهزة للحفظ");
  const before=structuredClone(d);
  try{
+  // Drain the previous V42 operation before creating the next local mutation.
+  await awaitPendingV42DurableSaveAck();
   mirror(d,s);
   d.anasFleetState=encode(s);
+  // saveDB prepares the typed V42 replay record; saveDBDurably acknowledges
+  // that exact snapshot and promotes its journal row to PENDING.
+  if(typeof W.saveDB!=="function"||W.saveDB()!==true)throw Error("تعذر تجهيز سجل مزامنة الشاحنة");
   if(typeof W.saveDBDurably!=="function"||await W.saveDBDurably()!==true)throw Error("لم يؤكد التخزين الدائم");
   render();
   return s;
