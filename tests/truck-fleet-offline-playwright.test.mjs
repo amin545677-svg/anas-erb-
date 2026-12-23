@@ -845,7 +845,7 @@ test("Staging fleet + POS + debt collection survive airplane hard reload, replay
        stockExact,stockNumeric,messageExact,result:loadCondition
       },
       trucks,trips:trips.map(t=>({id:t.id,truckId:t.truckId,status:t.status,loadedUnits:t.loadedUnits})),
-      durableSave:{started:durable.calls||0,completed:durable.completed||0,rejected:durable.rejected||0,lastState:durable.lastState||durable.state||"unknown",lastError:durable.lastError||null},
+      durableSave:{started:durable.calls||0,completed:durable.completed||0,rejected:durable.rejected||0,lastState:durable.lastState||durable.state||"unknown",lastError:durable.lastError||null,callTraces:durable.callTraces||[],saveDBTraces:durable.saveDBTraces||[]},
       syncQueueCount:Array.isArray(pending)?pending.length:(pending&&typeof pending==="object"?Object.keys(pending).length:0),
       pendingOps:(Array.isArray(pending)?pending:[]).map(item=>({opType:String(item?.type??item?.operationType??"unknown"),status:String(item?.status??"unknown"),retryCount:item?.retryCount??item?.retries??item?.attempts??null,lastError:item?.lastError??item?.error??null})),
       storageStatus
