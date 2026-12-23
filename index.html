@@ -1960,6 +1960,23 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
       font-size: 15px;
     }
   }
+  /* Mobile-safe report tables: preserve RTL structure while isolating numeric/date runs. */
+  .anas-report-table-scroll {
+    display:block; width:100%; max-width:100%; max-height:min(65dvh,560px);
+    overflow-x:auto; overflow-y:auto; direction:rtl; -webkit-overflow-scrolling:touch;
+    overscroll-behavior-inline:contain; border:1px solid var(--mp-border,#cbd5e1);
+    border-radius:10px;
+  }
+  .anas-report-table { min-width:max-content; width:100%; direction:rtl; }
+  .anas-report-table th {
+    position:sticky; top:0; z-index:2; white-space:nowrap;
+    background:var(--mp-table-head,#f1f5f9);
+  }
+  .anas-report-table td { white-space:nowrap; }
+  .anas-report-ltr {
+    display:inline-block; direction:ltr; unicode-bidi:isolate;
+    font-variant-numeric:tabular-nums; text-align:left;
+  }
 </style>
 
 <style id="anas-inventory-card-layout-v1">
@@ -2646,8 +2663,8 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             <div class="content-area" style="padding:14px;">
                 <div class="menu-action-card" style="display:block;padding:16px;">
                     <div style="font-weight:900;font-size:1.05rem;margin-bottom:12px;">🧾 إنشاء سند تحويل جديد</div>
-                    <div class="field-group"><label>من المخزن (المصدر)</label><select id="wtFrom" class="field-input" onchange="wtUpdateAvailability()"></select></div>
-                    <div class="field-group"><label>إلى المخزن (الوجهة)</label><select id="wtTo" class="field-input"></select></div>
+                    <div class="field-group"><label>من المخزن (المصدر)</label><select id="wtFrom" class="field-input" onchange="wtSyncTransferDestinations();wtUpdateAvailability()"></select></div>
+                    <div class="field-group"><label>إلى المخزن (الوجهة)</label><select id="wtTo" class="field-input" onchange="wtUpdateAvailability()"></select></div>
                     <div class="field-group"><label>المنتج</label><select id="wtProduct" class="field-input" onchange="wtUpdateAvailability();wtFillProductPrices()"></select></div>
                     <div id="wtProductPriceInfo" style="padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;margin:8px 0;font-size:13px;color:#334155;">تُعرض أسعار المنتج المسجلة تلقائياً هنا، ويمكن تعديلها قبل اعتماد السند.</div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -2658,7 +2675,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <div id="wtAvailable" style="padding:9px;background:#eff6ff;color:#1d4ed8;border-radius:8px;margin:8px 0;font-weight:800;">اختر المخزن والمنتج لعرض الرصيد</div>
                     <div class="field-group"><label>الكمية المراد تحويلها</label><input id="wtQty" class="field-input" type="number" min="0.001" step="0.001" placeholder="أدخل الكمية" oninput="wtUpdatePriceTotals()"></div>
                     <div class="field-group"><label>ملاحظة (اختياري)</label><input id="wtNote" class="field-input" placeholder="سبب التحويل أو ملاحظات"></div>
-                    <button class="btn-pos-hasib" style="width:100%;background:#0f766e;border-color:#0f766e;padding:13px;margin-top:8px;" onclick="wtCreateTransfer()">✔️ اعتماد سند التحويل وتحديث الأرصدة</button>
+                    <button id="wtCreateTransferBtn" class="btn-pos-hasib" style="width:100%;background:#0f766e;border-color:#0f766e;padding:13px;margin-top:8px;" onclick="wtCreateTransfer()">✔️ اعتماد سند التحويل وتحديث الأرصدة</button>
                 </div>
                 <div class="menu-action-card" style="display:block;margin-top:14px;padding:14px;">
                     <div style="font-weight:900;margin-bottom:10px;">📚 سجل سندات التحويل</div>
@@ -9437,12 +9454,24 @@ function renderPurchasesTable() {
         function wtTryEnsureData(){try{wtEnsureData();return true;}catch(e){alert((e&&e.message)||'بيانات المخازن غير صالحة. أُوقفت العملية دون تعديل الأرصدة.');return false;}}
         function wtBalance(p,warehouse){return wtReadStockBalance(p,warehouse);}
         function wtBalanceLabel(p,warehouse){const balance=wtBalance(p,warehouse);return Number.isFinite(balance)?String(balance):'بيانات غير صالحة';}
+        function wtSyncTransferDestinations(){
+            const from=document.getElementById('wtFrom'),to=document.getElementById('wtTo'),button=document.getElementById('wtCreateTransferBtn'),out=document.getElementById('wtAvailable');
+            if(!from||!to)return false;
+            const source=String(from.value||''),previous=String(to.value||'');
+            const destinations=wtWarehouses().filter(name=>String(name)!==source);
+            to.innerHTML=destinations.map(name=>'<option value="'+wtEsc(name)+'">'+wtEsc(name)+'</option>').join('');
+            to.value=destinations.includes(previous)?previous:(destinations[0]||'');
+            const valid=!!source&&!!to.value&&source!==to.value;
+            if(button){button.disabled=!valid;button.setAttribute('aria-disabled',String(!valid));}
+            if(!valid&&out)out.textContent=destinations.length?'اختر مخزناً للوجهة مختلفاً عن مخزن المصدر.':'لا توجد وجهة صالحة؛ أضف مخزناً آخر قبل اعتماد التحويل.';
+            return valid;
+        }
         function wtInitScreen(){
             if(!wtTryEnsureData())return; const from=document.getElementById('wtFrom'),to=document.getElementById('wtTo'),prod=document.getElementById('wtProduct'); if(!from||!to||!prod)return;
             const wh=wtWarehouses(),oldFrom=from.value,oldTo=to.value,oldProd=prod.value;
             from.innerHTML=wh.map(n=>`<option value="${wtEsc(n)}">${wtEsc(n)}</option>`).join('');
-            to.innerHTML=wh.map(n=>`<option value="${wtEsc(n)}">${wtEsc(n)}</option>`).join('');
-            from.value=wh.includes(oldFrom)?oldFrom:'المخزن الرئيسي';to.value=wh.includes(oldTo)&&oldTo!==from.value?oldTo:(wh.find(n=>n!==from.value)||from.value);
+            from.value=wh.includes(oldFrom)?oldFrom:'المخزن الرئيسي';
+            wtSyncTransferDestinations();
             prod.innerHTML=(AppData.products||[]).map(p=>`<option value="${wtEsc(p.id)}">${wtEsc(p.name)} — الرصيد: ${wtBalanceLabel(p,from.value)} ${wtEsc(p.unit||'')} — شراء: ${wtMoney(p.buyPrice)} د.ج — بيع: ${wtMoney(wtSalePriceOf(p))} د.ج</option>`).join('');
             if((AppData.products||[]).some(p=>String(p.id)===String(oldProd)))prod.value=oldProd;
             wtUpdateAvailability();wtFillProductPrices();wtRenderHistory();
@@ -9484,7 +9513,11 @@ function renderPurchasesTable() {
                 if(!Number.isFinite(destinationBalance))throw Error('رصيد المخزن الوجهة غير صالح.');
                 if(qty>available)throw Error('الكمية غير كافية في '+from);if((buyPrice!==null&&(!Number.isFinite(buyPrice*qty)||buyPrice*qty>Number.MAX_SAFE_INTEGER))||(salePrice!==null&&(!Number.isFinite(salePrice*qty)||salePrice*qty>Number.MAX_SAFE_INTEGER)))throw Error('إجمالي قيمة التحويل يتجاوز المجال الرقمي الآمن.');if(!knownWarehouses.has(to))throw Error('مخزن الوجهة غير موجود.');
                 if(!Number.isFinite(destinationBalance+qty)||destinationBalance+qty>Number.MAX_SAFE_INTEGER)throw Error('الرصيد الناتج في مخزن الوجهة يتجاوز المجال الرقمي الآمن.');
-                if(!confirm('تأكيد تحويل '+qty+' '+(p.unit||'')+' من «'+from+'» إلى «'+to+'»؟ سيتم حفظ السند والحركات والتدقيق.'))return;wtTransferInFlight=true;
+                if(!confirm('تأكيد تحويل '+qty+' '+(p.unit||'')+' من «'+from+'» إلى «'+to+'»؟ سيتم حفظ السند والحركات والتدقيق.'))return;
+                const latestAvailable=wtBalance(p,from),latestDestination=wtBalance(p,to);
+                if(!Number.isFinite(latestAvailable)||qty>latestAvailable)throw Error('تغير رصيد المصدر أو لم تعد الكمية متاحة؛ أعد فحص الرصيد قبل التحويل.');
+                if(!Number.isFinite(latestDestination)||!wtWarehouses().includes(to))throw Error('لم تعد وجهة التحويل صالحة؛ اختر مخزناً آخر.');
+                wtTransferInFlight=true;
                 const hadStockMovements=Object.prototype.hasOwnProperty.call(AppData,'stockMovements');if(!hadStockMovements)AppData.stockMovements=[];const hadWarehouseTransfers=Object.prototype.hasOwnProperty.call(AppData,'warehouseTransfers');const hadAuditTrail=Object.prototype.hasOwnProperty.call(AppData,'auditTrail');
                 const movementsBefore=AppData.stockMovements.slice();const transfersBefore=(AppData.warehouseTransfers||[]).slice();const auditTrailBefore=(AppData.auditTrail||[]).slice();
                 const hadMainStock=Object.prototype.hasOwnProperty.call(p,'stock');const beforeMain=p.stock;
@@ -10429,8 +10462,28 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                 reportModal.setAttribute('aria-modal', 'true');
             }
             const content = document.getElementById('customReportContent');
+            const renderReportCell = cell => {
+                const raw = String(cell ?? '').trim();
+                const dateMatch = raw.match(/^(\\d{4}-\\d{2}-\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?$/);
+                if (dateMatch) {
+                    let display = dateMatch[1];
+                    if (dateMatch[2] !== undefined) {
+                        const parsed = new Date(raw);
+                        if (!Number.isNaN(parsed.getTime())) {
+                            display = `${parsed.getFullYear()}-${String(parsed.getMonth()+1).padStart(2,'0')}-${String(parsed.getDate()).padStart(2,'0')} ${String(parsed.getHours()).padStart(2,'0')}:${String(parsed.getMinutes()).padStart(2,'0')}`;
+                        }
+                    }
+                    return '<bdi class="anas-report-ltr">' + esc(display) + '</bdi>';
+                }
+                if (/^[+\\-−]?[0-9٠-٩۰-۹][0-9٠-٩۰-۹\\s.,/%:+()\\-−]*$/.test(raw)) {
+                    const western = raw.replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))
+                        .replace(/[۰-۹]/g, ch => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)));
+                    return '<bdi class="anas-report-ltr">' + esc(western) + '</bdi>';
+                }
+                return esc(cell);
+            };
             const renderQueryTable = (headers, rows, emptyText) => rows.length
-                ? '<div class="anas-report-table-scroll"><table class="anas-report-table" style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;background:var(--mp-card-bg,#fff);color:var(--mp-text-dark,#0f172a);"><thead><tr style="background:var(--mp-table-head,#f1f5f9);color:var(--mp-text-dark,#0f172a);">' + headers.map(h=>'<th style="padding:7px;border-bottom:1px solid var(--mp-border,#cbd5e1);color:var(--mp-text-dark,#0f172a);">'+esc(h)+'</th>').join('') + '</tr></thead><tbody>' + rows.map(row=>'<tr style="border-bottom:1px solid var(--mp-border,#e2e8f0);color:var(--mp-text-dark,#0f172a);">'+row.map(cell=>'<td style="padding:7px;color:var(--mp-text-dark,#0f172a);">'+esc(cell)+'</td>').join('')+'</tr>').join('') + '</tbody></table></div>'
+                ? '<div class="anas-report-table-scroll" dir="rtl"><table class="anas-report-table" dir="rtl" style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;background:var(--mp-card-bg,#fff);color:var(--mp-text-dark,#0f172a);"><thead><tr style="background:var(--mp-table-head,#f1f5f9);color:var(--mp-text-dark,#0f172a);">' + headers.map(h=>'<th style="padding:7px;border-bottom:1px solid var(--mp-border,#cbd5e1);color:var(--mp-text-dark,#0f172a);">'+esc(h)+'</th>').join('') + '</tr></thead><tbody>' + rows.map(row=>'<tr style="border-bottom:1px solid var(--mp-border,#e2e8f0);color:var(--mp-text-dark,#0f172a);">'+row.map(cell=>'<td style="padding:7px;color:var(--mp-text-dark,#0f172a);">'+renderReportCell(cell)+'</td>').join('')+'</tr>').join('') + '</tbody></table></div>'
                 : '<p style="text-align:center;color:var(--mp-text-muted,#94a3b8);">'+esc(emptyText)+'</p>';
 
             let resolvedReportAuditRows = null;

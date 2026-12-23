@@ -144,6 +144,8 @@ function printerErrorMessage(error){
  if(raw.includes("WEB_BLUETOOTH_UNAVAILABLE"))return "هذا المتصفح لا يدعم Web Bluetooth. استخدم تطبيق RawBT أو جسر الطباعة في Android.";
  if(raw.includes("WEB_USB_UNAVAILABLE"))return "هذا المتصفح لا يدعم WebUSB. استخدم RawBT أو الطباعة عبر Android.";
  if(raw.includes("NOTALLOWEDERROR")||raw.includes("PERMISSION")||raw.includes("SECURITYERROR"))return "لم يُسمح بالوصول إلى الطابعة. امنح إذن Bluetooth للطرفية ثم أعد المحاولة.";
+ if(raw.includes("NOTSUPPORTEDERROR"))return "المتصفح أو الطابعة لا يدعم طريقة الاتصال المطلوبة. استخدم تطبيق RawBT أو جسر الطباعة في Android.";
+ if(raw.includes("NETWORKERROR"))return "انقطع اتصال Bluetooth بالطابعة. تحقق من تشغيلها وقربها من الهاتف، ثم أعد الاقتران أو استخدم RawBT.";
  if(raw.includes("NOTFOUNDERROR")||raw.includes("BLE_PRINTER_NOT_SELECTED")||raw.includes("USB_PRINTER_NOT_SELECTED"))return "أُلغِي اختيار الطابعة أو لم يتم اختيار جهاز. أعد المحاولة واختر الطابعة، أو استخدم RawBT.";
  if(raw.includes("RAWBT_UNAVAILABLE"))return "تطبيق RawBT غير متاح على هذا الجهاز. ثبّت RawBT أو اختر الطباعة عبر Android.";
  if(raw.includes("NO_SUPPORTED_PRINTER_TRANSPORT"))return "لم تتوفر وسيلة طباعة مدعومة. استخدم RawBT أو ثبّت طابعة في نظام Android.";
