@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -540,4 +541,11 @@ test('report tables and warehouse transfer controls retain mobile-safe RTL and d
   assert.match(html, /latestAvailable=wtBalance\(p,from\)/);
   assert.doesNotMatch(html, /Promise\.resolve\(\)\.then\(\(\)=>saveDBDurably\(\)\)/, 'fallback transfer must start durable acknowledgement synchronously so it can join saveDB snapshot');
   assert.match(html, /id="wtCreateTransferBtn"/);
+});
+
+
+test('staging candidate integrity pin matches the reviewed HTML shell', () => {
+  const blob = execFileSync('git', ['hash-object', 'index.html'], { encoding: 'utf8' }).trim();
+  const audit = fs.readFileSync(path.join(ROOT, 'scripts/audit-pr263-v42-integrity.mjs'), 'utf8');
+  assert.match(audit, new RegExp("EXPECTED_CANDIDATE_INDEX_BLOB = '" + blob + "'"));
 });
