@@ -291,16 +291,32 @@ test("fleet audit bridge assigns backup-valid identity and merges every event ex
  assert.equal(mergeFleetAuditTrail(restored,next.auditTrail),0);
 });
 
-test("fleet stock and mirrored audit rows use one durable writer and retain rollback protection",()=>{
+test("fleet stock and mirrored audit rows prepare the V42 journal and acknowledge one durable writer",async()=>{
  const source=readFileSync(new URL("../fleet/truck-runtime.mjs",import.meta.url),"utf8");
+ const indexSource=readFileSync(new URL("../index.html",import.meta.url),"utf8");
  const start=source.indexOf("async function persist(s){");
  const end=source.indexOf("const uuid=",start);
  assert.ok(start>=0&&end>start,"fleet persistence boundary must exist");
  const persist=source.slice(start,end);
- assert.match(persist,/const before=structuredClone\(d\);[\s\S]*?mirror\(d,s\);[\s\S]*?W\.saveDBDurably\(\)!==true[\s\S]*?restoreFleetAppData\(d,before\)/);
- assert.doesNotMatch(persist,/W\.saveDB\s*\(/,"saveDB also starts an IndexedDB write; do not pair it with saveDBDurably");
- assert.equal((persist.match(/W\.saveDBDurably\s*\(/g)||[]).length,1,"one fleet operation must enqueue exactly one durable snapshot write");
- assert.doesNotMatch(source,/W\.saveDB\s*\(\s*\)/,"fleet flows must not pair the asynchronous saveDB mirror with saveDBDurably");
+ assert.match(persist,/const before=structuredClone\(d\);[\s\S]*?await awaitPendingV42DurableSaveAck\(\);[\s\S]*?mirror\(d,s\);[\s\S]*?W\.saveDB\(\)!==true[\s\S]*?W\.saveDBDurably\(\)!==true[\s\S]*?restoreFleetAppData\(d,before\)/);
+ assert.equal((persist.match(/W\.saveDB\s*\(/g)||[]).length,1,"one fleet operation prepares exactly one V42 journal snapshot");
+ assert.equal((persist.match(/W\.saveDBDurably\s*\(/g)||[]).length,1,"one fleet operation requests exactly one durable acknowledgement");
+ assert.ok(persist.indexOf("W.saveDB()")<persist.indexOf("W.saveDBDurably()"),"journal preparation must precede durable acknowledgement");
+ assert.match(indexSource,/anasPersistAppSnapshotOnce\(ANASResilientStorage, serialized, false\)/,"legacy saveDB must register its in-flight snapshot");
+ assert.match(indexSource,/anasPersistAppSnapshotOnce\(storage, serialized, true\)/,"durable save must join the same serialized snapshot");
+ const helperStart=indexSource.indexOf("function anasPersistAppSnapshotOnce(");
+ const helperEnd=indexSource.indexOf("let anasStorageHydrationComplete",helperStart);
+ assert.ok(helperStart>=0&&helperEnd>helperStart,"shared snapshot writer must exist");
+ const sandbox={};
+ vm.runInNewContext(indexSource.slice(helperStart,helperEnd)+"; this.persist=anasPersistAppSnapshotOnce;",sandbox);
+ const writes=[];
+ const ack=Promise.resolve({mode:"INDEXEDDB"});
+ const storage={setSync:(key,payload)=>{writes.push({key,payload});return ack;}};
+ const prepared=sandbox.persist(storage,"same-snapshot",false);
+ const durable=sandbox.persist(storage,"same-snapshot",true);
+ assert.equal(writes.length,1,"saveDB and saveDBDurably must issue one IndexedDB write for identical payloads");
+ assert.equal(prepared,durable,"durable acknowledgement must join the already-running write");
+ await durable;
  assert.match(source,/name==="pos"[\s\S]{0,260}W\.saveDBDurably\(\)!==true/,"selecting the truck POS warehouse must use one durable save");
 });
 
