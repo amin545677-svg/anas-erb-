@@ -28,12 +28,40 @@
   }
   let durableWriteFailed = false;
   let durableWritesInFlight = 0;
+  let appDataMutationSeq = 0;
+  let durableRetryScheduled = false;
+  function markAppDataMutated() {
+    appDataMutationSeq += 1;
+    if (durableWritesInFlight > 0) durability('saving', '… جارٍ حفظ التعديلات الأحدث');
+    return appDataMutationSeq;
+  }
+  function hasUncommittedAppDataChanges() {
+    const storage = g.ANASResilientStorage, data = g.AppData;
+    if (!storage || typeof storage.getCommittedSnapshot !== 'function' ||
+        typeof storage.canonicalizeJson !== 'function' || !data ||
+        (typeof storage.ready === 'function' && !storage.ready())) return false;
+    try {
+      const committed = storage.getCommittedSnapshot();
+      return !!committed && storage.canonicalizeJson(committed) !== storage.canonicalizeJson(data);
+    } catch (_) { return false; }
+  }
+  function scheduleDurableSaveRetry() {
+    if (durableRetryScheduled || typeof g.saveDBDurably !== 'function') return;
+    durableRetryScheduled = true;
+    durability('saving', '… جارٍ حفظ التعديلات الأحدث');
+    Promise.resolve().then(async () => {
+      durableRetryScheduled = false;
+      // Another in-flight writer will perform the final snapshot comparison.
+      if (durableWritesInFlight > 0) return;
+      try { await g.saveDBDurably(); } catch (_) { /* the wrapper publishes the durable failure */ }
+    });
+  }
   function beginDurableWrite() {
     durableWritesInFlight += 1;
     durability('saving', '… جارٍ الحفظ');
     emit('anas:durability-saving');
   }
-  function finishDurableWrite(result) {
+  function finishDurableWrite(result, writeSeq = appDataMutationSeq) {
     durableWritesInFlight = Math.max(0, durableWritesInFlight - 1);
     if (result === false) {
       if (durableWritesInFlight > 0) {
@@ -46,6 +74,13 @@
     }
     if (durableWritesInFlight > 0) {
       durability('saving', '… جارٍ الحفظ');
+      return result;
+    }
+    // A successful older snapshot is not a failed write when AppData changed
+    // while it was being persisted. Queue one guaranteed follow-up durable save.
+    if (appDataMutationSeq > writeSeq || hasUncommittedAppDataChanges()) {
+      durableWriteFailed = false;
+      scheduleDurableSaveRetry();
       return result;
     }
     durableWriteFailed = false;
@@ -104,10 +139,11 @@
     if (typeof g.saveDBDurably !== 'function' || g.saveDBDurably.__anasR40Wrapped) return false;
     const original = g.saveDBDurably;
     const wrapped = async function () {
+      const writeSeq = appDataMutationSeq;
       beginDurableWrite();
       try {
         const result = await original.apply(this, arguments);
-        return finishDurableWrite(result);
+        return finishDurableWrite(result, writeSeq);
       } catch (error) {
         failDurableWrite();
         throw error;
@@ -129,8 +165,11 @@
   ['anas:storage-restore-failed','anas:storage-rollback-failed','anas:durability-restore-failed'].forEach(type=>{
     g.document.addEventListener(type,()=>markDurabilityFailure('⚠ فشل استرجاع الحالة السابقة'));
   });
+  g.document.addEventListener('anas:appdata-updated', markAppDataMutated);
   g.document.addEventListener('anas:appdata-updated', syncLiveDurabilityStatusBar);
+  g.document.addEventListener('anas:pos-cart-updated', markAppDataMutated);
   g.document.addEventListener('anas:pos-cart-updated', syncLiveDurabilityStatusBar);
+  g.markAppDataMutated = markAppDataMutated;
   hookDurableSave(); syncLiveDurabilityStatusBar();
 
   // Customer reconciliation: clientMovements is canonical. Invoices fill legacy missing

@@ -68,6 +68,33 @@ test('one live status bar owns durable-save and network DOM updates without a co
   assert.doesNotMatch(source, /anasDurabilityStatus/);
   assert.doesNotMatch(source, /badge\.textContent\s*=\s*['"]r40['"]/, 'DOM repairs must not overwrite the verified build SHA with a hard-coded version');
 });
+test('a mutation during an older durable write schedules a second write without a false failure badge', async () => {
+  const snapshot = { value: { revision: 1 } };
+  const appData = { revision: 1 };
+  const h = harness(snapshot, appData);
+  let releaseFirst;
+  let calls = 0;
+  h.window.saveDBDurably = async () => {
+    calls += 1;
+    if (calls === 1) return new Promise(resolve => { releaseFirst = resolve; });
+    snapshot.value = structuredClone(appData);
+    return true;
+  };
+  h.window.dispatchEvent({ type: 'anas:storage-hydrated' });
+  const firstWrite = h.window.saveDBDurably();
+  appData.revision = 2;
+  h.document.dispatchEvent({ type: 'anas:appdata-updated' });
+  assert.equal(h.bar.dataset.durabilityState, 'saving');
+  assert.equal(h.durabilityBadge.textContent, '… جارٍ حفظ التعديلات الأحدث');
+  releaseFirst(true);
+  assert.equal(await firstWrite, true);
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 2, 'the latest AppData snapshot must be persisted by a follow-up cycle');
+  assert.equal(h.bar.dataset.durabilityState, 'committed');
+  assert.equal(h.durabilityBadge.textContent, '✓ محفوظ بأمان');
+});
+
 test('committed is never shown when the durable snapshot differs from AppData', () => {
   const h = harness({ value: { revision: 1 } }, { revision: 2 });
   assert.equal(h.bar.dataset.durabilityState, 'uncommitted');
