@@ -206,33 +206,39 @@ function buildSalePosting(state, request, ids, createdAt) {
     const customers = (state.customers || []).filter(c=>c && String(c.id)===request.customerId);
     if (customers.length!==1) throw new Error('customer is missing or ambiguous');
     const customer=customers[0];
-    if (customer.ledgerVersion!==2) throw new Error('Customer sale blocked: customer ledger must be reconciled to ledgerVersion 2 before posting; credit sales are not permitted on legacy ledgers.');
-    if (!Array.isArray(state.clientMovements)) state.clientMovements=[];
-    if (!Array.isArray(state.settlementAllocations)) state.settlementAllocations=[];
-    const debit = ReverseLedgerSafeSealClient(state, {
-      movementId: ids.clientDebitId, clientId:request.customerId, type:'invoice_debit',
-      amountCentimes:totalCentimes, direction:'debit', referenceType:'sales_invoice',
-      referenceId:ids.invoiceId, createdAt
-    });
-    state.clientMovements.push(debit);
-    const previousDebt = moneyToCentimes(customer.debt ?? 0, 'customer debt');
-    const nextDebt = BigInt(previousDebt) + BigInt(remainingCentimes);
-    if (nextDebt > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('customer debt exceeds safe centime range');
-    customer.debt = Number(nextDebt)/100;
-    if (request.paidCentimes>0) {
-      const receipt = ReverseLedgerSafeSealClient(state, {
-        movementId: ids.clientReceiptId, clientId:request.customerId, type:'receipt',
-        amountCentimes:request.paidCentimes, direction:'credit', referenceType:'customer_debt',
-        referenceId:request.customerId, createdAt
+    // A legacy customer may be referenced on a fully paid sale, but must never
+    // receive credit or be mutated until its ledger has been reconciled to V2.
+    if (customer.ledgerVersion!==2 && remainingCentimes>0) {
+      throw new Error('Customer credit sale blocked: customer ledger must be reconciled to ledgerVersion 2 before posting.');
+    }
+    if (customer.ledgerVersion===2) {
+      if (!Array.isArray(state.clientMovements)) state.clientMovements=[];
+      if (!Array.isArray(state.settlementAllocations)) state.settlementAllocations=[];
+      const debit = ReverseLedgerSafeSealClient(state, {
+        movementId: ids.clientDebitId, clientId:request.customerId, type:'invoice_debit',
+        amountCentimes:totalCentimes, direction:'debit', referenceType:'sales_invoice',
+        referenceId:ids.invoiceId, createdAt
       });
-      state.clientMovements.push(receipt);
-      const allocation = ReverseLedgerSafeSealAllocation(state, {
-        allocationId:ids.allocationId, partyType:'customer', partyId:request.customerId,
-        invoiceType:'sales_invoice', invoiceId:ids.invoiceId,
-        sourceMovementId:ids.paymentMovementId, sourceMovementType:'sales_invoice',
-        amountCentimes:request.paidCentimes, createdAt
-      });
-      state.settlementAllocations.push(allocation);
+      state.clientMovements.push(debit);
+      const previousDebt = moneyToCentimes(customer.debt ?? 0, 'customer debt');
+      const nextDebt = BigInt(previousDebt) + BigInt(remainingCentimes);
+      if (nextDebt > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('customer debt exceeds safe centime range');
+      customer.debt = Number(nextDebt)/100;
+      if (request.paidCentimes>0) {
+        const receipt = ReverseLedgerSafeSealClient(state, {
+          movementId: ids.clientReceiptId, clientId:request.customerId, type:'receipt',
+          amountCentimes:request.paidCentimes, direction:'credit', referenceType:'customer_debt',
+          referenceId:request.customerId, createdAt
+        });
+        state.clientMovements.push(receipt);
+        const allocation = ReverseLedgerSafeSealAllocation(state, {
+          allocationId:ids.allocationId, partyType:'customer', partyId:request.customerId,
+          invoiceType:'sales_invoice', invoiceId:ids.invoiceId,
+          sourceMovementId:ids.paymentMovementId, sourceMovementType:'sales_invoice',
+          amountCentimes:request.paidCentimes, createdAt
+        });
+        state.settlementAllocations.push(allocation);
+      }
     }
   }
   return { invoice, stockMovements, financialMovement, totalCentimes, remainingCentimes };

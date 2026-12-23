@@ -239,6 +239,27 @@ test('credit sale rejects customer ledger below version 2 with a specific error 
  assert.equal(JSON.parse(db.read(path).payload).invoices.length,0);
 });
 
+test('fully paid sale may reference a legacy customer without mutating its legacy ledger',async()=>{
+ const {handler,db,request,uid}=handlerFixture();
+ const path='users/'+uid+'/snapshots/latest';
+ const snapshot=JSON.parse(db.read(path).payload);
+ snapshot.customers[0].ledgerVersion=1;
+ snapshot.customers[0].debt=0;
+ db.records.set(path,{payload:JSON.stringify(snapshot)});
+ request.data.paidCentimes=1000;
+ const result=await handler(request);
+ assert.equal(result.status,'POSTED');
+ assert.equal(db.commitCount,1);
+ const after=JSON.parse(db.read(path).payload);
+ assert.equal(after.invoices.length,1);
+ assert.equal(after.invoices[0].remainingCentimes,0);
+ assert.equal(after.customers[0].ledgerVersion,1);
+ assert.equal(after.customers[0].debt,0);
+ assert.equal(after.clientMovements.length,0);
+ assert.equal(after.settlementAllocations.length,0);
+ assert.equal(after.cashMovements.length,1);
+});
+
 test('profit report returns null total profit when any SALE_OUT valuation is MISSING',()=>{
  const report=buildSaleProfitReport({id:'INV-1',items:[{productId:'P-1',netLineTotalCentimes:1000},{productId:'P-2',netLineTotalCentimes:500}]},[
   {type:'SALE_OUT',referenceId:'INV-1',productId:'P-1',valuationStatus:'VALUED',originalSaleCostCentimes:600},
