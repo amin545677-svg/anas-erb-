@@ -98,7 +98,7 @@ function buildSalePosting(state, request, ids, createdAt) {
   if (warehouseMatches.length !== 1) throw new Error('warehouse is missing or ambiguous');
   const warehouse = warehouseMatches[0];
   const isMain = warehouse.kind === 'MAIN' || warehouse.type === 'MAIN' || warehouse.isMain === true;
-  const grantScope = { tenantId: warehouse.tenantId || state.tenantId, storeId: warehouse.storeId || warehouse.id, warehouseId: warehouse.id };
+  const grantScope = { tenantId: warehouse.tenantId || state.tenantId, storeId: warehouse.storeId || state.storeId || warehouse.id, warehouseId: warehouse.id };
   if (!grantScope.storeId) throw new Error('warehouse store scope is unresolved');
   const products = new Map();
   const lines = [];
@@ -107,6 +107,7 @@ function buildSalePosting(state, request, ids, createdAt) {
     if (matches.length !== 1) throw new Error('product is missing or ambiguous: ' + inputLine.productId);
     const product = matches[0];
     if (product.tenantId && product.tenantId !== grantScope.tenantId) throw new Error('product belongs to another tenant');
+    if (product.storeId && product.storeId !== grantScope.storeId) throw new Error('product belongs to another store');
     const rawStock = isMain ? product.stock : product.warehouseStock && product.warehouseStock[request.warehouseId];
     const available = decimalMicroUnits(rawStock, 'available stock for ' + inputLine.productId);
     if (available < inputLine.quantityMicroUnits) throw new Error('insufficient stock for product ' + inputLine.productId);
@@ -305,7 +306,7 @@ function createSaleInvoiceHandler({ db, getUser, FieldValue, HttpsError, Reverse
         state.currentUser={id:uid,name:authUser.displayName||uid};
         const warehouse=(state.warehouses||[]).find(row=>row&&String(row.id)===normalized.warehouseId);
         if(!warehouse)fail('failed-precondition','Warehouse is missing from trusted snapshot.');
-        try{SharedApplicationCore.authorizeFinancialScope({uid,grant,action:PERMISSIONS.SALE_INVOICE_POST,resource:warehouse,state},authorizeFinancialScope);}
+        try{SharedApplicationCore.authorizeFinancialScope({uid,grant,action:PERMISSIONS.SALE_INVOICE_POST,resource:{...warehouse,storeId:warehouse.storeId||state.storeId||warehouse.id},state},authorizeFinancialScope);}
         catch(error){fail('permission-denied',String(error.message||error));}
         if(normalized.customerId){
           const customer=(state.customers||[]).find(row=>row&&String(row.id)===normalized.customerId);

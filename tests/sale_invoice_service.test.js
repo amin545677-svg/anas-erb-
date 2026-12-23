@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   moneyToCentimes, decimalMicroUnits, normalizeSaleRequest,
-  resolveUnitPrice, allocateDiscount, buildSalePosting
+  resolveUnitPrice, allocateDiscount, buildSalePosting, createSaleInvoiceHandler
 } = require('../functions/sale-invoice-service.js');
 const ReverseLedger = require('../functions/lib/reverse-ledger.js');
 
@@ -118,4 +118,90 @@ test('partial payment updates only exact remaining customer debt in centimes',()
   assert.equal(posted.invoice.remainingCentimes,667);
   assert.equal(state.customers[0].debt,6.67);
   assert.equal(ReverseLedger.validateReverseLedgerParity(state),true);
+});
+
+
+class SaleHttpsError extends Error { constructor(code,message){super(message);this.code=code;} }
+function saleRef(path) {
+  return { path, id:path.split('/').pop(), collection(name){return {doc:id=>saleRef(path+'/'+name+'/'+id)};} };
+}
+class SaleSnapshot {
+  constructor(ref,value){this.ref=ref;this.exists=value!==undefined;this.value=value===undefined?undefined:structuredClone(value);}
+  data(){return this.value===undefined?undefined:structuredClone(this.value);}
+  get(key){return this.value&&this.value[key];}
+}
+class SaleMemoryFirestore {
+  constructor(seed){this.records=new Map(Object.entries(seed));this.commitCount=0;}
+  collection(name){return {doc:id=>saleRef(name+'/'+id)};}
+  async runTransaction(callback){
+    const writes=[];
+    const tx={
+      getAll:async(...refs)=>refs.map(ref=>new SaleSnapshot(ref,this.records.get(ref.path))),
+      update:(ref,value)=>writes.push({type:'update',ref,value:structuredClone(value)}),
+      create:(ref,value)=>writes.push({type:'create',ref,value:structuredClone(value)})
+    };
+    const result=await callback(tx);
+    const next=new Map(this.records);
+    for(const w of writes){
+      const exists=next.has(w.ref.path);
+      if(w.type==='create'&&exists)throw new Error('ALREADY_EXISTS');
+      if(w.type==='update'&&!exists)throw new Error('NOT_FOUND');
+      next.set(w.ref.path,w.type==='create'?w.value:{...next.get(w.ref.path),...w.value});
+    }
+    this.records=next;
+    if(writes.length)this.commitCount++;
+    return result;
+  }
+  read(path){return this.records.get(path);}
+}
+function handlerFixture({periodStatus='OPEN',permissions=['sale_invoice_post']}={}) {
+  const uid='firebase-sale-user-1';
+  const data={
+    operationId:'SALE-OP-00000001',periodId:'FY-2026-12',warehouseId:'WH-MAIN',
+    priceTier:1,customerId:'C-1',paidCentimes:1000,paymentChannel:'cash',
+    discountCentimes:0,lines:[{productId:'P-1',quantityMicroUnits:1000000}]
+  };
+  const state=fixture();
+  const db=new SaleMemoryFirestore({
+    ['users/'+uid+'/snapshots/latest']:{payload:JSON.stringify(state)},
+    ['reverseLedgerGrants/'+uid]:{uid,active:true,status:'ACTIVE',schemaVersion:1,tenantId:'TENANT-1',storeIds:['STORE-1'],permissions},
+    'financialPeriods/FY-2026-12':{status:periodStatus}
+  });
+  const handler=createSaleInvoiceHandler({
+    db,getUser:async()=>({disabled:false,displayName:'Sale Test'}),
+    FieldValue:{serverTimestamp:()=> 'SERVER_TIMESTAMP'},
+    HttpsError:SaleHttpsError,ReverseLedger,now:()=>1798063200000
+  });
+  return {db,handler,request:{auth:{uid},app:{appId:'test-app'},data},uid};
+}
+test('server sale callable requires Firebase Auth and App Check before any write',async()=>{
+  const {handler,db,request}=handlerFixture();
+  await assert.rejects(()=>handler({...request,app:null}),e=>e.code==='failed-precondition');
+  await assert.rejects(()=>handler({...request,auth:null}),e=>e.code==='unauthenticated');
+  assert.equal(db.commitCount,0);
+});
+test('sale posting atomically commits snapshot and deterministic operation record, then safely replays',async()=>{
+  const {handler,db,request,uid}=handlerFixture();
+  const first=await handler(request);
+  assert.equal(first.status,'POSTED');
+  assert.equal(first.invoice.invoiceLedgerVersion,2);
+  assert.equal(db.commitCount,1);
+  const snapshot=JSON.parse(db.read('users/'+uid+'/snapshots/latest').payload);
+  assert.equal(snapshot.products[0].stock,3);
+  assert.equal(snapshot.stockMovements.filter(x=>x.type==='SALE_OUT').length,1);
+  assert.equal(snapshot.invoices.length,1);
+  const replay=await handler(request);
+  assert.deepEqual(replay,first);
+  assert.equal(db.commitCount,1);
+  assert.equal(JSON.parse(db.read('users/'+uid+'/snapshots/latest').payload).products[0].stock,3);
+});
+test('sale callable rejects closed periods and missing operation permission without changing snapshot',async()=>{
+  const closed=handlerFixture({periodStatus:'CLOSED'});
+  const before=closed.db.read('users/'+closed.uid+'/snapshots/latest').payload;
+  await assert.rejects(()=>closed.handler(closed.request),e=>e.code==='failed-precondition'&&/not OPEN/.test(e.message));
+  assert.equal(closed.db.read('users/'+closed.uid+'/snapshots/latest').payload,before);
+  assert.equal(closed.db.commitCount,0);
+  const denied=handlerFixture({permissions:[]});
+  await assert.rejects(()=>denied.handler(denied.request),e=>e.code==='permission-denied');
+  assert.equal(denied.db.commitCount,0);
 });
