@@ -14894,7 +14894,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
         }
         function reportDisplayDate(value) {
             const raw = String(value ?? '').trim();
-            if (!/^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$/.test(raw)) return String(value ?? '');
+            if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T.*)?$/.test(raw)) return String(value ?? '');
             const parsed = reportParseDate(raw);
             if (!parsed) return raw;
             return new Intl.DateTimeFormat('ar-DZ', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(parsed);
