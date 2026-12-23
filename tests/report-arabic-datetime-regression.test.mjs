@@ -235,19 +235,21 @@ test('store movement invoice table uses the same cash-paid precedence and centim
    'the report must not fabricate a cash balance from invoice receipts minus expenses');
 });
 
+
+const runtime=fs.readFileSync('anas-live-status.js','utf8');
 test('ISO report date cells are rendered as localized Algeria dates without changing invalid values',()=>{
- const start=html.indexOf('function reportParseDate(value) {');
- const end=html.indexOf('const ANAS_REPORT_RANGE_STORAGE_KEY',start);
- assert.ok(start>=0&&end>start,'report date parser and display formatter must exist');
- const formatter=vm.runInNewContext('(()=>{'+html.slice(start,end)+';return reportDisplayDate;})()');
+ const start=runtime.indexOf('function formatReportDateCell(value) {');
+ const end=runtime.indexOf('function applyReportMobileHardening()',start);
+ assert.ok(start>=0&&end>start,'runtime report date formatter must exist');
+ const formatter=vm.runInNewContext('(()=>{'+runtime.slice(start,end)+';return formatReportDateCell;})()');
  assert.notEqual(formatter('2026-11-06T09:15:00'),'2026-11-06T09:15:00');
  assert.equal(formatter('not-an-iso-date'),'not-an-iso-date');
  assert.equal(formatter('2026-02-31'),'2026-02-31');
 });
 test('report tables are RTL, horizontally contained, sticky-headed and use tabular numerals',()=>{
- assert.match(html,/anas-report-mobile-rtl-hardening/);
- assert.match(html,/anas-report-table-scroll\" dir=\"rtl/);
- assert.match(html,/table-layout:fixed/);
- assert.match(html,/font-variant-numeric:tabular-nums/);
- assert.match(html,/position:sticky;top:0/);
+ assert.match(runtime,/anas-report-mobile-rtl-hardening/);
+ assert.match(runtime,/table\.style\.tableLayout='fixed'/);
+ assert.match(runtime,/fontVariantNumeric='tabular-nums'/);
+ assert.match(runtime,/th\.style\.position='sticky'/);
+ assert.match(runtime,/MutationObserver/);
 });

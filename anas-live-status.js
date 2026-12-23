@@ -1476,8 +1476,144 @@
     card.style.setProperty('pointer-events','auto','important');
     return true;
   }
+
+  function formatReportDateCell(value) {
+    const raw=String(value??'').trim();
+    const match=/^([0-9]{4})-([0-9]{2})-([0-9]{2})(?:T.*)?$/.exec(raw);
+    if(!match)return String(value??'');
+    const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
+    const localDate=new Date(year,month-1,day);
+    if(localDate.getFullYear()!==year||localDate.getMonth()!==month-1||localDate.getDate()!==day)return raw;
+    if(raw.includes('T')) {
+      const timestamp=new Date(raw);
+      if(!Number.isNaN(timestamp.getTime()))return timestamp.toLocaleString('ar-DZ');
+    }
+    return localDate.toLocaleDateString('ar-DZ');
+  }
+  function applyReportMobileHardening() {
+    const doc=g.document;
+    if(!doc)return false;
+    if(!doc.getElementById('anas-report-mobile-rtl-hardening')) {
+      const style=doc.createElement('style');
+      style.id='anas-report-mobile-rtl-hardening';
+      style.textContent='#customReportModal #customReportContent{direction:rtl;width:100%;max-width:100%;min-width:0;overflow-x:hidden}#customReportModal #customReportContent .anas-report-table-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;direction:rtl}#customReportModal #customReportContent table{direction:rtl;min-width:560px;max-width:none;table-layout:fixed;font-variant-numeric:tabular-nums}#customReportModal #customReportContent th{position:sticky;top:0;z-index:2}#customReportModal #customReportContent th,#customReportModal #customReportContent td{box-sizing:border-box;max-width:240px;overflow-wrap:anywhere;word-break:normal;white-space:normal}@media(max-width:480px){#customReportModal #customReportContent .anas-report-table-scroll{max-height:65vh}#customReportModal #customReportContent table{font-size:11px}}';
+      (doc.head||doc.documentElement).appendChild(style);
+    }
+    const root=doc.getElementById('customReportContent');
+    if(!root)return false;
+    root.setAttribute('dir','rtl');
+    root.style.maxWidth='100%';
+    root.style.minWidth='0';
+    root.style.overflowX='hidden';
+    root.querySelectorAll('.anas-report-table-scroll').forEach(wrapper=>{
+      wrapper.setAttribute('dir','rtl');
+      wrapper.style.maxWidth='100%';
+      wrapper.style.minWidth='0';
+      wrapper.style.overflowX='auto';
+      wrapper.style.webkitOverflowScrolling='touch';
+    });
+    root.querySelectorAll('table').forEach(table=>{
+      table.setAttribute('dir','rtl');
+      table.style.tableLayout='fixed';
+      table.style.minWidth='560px';
+      table.style.fontVariantNumeric='tabular-nums';
+      table.querySelectorAll('th').forEach(th=>{th.style.position='sticky';th.style.top='0';th.style.zIndex='2';});
+      table.querySelectorAll('th,td').forEach(cell=>{cell.style.maxWidth='240px';cell.style.overflowWrap='anywhere';cell.style.whiteSpace='normal';});
+      table.querySelectorAll('td').forEach(cell=>{
+        const raw=String(cell.textContent||'').trim();
+        if(cell.dataset.anasIsoDateSource===raw)return;
+        const formatted=formatReportDateCell(raw);
+        if(formatted!==raw){cell.dataset.anasIsoDateSource=raw;cell.textContent=formatted;}
+      });
+      if(table.parentElement&&!table.parentElement.classList.contains('anas-report-table-scroll')) {
+        table.parentElement.style.maxWidth='100%';
+        table.parentElement.style.overflowX='auto';
+        table.parentElement.style.webkitOverflowScrolling='touch';
+      }
+    });
+    if(!root.dataset.anasReportMobileObserver&&typeof g.MutationObserver==='function') {
+      const observer=new g.MutationObserver(()=>applyReportMobileHardening());
+      observer.observe(root,{childList:true,subtree:true});
+      root.dataset.anasReportMobileObserver='1';
+    }
+    return true;
+  }
+
+
+  function applyWarehouseTransferDestinationGuard() {
+    const from=g.document&&g.document.getElementById('wtFrom');
+    const to=g.document&&g.document.getElementById('wtTo');
+    if(!from||!to)return false;
+    const sourceNames=Array.from(from.options||[]).map(option=>String(option.value||'')).filter(Boolean);
+    const previous=String(to.value||'');
+    const targets=sourceNames.filter(name=>name!==String(from.value||''));
+    to.innerHTML='';
+    targets.forEach(name=>{const option=g.document.createElement('option');option.value=name;option.textContent=name;to.appendChild(option);});
+    to.value=targets.includes(previous)?previous:(targets[0]||'');
+    const button=g.document.getElementById('wtConfirmButton')||g.document.querySelector('button[onclick*="wtCreateTransfer"]');
+    if(button){button.id='wtConfirmButton';button.disabled=!targets.length||!to.value||to.value===from.value;button.setAttribute('aria-disabled',button.disabled?'true':'false');}
+    if(!from.dataset.anasTransferGuardBound){from.addEventListener('change',applyWarehouseTransferDestinationGuard);from.dataset.anasTransferGuardBound='1';}
+    if(!to.dataset.anasTransferGuardBound){to.addEventListener('change',applyWarehouseTransferDestinationGuard);to.dataset.anasTransferGuardBound='1';}
+    return true;
+  }
+  function installWarehouseTransferConfirmGuard() {
+    const original=g.confirm;
+    if(typeof original!=='function'||original.__anasWarehouseTransferGuard)return false;
+    const wrapped=function(message) {
+      const accepted=original.apply(g,arguments);
+      if(!accepted||!String(message||'').startsWith('تأكيد تحويل '))return accepted;
+      const from=g.document&&g.document.getElementById('wtFrom');
+      const to=g.document&&g.document.getElementById('wtTo');
+      const productSelect=g.document&&g.document.getElementById('wtProduct');
+      const quantityInput=g.document&&g.document.getElementById('wtQty');
+      const data=g.AppData;
+      const source=String(from&&from.value||''),destination=String(to&&to.value||'');
+      const productId=String(productSelect&&productSelect.value||'');
+      const qty=Number(quantityInput&&quantityInput.value);
+      const products=Array.isArray(data&&data.products)?data.products:[];
+      const matches=products.filter(product=>product&&String(product.id)===productId);
+      const names=Array.from(from&&from.options||[]).map(option=>String(option.value||''));
+      if(!from||!to||!source||!destination||source===destination||!names.includes(source)||!names.includes(destination)||matches.length!==1||!Number.isFinite(qty)||qty<=0) {
+        if(typeof g.alert==='function')g.alert('تغيرت بيانات التحويل أو لم تعد الوجهة صالحة. لم يتم ترحيل أي حركة.');
+        return false;
+      }
+      const product=matches[0];
+      const available=typeof g.wtBalance==='function'?g.wtBalance(product,source):Number(source==='المخزن الرئيسي'?product.stock:product.warehouseStock&&product.warehouseStock[source]);
+      const destinationBalance=typeof g.wtBalance==='function'?g.wtBalance(product,destination):Number(destination==='المخزن الرئيسي'?product.stock:product.warehouseStock&&product.warehouseStock[destination]);
+      if(!Number.isFinite(available)||!Number.isFinite(destinationBalance)||qty>available||!Number.isFinite(destinationBalance+qty)||destinationBalance+qty>Number.MAX_SAFE_INTEGER) {
+        if(typeof g.alert==='function')g.alert('تغير رصيد المخزن أثناء التأكيد. الكمية المتاحة الآن: '+(Number.isFinite(available)?available:'غير صالحة')+'. لم يتم ترحيل التحويل.');
+        return false;
+      }
+      return true;
+    };
+    wrapped.__anasWarehouseTransferGuard=true;
+    g.confirm=wrapped;
+    return true;
+  }
+  function installWarehouseTransferGuards() {
+    const wrapAfter=function(name,checkBefore) {
+      const original=g[name];
+      if(typeof original!=='function'||original.__anasWarehouseTransferGuard)return false;
+      const wrapped=function() {
+        if(checkBefore)applyWarehouseTransferDestinationGuard();
+        const result=original.apply(this,arguments);
+        if(result&&typeof result.then==='function')return result.finally(applyWarehouseTransferDestinationGuard);
+        applyWarehouseTransferDestinationGuard();
+        return result;
+      };
+      wrapped.__anasWarehouseTransferGuard=true;
+      g[name]=wrapped;
+      return true;
+    };
+    wrapAfter('wtInitScreen',false);
+    wrapAfter('wtUpdateAvailability',false);
+    wrapAfter('wtCreateTransfer',true);
+    installWarehouseTransferConfirmGuard();
+    applyWarehouseTransferDestinationGuard();
+  }
+
   function applyR46DomRepairs(){
-    installInquiryTabs();compactCustomerActions();normalizeInvoiceCurrency();restoreAiPdfUploadCard();
+    installInquiryTabs();compactCustomerActions();normalizeInvoiceCurrency();restoreAiPdfUploadCard();applyReportMobileHardening();applyWarehouseTransferDestinationGuard();
     const badge=g.document.getElementById('anas-status-version-badge'),bar=g.document.getElementById('anas-live-status-bar');
     syncBuildIdentity();
     const trucks=g.document.getElementById('view-trucks');
@@ -1634,7 +1770,7 @@
     g.anasExportCurrentReportXLSX=exportSafe;
     return true;
   }
-  function installNavigationHooks(){hookOpenView();hookShowReportDetails();hookReportItemInRange();installMicroPosAnalyticsPeriodAdapter();installAndroidPrintCompatibility();installSavedPrinterSettingsAdapter();installCurrentReportXlsxOverride();}
+  function installNavigationHooks(){hookOpenView();hookShowReportDetails();hookReportItemInRange();installMicroPosAnalyticsPeriodAdapter();installAndroidPrintCompatibility();installSavedPrinterSettingsAdapter();installCurrentReportXlsxOverride();installWarehouseTransferGuards();}
   if(g.document.readyState==='loading'){
     g.document.addEventListener('DOMContentLoaded',function(){installNavigationHooks();scheduleDomRepairs();},{once:true});
   }else{installNavigationHooks();scheduleDomRepairs();}
