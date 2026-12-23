@@ -10464,7 +10464,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             const content = document.getElementById('customReportContent');
             const renderReportCell = cell => {
                 const raw = String(cell ?? '').trim();
-                const dateMatch = raw.match(/^(\\d{4}-\\d{2}-\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?$/);
+                const dateMatch = raw.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/);
                 if (dateMatch) {
                     let display = dateMatch[1];
                     if (dateMatch[2] !== undefined) {
@@ -10475,7 +10475,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                     }
                     return '<bdi class="anas-report-ltr">' + esc(display) + '</bdi>';
                 }
-                if (/^[+\\-−]?[0-9٠-٩۰-۹][0-9٠-٩۰-۹\\s.,/%:+()\\-−]*$/.test(raw)) {
+                if (/^[+\-−]?[0-9٠-٩۰-۹][0-9٠-٩۰-۹\s.,/%:+()\-−]*$/.test(raw)) {
                     const western = raw.replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))
                         .replace(/[۰-۹]/g, ch => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)));
                     return '<bdi class="anas-report-ltr">' + esc(western) + '</bdi>';

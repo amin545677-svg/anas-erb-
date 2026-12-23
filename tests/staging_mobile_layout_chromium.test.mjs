@@ -532,11 +532,11 @@ test('inventory product cards remain isolated and readable at narrow mobile widt
 
 test('report tables and warehouse transfer controls retain mobile-safe RTL and destination guards', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.match(html, /\\.anas-report-table-scroll[\\s\\S]*?overflow-x:auto/);
-  assert.match(html, /\\.anas-report-table th[\\s\\S]*?position:sticky/);
+  assert.match(html, /\.anas-report-table-scroll[\s\S]*?overflow-x:auto/);
+  assert.match(html, /\.anas-report-table th[\s\S]*?position:sticky/);
   assert.match(html, /class="anas-report-ltr"/);
-  assert.match(html, /function wtSyncTransferDestinations\\([\\s\\S]*?filter\\(name=>String\\(name\\)!==source\\)/);
-  assert.match(html, /wtSyncTransferDestinations\\(\\);wtUpdateAvailability\\(\\)/);
-  assert.match(html, /latestAvailable=wtBalance\\(p,from\\)/);
+  assert.match(html, /function wtSyncTransferDestinations\([\s\S]*?filter\(name=>String\(name\)!==source\)/);
+  assert.match(html, /wtSyncTransferDestinations\(\);wtUpdateAvailability\(\)/);
+  assert.match(html, /latestAvailable=wtBalance\(p,from\)/);
   assert.match(html, /id="wtCreateTransferBtn"/);
 });

@@ -55,7 +55,7 @@ test('product kardex excludes cancelled, reversed, draft and unposted invoices t
 
 const runtime = fs.readFileSync('anas-live-status.js', 'utf8');
 const reportWindow = {
-  document: { getElementById: () => null, addEventListener: () => {} },
+  document: { getElementById: () => null, addEventListener: () => {}, createElement: () => ({ style: {}, setAttribute() {} }), head: { appendChild() {} } },
   navigator: { onLine: true },
   addEventListener: () => {},
   showReportDetails: () => 'original'
