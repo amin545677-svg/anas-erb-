@@ -308,7 +308,7 @@ test("fleet stock and mirrored audit rows prepare the V42 journal and acknowledg
  const helperEnd=indexSource.indexOf("let anasStorageHydrationComplete",helperStart);
  assert.ok(helperStart>=0&&helperEnd>helperStart,"shared snapshot writer must exist");
  const sandbox={};
- vm.runInNewContext(indexSource.slice(helperStart,helperEnd)+"; this.persist=anasPersistAppSnapshotOnce;",sandbox);
+ vm.runInNewContext("let anasPendingAppSnapshotWrite=null;"+indexSource.slice(helperStart,helperEnd)+"; this.persist=anasPersistAppSnapshotOnce;",sandbox);
  const writes=[];
  const ack=Promise.resolve({mode:"INDEXEDDB"});
  const storage={setSync:(key,payload)=>{writes.push({key,payload});return ack;}};
