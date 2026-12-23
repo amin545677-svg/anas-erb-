@@ -538,5 +538,6 @@ test('report tables and warehouse transfer controls retain mobile-safe RTL and d
   assert.match(html, /function wtSyncTransferDestinations\([\s\S]*?filter\(name=>String\(name\)!==source\)/);
   assert.match(html, /wtSyncTransferDestinations\(\);wtUpdateAvailability\(\)/);
   assert.match(html, /latestAvailable=wtBalance\(p,from\)/);
+  assert.doesNotMatch(html, /Promise\.resolve\(\)\.then\(\(\)=>saveDBDurably\(\)\)/, 'fallback transfer must start durable acknowledgement synchronously so it can join saveDB snapshot');
   assert.match(html, /id="wtCreateTransferBtn"/);
 });
