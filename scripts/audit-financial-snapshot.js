@@ -54,7 +54,7 @@ function audit(s){
   const ref=allocationInvoiceId(a),cid=String(a.partyId??''),sourceId=String(a.sourceMovementId??'');
   if(a.sourceMovementType!=='sales_invoice'||!ref||!cid||!sourceId){allocationErrors.push({id:id(a),reason:'missing/unsupported allocation source or invoice identity'});continue;}
   const inv=invoiceById.get(ref),cash=cashById.get(sourceId);
-  let amount,sourceAmount;try{amount=cents(a,'__none',['amountCentimes','amount_cents','amount'],'allocation');sourceAmount=cash?cents(cash,'__none',['amount'],'source cash'):null;}catch(e){allocationErrors.push({id:id(a),reason:e.message});continue;}
+  let amount,sourceAmount;try{amount=a.amountCentimes!=null?centField(a,['amountCentimes'],'allocation'):a.amount_cents!=null?centField(a,['amount_cents'],'allocation'):cents(a,'__none',['amount'],'allocation');sourceAmount=cash?cents(cash,'__none',['amount'],'source cash'):null;}catch(e){allocationErrors.push({id:id(a),reason:e.message});continue;}
   if(!inv||invoiceCustomerId(inv)!==cid||!cash||cash.type!=='add'||cash.cashImpact===false||(cash.paymentChannel&&cash.paymentChannel!=='cash')||cash.referenceType!=='sales_invoice'||String(cash.referenceId??'')!==ref||amount<=0||sourceAmount!==amount){allocationErrors.push({id:id(a),reason:'allocation does not match posted invoice, customer, source cash receipt and amount'});continue;}
   allocByInvoice.set(ref,(allocByInvoice.get(ref)||0)+amount);
  }
