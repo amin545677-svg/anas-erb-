@@ -234,7 +234,7 @@ test('credit sale rejects customer ledger below version 2 with a specific error 
  snapshot.customers[0].ledgerVersion=1;
  db.records.set(path,{payload:JSON.stringify(snapshot)});
  request.data.paidCentimes=0;
- await assert.rejects(()=>handler(request),e=>e.code==='failed-precondition'&&/Customer sale blocked: customer ledger must be reconciled to ledgerVersion 2/.test(e.message));
+ await assert.rejects(()=>handler(request),e=>e.code==='failed-precondition'&&/Customer credit sale blocked: customer ledger must be reconciled to ledgerVersion 2/.test(e.message));
  assert.equal(db.commitCount,0);
  assert.equal(JSON.parse(db.read(path).payload).invoices.length,0);
 });
@@ -277,4 +277,38 @@ test('profit report returns null total profit when any SALE_OUT valuation is MIS
  assert.equal(report.profitCentimes,null);
  assert.equal(report.knownProfitCentimes,400);
  assert.equal(report.unvaluedLineCount,1);
+});
+
+
+test('concurrent requests with the same operationId cannot post twice',async()=>{
+ const {handler,db,request,uid}=handlerFixture();
+ const [first,second]=await Promise.allSettled([handler(request),handler(structuredClone(request))]);
+ const fulfilled=[first,second].filter(x=>x.status==='fulfilled');
+ assert.equal(fulfilled.length,1,'at most one concurrent request may commit in the in-memory Firestore model');
+ const snapshot=JSON.parse(db.read('users/'+uid+'/snapshots/latest').payload);
+ assert.equal(db.commitCount,1);
+ assert.equal(snapshot.invoices.length,1);
+ assert.equal(snapshot.stockMovements.filter(x=>x.type==='SALE_OUT').length,1);
+ assert.equal(snapshot.products[0].stock,3);
+ assert.ok([first,second].some(x=>x.status==='rejected'&&/already|duplicate|ALREADY_EXISTS/i.test(String(x.reason&&x.reason.message))));
+});
+
+test('mixed sale preserves VALUED and MISSING cost per line and suppresses aggregate profit',()=>{
+ const state=fixture();
+ state.products.push({id:'P-2',name:'Product 2',stock:'5',warehouseStock:{},price1:'5.00',price2:'4.00',price3:'3.00',buyPrice:null});
+ const mixedRequest=request({lines:[
+  {productId:'P-1',quantityMicroUnits:1000000},
+  {productId:'P-2',quantityMicroUnits:2000000}
+ ]});
+ const mixedIds={...ids,stockMovementIds:{'P-1':'STOCK-TEST-1','P-2':'STOCK-TEST-2'}};
+ const posted=buildSalePosting(state,mixedRequest,mixedIds,'2026-12-23T12:00:00.000Z');
+ assert.deepEqual(posted.stockMovements.map(row=>row.valuationStatus),['VALUED','MISSING']);
+ assert.equal(posted.stockMovements[0].originalSaleCostCentimes,600);
+ assert.equal(posted.stockMovements[1].originalSaleCostCentimes,null);
+ const report=buildSaleProfitReport(posted.invoice,posted.stockMovements);
+ assert.equal(report.valuationComplete,false);
+ assert.equal(report.profitCentimes,null);
+ assert.equal(report.unvaluedLineCount,1);
+ assert.equal(state.products[0].stock,3);
+ assert.equal(state.products[1].stock,3);
 });
