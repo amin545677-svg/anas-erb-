@@ -11,7 +11,8 @@
     "test:allocation": "node --test ../tests/settlement_allocation_server.test.js",
     "test:render": "node --test ../tests/render_financial_http.test.js",
     "test": "node --test ../tests/settlement_allocation_server.test.js ../tests/reverse_ledger_server_adapter.test.js ../tests/reverse_ledger_authorization.test.js ../tests/reverse_ledger_primitives.test.js ../tests/render_financial_http.test.js ../tests/sale_invoice_service.test.js ../tests/financial_snapshot_audit.test.js",
-    "test:sale-invoice": "node --test ../tests/sale_invoice_service.test.js"
+    "test:sale-invoice": "node --test ../tests/sale_invoice_service.test.js",
+    "test:firestore-emulator": "node --test scripts/sale_invoice_firestore_emulator.test.js"
   },
   "dependencies": {
     "firebase-admin": "^13.5.0",

@@ -78,6 +78,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Run real Firestore Emulator concurrent sale idempotency test
+        timeout-minutes: 15
+        run: |
+          npm install --prefix functions --no-save --no-package-lock --no-audit --no-fund firebase-admin@13.5.0 firebase-functions@6.4.0
+          npx --yes firebase-tools@14.22.0 emulators:exec --only firestore --project demo-anas-erp --config firebase.staging.json "npm --prefix functions run test:firestore-emulator"
       - name: Install pinned local ERP browser parser dependencies
         run: npm install --no-audit --no-fund
       - name: Install Playwright for inventory visual acceptance
