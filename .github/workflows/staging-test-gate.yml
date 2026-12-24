@@ -201,6 +201,7 @@ jobs:
           node --test tests/arabic-query-engine.test.mjs
           node tests/supplier_statement_ui_test.js
           node --test tests/cashbox_readonly_ledger_test.js
+          node --test tests/financial_snapshot_audit.test.js
           node --test tests/user-rbac-policy.test.mjs
           node --test tests/capital_ledger.test.js tests/capital_ledger_service.test.js
       - name: Verify deployable Functions bundle matches canonical ledger modules
