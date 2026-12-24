@@ -29,15 +29,15 @@ function invoiceDue(inv,alloc){
  const paid=inv.paidCentimes!=null?centField(inv,['paidCentimes'],'invoice paid'):inv.paid_cents!=null?centField(inv,['paid_cents'],'invoice paid'):inv.paid!=null?cents({paid:inv.paid},'x',['paid'],'invoice paid'):(alloc.get(invoiceId(inv))||0);
  if(paid>total)throw new Error('paid exceeds total');return total-paid;
 }
-function classifyCash(m,i,seen){
+function classifyCash(m,i,seen,identityCounts){
  const mid=id(m)||'(missing-'+i+')';
  if(!m||typeof m!=='object'||Array.isArray(m))return {id:mid,status:'EXCLUDED',reason:'malformed movement'};
  if(!m.id&&!m.movementId)return {id:mid,status:'EXCLUDED',reason:'missing stable movement ID'};
- if(seen.has(mid))return {id:mid,status:'EXCLUDED',reason:'duplicate movement ID'};seen.add(mid);
+ if(seen.has(mid)||(identityCounts&&identityCounts.get(mid)>1))return {id:mid,status:'EXCLUDED',reason:'duplicate movement ID'};seen.add(mid);
  if(m.cashImpact===false)return {id:mid,status:'EXCLUDED',reason:'cashImpact=false'};
  const ch=String(m.paymentChannel??'').toLowerCase();
  if(ch&&ch!=='cash')return {id:mid,status:'EXCLUDED',reason:'non-cash channel: '+ch};
- try{cents(m,'__none',['amount','amt'],'cash movement');}catch(e){return {id:mid,status:'EXCLUDED',reason:'invalid amount: '+e.message};}
+ let cashAmount;try{cashAmount=cents(m,'__none',['amount','amt'],'cash movement');}catch(e){return {id:mid,status:'EXCLUDED',reason:'invalid amount: '+e.message};}if(cashAmount<=0)return {id:mid,status:'EXCLUDED',reason:'cash amount must be positive'};
  if(m.type!=='add'&&m.type!=='subtract')return {id:mid,status:'EXCLUDED',reason:'unsupported cash movement type'};
  return {id:mid,status:'INCLUDED',reason:'valid cash-impacting movement'};
 }
@@ -85,7 +85,7 @@ function audit(s){
   return {customerId:cid,name:String(c.name??c.fullName??cid),ledgerVersion:c.ledgerVersion??null,clientMovementBalanceCentimes:ledger,invoiceOutstandingLessReturnCreditsCentimes:due,differenceCentimes:ledger-due,movementErrors,invoiceErrors};
  }).filter(Boolean);
  const difference=customersReport.reduce((n,c)=>n+c.differenceCentimes,0),seen=new Set();
- const cash=cashRows.map((m,i)=>classifyCash(m,i,seen));
+ const identityCounts=new Map();for(const m of cashRows){const key=String(m?.id??m?.movementId??'').trim();if(key)identityCounts.set(key,(identityCounts.get(key)||0)+1);}const cash=cashRows.map((m,i)=>classifyCash(m,i,seen,identityCounts));
  return {mode:'READ_ONLY_DRY_RUN',collections:Object.fromEntries(NAMES.map(n=>[n,rows(s,n).length])),customerReconciliation:{customers:customersReport,calculatedDifferenceCentimes:difference,calculatedDifferenceDZD:difference/100,referenceDifferenceCentimes:TARGET,referenceDifferenceDZD:TARGET/100,matchesReference:difference===TARGET},settlementAllocationAudit:{valid:allocByInvoice.size,invalid:allocationErrors.length,errors:allocationErrors},returnAudit:{posted:postedReturns.length,invalid:returnErrors.length,errors:returnErrors},cashMovementAudit:{expectedCount:29,actualCount:cash.length,included:cash.filter(x=>x.status==='INCLUDED').length,excluded:cash.filter(x=>x.status==='EXCLUDED').length,movements:cash},warnings:['Diagnostic only; never posts, adjusts, or persists data.','Invalid settlement allocations and unlinked returns are excluded and reported.','Only POSTED SALE_RETURN/INVOICE_CANCEL rows linked to the original sales invoice and financial return_credit movement are considered.','Cash movements include add/subtract only and exclude non-cash channels.']};
 }
 if(require.main===module){const p=process.argv[2];if(!p||p==='--write'||p==='--post'){process.stderr.write('Usage: node scripts/audit-financial-snapshot.js <snapshot.json>\nWrite/post modes are not supported.\n');process.exitCode=2;}else{const s=JSON.parse(fs.readFileSync(p,'utf8'));process.stdout.write(JSON.stringify(audit(s),null,2)+'\n');}}
