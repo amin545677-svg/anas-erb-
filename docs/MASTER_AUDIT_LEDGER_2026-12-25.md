@@ -66,3 +66,33 @@ Candidate SHA: `880512f04e14fdb65b463e085e1c0eb6583e8f06`.
 - Do not expose or paste secret values into issues, commits, logs, or chat.
 - Do not modify `main/index.html`, merge PRs, create branches, or change production data as part of this audit.
 - Any subsequent branch update must use an expected-SHA lease and re-check the branch head before retrying.
+
+
+## 7. Follow-up verification — live repository and Render recheck (2026-12-25)
+
+### Source identity and governance
+- Re-read branch ref immediately before this update: `staging/unified-release-candidate` at `c84ea9e81d9c34ae2d2a456856a157884bbe3fb5`.
+- This HEAD is a documentation-only commit whose sole changed path is this audit ledger; its parent is `880512f04e14fdb65b463e085e1c0eb6583e8f06`. No application source was changed by the current audit update.
+- PR #263 was re-fetched: state **CLOSED**, `merged=true`, merge commit `a05ba248e0b743557ddf3562b7794f2c1df8543b`. The older PR body contains historical statements that it was Draft; current PR metadata supersedes those statements.
+- Current `main:index.html` blob: `52eafcb842959312b1ef7e7850d2be89f0197b49`. Historical protected fingerprint: `526cd060b331cdd9cb2415033673f1943ce60a09`. Current candidate `staging/unified-release-candidate:index.html` blob: `f0da320d4cede71881e0e38a18d09c67ff5285c9`. No index file was changed by this audit update.
+- Branch-protection endpoint remains inaccessible (HTTP 403, integration permission denied). Repository rulesets read returned an empty array; this does not establish whether classic branch protection is configured. Keep ANAS-P2-008 OPEN.
+
+### Exact-SHA workflow evidence
+- Latest code-validation checkpoint remains SHA `880512f04e14fdb65b463e085e1c0eb6583e8f06`; Staging Test Gate run `51806695733` is SUCCESS and its financial-regression job steps all report success.
+- Staging console/Hosting run `51806695815` is SUCCESS. The `deploy-staging-console` job deployed the dedicated staging bundle and completed live content checks. Its separate `live-staging-acceptance` job is **SKIPPED**, not passed.
+- Firestore Staging Rules run `51806695737` is SUCCESS, including live unauthenticated direct-write rejection.
+- No push workflow runs are associated with documentation-only HEAD `c84ea9e81d9c34ae2d2a456856a157884bbe3fb5`; the above code/test/deployment evidence is for its parent SHA, not for a new run on c84ea9e.
+- These results do not prove live Firebase Functions deployment, Snapshot Worker deployment, financial callable acceptance, or physical-device acceptance.
+
+### Render financial API — current live recheck
+- Render service `anas-erp-financial-staging` is Live, configured for branch `staging/unified-release-candidate`, root directory `functions`, and start command `npm run start:render`.
+- Latest live deploy: `dep-dcmt73ek1f9s73f08r30`, commit `89e5aada37a41ba7fbf8387b1e107801da62104d`.
+- Git comparison shows current candidate HEAD is 15 commits ahead of that deploy; none of those 15 changed files are under `functions/`. Thus the financial startup blocker is not explained by an unshipped Functions source change in that range.
+- Render environment-variable name audit (values not read): `ANAS_ALLOWED_ORIGINS`, `ANAS_ENVIRONMENT`, `FIREBASE_APP_ID`, `FIREBASE_PROJECT_ID`. Runtime logs from the latest deploy still report `financialApiReady: false` and no valid Render Firebase secret file or configured GCP OIDC credentials.
+- Source `functions/render-server.js` deliberately starts health-only mode when valid Firebase credentials are absent; `GET /healthz` returns a minimal health response with `financialApiReady:false`, while business routes return HTTP 503. This is fail-closed behavior, not an acceptable financial API state.
+- No environment variable or secret was changed. Resolution requires an authorized administrator to install a valid Staging-only Firebase service-account secret file or configure valid GCP Workload Identity credentials, then redeploy and perform authenticated callable acceptance.
+
+### Execution limitations and integrity
+- A local Git clone was attempted but the execution container could not resolve `github.com`; no local test suite was run in this session.
+- No code, production data, secrets, branch protection, PR state, or deployment settings were modified by this audit update.
+- All ten existing bug-register entries remain OPEN. Do not close any item until its specific acceptance evidence is captured.
