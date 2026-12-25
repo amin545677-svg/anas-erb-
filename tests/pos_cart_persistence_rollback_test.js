@@ -133,6 +133,8 @@ console.log('PASS: durable POS save publishes the cart map only after storage AC
     'payment flow must guard against duplicate submissions while persistence is pending');
   assert.match(appSource, /onclick="confirmHasibPaymentDurable\(\)"/,
     'the live payment button must call the durable handler, not the legacy compatibility handler');
+  const snapshotHelperStart = appSource.indexOf('let anasPendingAppSnapshotWrite = null;');
+  const snapshotHelperEnd = appSource.indexOf('let anasStorageHydrationComplete = false;', snapshotHelperStart);
   const helperStart = appSource.indexOf('async function saveDBDurably()');
   const helperEnd = appSource.indexOf('function openAddSupplierModal()', helperStart);
   const durableSource = appSource.slice(helperStart, helperEnd);
