@@ -68,11 +68,17 @@ console.log('PASS: failed POS cart save preserves existing multi-tab cart state'
   // Exercise the durable-save boundary independently of the full Chromium UI.
   // The live cart map must not be published until the storage promise ACKs.
   const appSource = fs.readFileSync('index.html', 'utf8');
+  const snapshotHelperStart = appSource.indexOf('let anasPendingAppSnapshotWrite = null;');
+  const snapshotHelperEnd = appSource.indexOf('let anasStorageHydrationComplete = false;', snapshotHelperStart);
   const helperStart = appSource.indexOf('async function saveDBDurably()');
   const helperEnd = appSource.indexOf('function openAddSupplierModal()', helperStart);
-  assert.ok(helperStart >= 0 && helperEnd > helperStart,
-    'saveDBDurably must exist before the legacy UI helpers');
-  const durableHelper = appSource.slice(helperStart, helperEnd);
+  assert.ok(snapshotHelperStart >= 0 && snapshotHelperEnd > snapshotHelperStart &&
+    helperStart >= 0 && helperEnd > helperStart,
+    'durable save and its production snapshot-write dependency must exist before the legacy UI helpers');
+  // Execute the exact production dependency in the VM; testing saveDBDurably in isolation
+  // without this helper creates a false ReferenceError unrelated to the application.
+  const durableHelper = appSource.slice(snapshotHelperStart, snapshotHelperEnd) +
+    '\n' + appSource.slice(helperStart, helperEnd);
   let acknowledge;
   const storageAck = new Promise(resolve => { acknowledge = resolve; });
   const oldCart = [{ id: 'old', qty: 1 }];
