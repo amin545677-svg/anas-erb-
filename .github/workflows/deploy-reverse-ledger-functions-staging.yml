@@ -32,6 +32,8 @@ on:
       - 'functions/**'
       - 'index.html'
       - 'sync/**'
+      # Only the V42 sale-capture acceptance test is deployment-relevant; generic tests must not deploy Functions.
+      - 'tests/v42_runtime_installer.test.mjs'
       - 'reverse-ledger/**'
       - 'firebase.staging.json'
       - 'cashbox-readonly-ledger.js'
@@ -110,7 +112,8 @@ jobs:
   # Manual dispatch remains available behind the explicit DEPLOY_STAGING_FUNCTIONS confirmation.
   deploy-reverse-ledger-staging:
     needs: staging-project-guard
-    if: ${{ github.ref == 'refs/heads/staging/unified-release-candidate' && ((github.event_name == 'push' && (contains(toJSON(github.event.head_commit), 'functions/') || contains(toJSON(github.event.head_commit), 'index.html') || contains(toJSON(github.event.head_commit), 'sync/') || contains(toJSON(github.event.head_commit), 'reverse-ledger/') || contains(toJSON(github.event.head_commit), 'firebase.staging.json') || contains(toJSON(github.event.head_commit), 'firebase/firestore.staging.rules') || contains(toJSON(github.event.head_commit), 'cashbox-readonly-ledger.js') || contains(toJSON(github.event.head_commit), 'scripts/check-staging-readiness.mjs') || contains(toJSON(github.event.head_commit), 'scripts/fuzz_anas_invariants.mjs') || contains(toJSON(github.event.head_commit), 'scripts/verify-reverse-ledger-core-parity.mjs') || contains(toJSON(github.event.head_commit), 'scripts/assert-staging-deployment-identity.mjs') || contains(toJSON(github.event.head_commit), 'scripts/prepare-staging-service-account.mjs') || contains(toJSON(github.event.head_commit), '.github/workflows/anas-erp-safety-checks.yml'))) || (github.event_name == 'workflow_dispatch' && inputs.confirm_staging_functions_deploy == 'DEPLOY_STAGING_FUNCTIONS')) }}
+    if: ${{ github.ref == 'refs/heads/staging/unified-release-candidate' && ((github.event_name == 'push' && (contains(toJSON(github.event.head_commit), 'functions/') || contains(toJSON(github.event.head_commit), 'index.html') || contains(toJSON(github.event.head_commit), 'sync/') ||
+        contains(toJSON(github.event.head_commit), 'tests/v42_runtime_installer.test.mjs') || contains(toJSON(github.event.head_commit), 'reverse-ledger/') || contains(toJSON(github.event.head_commit), 'firebase.staging.json') || contains(toJSON(github.event.head_commit), 'firebase/firestore.staging.rules') || contains(toJSON(github.event.head_commit), 'cashbox-readonly-ledger.js') || contains(toJSON(github.event.head_commit), 'scripts/check-staging-readiness.mjs') || contains(toJSON(github.event.head_commit), 'scripts/fuzz_anas_invariants.mjs') || contains(toJSON(github.event.head_commit), 'scripts/verify-reverse-ledger-core-parity.mjs') || contains(toJSON(github.event.head_commit), 'scripts/assert-staging-deployment-identity.mjs') || contains(toJSON(github.event.head_commit), 'scripts/prepare-staging-service-account.mjs') || contains(toJSON(github.event.head_commit), '.github/workflows/anas-erp-safety-checks.yml'))) || (github.event_name == 'workflow_dispatch' && inputs.confirm_staging_functions_deploy == 'DEPLOY_STAGING_FUNCTIONS')) }}
     permissions:
       contents: read
       actions: read
