@@ -12,37 +12,104 @@ const { createReverseLedgerBackupHandlers } = require('./reverse-ledger-backup-s
 const { createSettlementAllocationHandler } = require('./settlement-allocation-service.js');
 const { createCapitalLedgerHandler } = require('./capital-ledger-service.js');
 const { createRenderServer } = require('./render-http-server.js');
+const fs = require('node:fs');
+const path = require('node:path');
 const http = require('node:http');
 
-function getFirebaseCredentialMode(env = process.env) {
-  if (String(env.GCP_WORKLOAD_IDENTITY_PROVIDER || '').trim()) return 'oidc';
-  if (String(env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim()) return 'service-account-json';
+const SECRET_DIRECTORY = '/etc/secrets';
+
+function parseServiceAccount(raw, projectId) {
+  let account;
+  try { account = JSON.parse(raw); }
+  catch (_) { throw new Error('Firebase service-account secret must contain valid JSON.'); }
+  if (!account || account.type !== 'service_account' ||
+      typeof account.client_email !== 'string' || !account.client_email.trim() ||
+      typeof account.private_key !== 'string' || !account.private_key.includes('PRIVATE KEY') ||
+      typeof account.project_id !== 'string' || account.project_id !== projectId) {
+    throw new Error('Firebase service-account secret is invalid or does not match FIREBASE_PROJECT_ID.');
+  }
+  return account;
+}
+
+function readServiceAccountSecret(env = process.env, fsApi = fs) {
+  if (String(env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim()) {
+    return parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT_JSON, env.FIREBASE_PROJECT_ID);
+  }
+
+  const explicitPath = String(env.FIREBASE_SERVICE_ACCOUNT_FILE || '').trim();
+  const directory = explicitPath ? path.dirname(explicitPath) : SECRET_DIRECTORY;
+  const candidates = explicitPath
+    ? [explicitPath]
+    : (() => {
+        try {
+          return fsApi.readdirSync(directory).map(name => path.join(directory, name));
+        } catch (error) {
+          if (error && error.code === 'ENOENT') return [];
+          throw new Error('Unable to inspect Render secret files.');
+        }
+      })();
+
+  const matches = [];
+  for (const filePath of candidates) {
+    let raw;
+    try {
+      const stat = fsApi.statSync(filePath);
+      if (!stat.isFile()) continue;
+      raw = fsApi.readFileSync(filePath, 'utf8');
+    } catch (error) {
+      if (explicitPath) throw new Error('Configured Firebase service-account secret file is not readable.');
+      continue;
+    }
+    try {
+      const account = parseServiceAccount(raw, env.FIREBASE_PROJECT_ID);
+      matches.push(account);
+    } catch (_) {
+      // Ignore unrelated secret files; only accept a validated staging service account.
+    }
+  }
+  if (matches.length > 1) throw new Error('Multiple matching Firebase service-account secret files found; set FIREBASE_SERVICE_ACCOUNT_FILE explicitly.');
+  return matches[0] || null;
+}
+
+function hasGoogleOidcCredentials(env = process.env, fsApi = fs) {
+  const provider = String(env.GCP_WORKLOAD_IDENTITY_PROVIDER || '').trim();
+  const credentialsPath = String(env.GOOGLE_APPLICATION_CREDENTIALS || '').trim();
+  if (!provider || !credentialsPath) return false;
+  try {
+    const config = JSON.parse(fsApi.readFileSync(credentialsPath, 'utf8'));
+    return config && config.type === 'external_account' &&
+      typeof config.audience === 'string' &&
+      config.audience.includes(provider.replace(/^https:\/\/iam\.googleapis\.com\//, ''));
+  } catch (_) {
+    return false;
+  }
+}
+
+function getFirebaseCredentialMode(env = process.env, fsApi = fs) {
+  if (hasGoogleOidcCredentials(env, fsApi)) return 'oidc';
+  if (readServiceAccountSecret(env, fsApi)) return 'service-account-file';
   return 'missing';
 }
 
-function getMissingConfiguration(env = process.env) {
+function getMissingConfiguration(env = process.env, fsApi = fs) {
   const required = ['FIREBASE_APP_ID', 'FIREBASE_PROJECT_ID', 'ANAS_ALLOWED_ORIGINS'];
   const missing = required.filter(key => !String(env[key] || '').trim());
-  if (getFirebaseCredentialMode(env) === 'missing') {
-    missing.push('GCP_WORKLOAD_IDENTITY_PROVIDER or FIREBASE_SERVICE_ACCOUNT_JSON');
+  if (getFirebaseCredentialMode(env, fsApi) === 'missing') {
+    missing.push('valid Render Firebase secret file or configured GCP OIDC credentials');
   }
   return missing;
 }
 
 function initializeFirebase(env = process.env) {
   if (getApps().length) return getApps()[0];
-  const raw = env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  // Prefer Render-managed OIDC/ADC whenever configured; retain JSON only as a migration fallback.
-  if (String(env.GCP_WORKLOAD_IDENTITY_PROVIDER || '').trim()) {
+  if (hasGoogleOidcCredentials(env)) {
     return initializeApp({ credential: applicationDefault(), projectId: env.FIREBASE_PROJECT_ID });
   }
-  if (raw) {
-    let serviceAccount;
-    try { serviceAccount = JSON.parse(raw); }
-    catch (_) { throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON must contain valid JSON.'); }
-    return initializeApp({ credential: cert(serviceAccount), projectId: env.FIREBASE_PROJECT_ID || serviceAccount.project_id });
+  const serviceAccount = readServiceAccountSecret(env);
+  if (serviceAccount) {
+    return initializeApp({ credential: cert(serviceAccount), projectId: env.FIREBASE_PROJECT_ID });
   }
-  return initializeApp({ credential: applicationDefault(), projectId: env.FIREBASE_PROJECT_ID });
+  throw new Error('No valid Firebase staging credentials are configured.');
 }
 
 function startHealthOnlyServer(missingKeys) {
@@ -120,9 +187,16 @@ async function main() {
 
 if (require.main === module) {
   main().catch(error => {
-    process.stderr.write('ANAS ERP financial API startup failed: ' + String(error.message || error) + '\n');
+    process.stderr.write('ANAS ERP financial API startup failed: ' + String(error.message || error) + '\\n');
     process.exitCode = 1;
   });
 }
 
-module.exports = { getFirebaseCredentialMode, getMissingConfiguration, initializeFirebase };
+module.exports = {
+  getFirebaseCredentialMode,
+  getMissingConfiguration,
+  hasGoogleOidcCredentials,
+  initializeFirebase,
+  parseServiceAccount,
+  readServiceAccountSecret
+};

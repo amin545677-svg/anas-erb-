@@ -2,40 +2,94 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getFirebaseCredentialMode, getMissingConfiguration } = require('../functions/render-server.js');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {
+  getFirebaseCredentialMode,
+  getMissingConfiguration,
+  hasGoogleOidcCredentials,
+  parseServiceAccount,
+  readServiceAccountSecret
+} = require('../functions/render-server.js');
 
 const base = {
   FIREBASE_APP_ID: 'staging-app-id',
   FIREBASE_PROJECT_ID: 'anas-erp-staging-a25e1',
   ANAS_ALLOWED_ORIGINS: 'https://anas-erp-staging-a25e1.web.app'
 };
+const account = {
+  type: 'service_account',
+  project_id: 'anas-erp-staging-a25e1',
+  client_email: 'firebase-adminsdk@anas-erp-staging-a25e1.iam.gserviceaccount.com',
+  private_key: '-----BEGIN PRIVATE KEY-----\\nfake-test-key\\n-----END PRIVATE KEY-----'
+};
 
-test('Render managed GCP OIDC satisfies Firebase credential configuration without a JSON key', () => {
+test('Render Secret File is discovered and validated without exposing its contents', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'anas-render-secret-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'FIREBASE_SERVICE_ACCOUNT_JSON'), JSON.stringify(account));
+    const env = { ...base, FIREBASE_SERVICE_ACCOUNT_FILE: '' };
+    const fsApi = Object.create(fs);
+    fsApi.readdirSync = () => fs.readdirSync(directory);
+    fsApi.statSync = file => fs.statSync(path.join(directory, path.basename(file)));
+    fsApi.readFileSync = (file, encoding) => fs.readFileSync(path.join(directory, path.basename(file)), encoding);
+    assert.equal(getFirebaseCredentialMode(env, fsApi), 'service-account-file');
+    assert.deepEqual(readServiceAccountSecret(env, fsApi), account);
+    assert.deepEqual(getMissingConfiguration(env, fsApi), []);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('explicit Secret File path is supported and project mismatches are rejected', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'anas-render-explicit-secret-'));
+  const file = path.join(directory, 'firebase-admin.json');
+  try {
+    fs.writeFileSync(file, JSON.stringify(account));
+    assert.deepEqual(readServiceAccountSecret({ ...base, FIREBASE_SERVICE_ACCOUNT_FILE: file }), account);
+    assert.throws(() => parseServiceAccount(JSON.stringify({ ...account, project_id: 'production' }), base.FIREBASE_PROJECT_ID), /does not match/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('OIDC is accepted only when Render supplies a valid external-account ADC config', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'anas-render-oidc-'));
+  const credentialsPath = path.join(directory, 'credentials.json');
+  try {
+    const provider = 'projects/123456/locations/global/workloadIdentityPools/anas-render/providers/render';
+    fs.writeFileSync(credentialsPath, JSON.stringify({
+      type: 'external_account',
+      audience: '//iam.googleapis.com/' + provider,
+      subject_token_type: 'urn:ietf:params:oauth:token-type:jwt'
+    }));
+    const env = { ...base, GCP_WORKLOAD_IDENTITY_PROVIDER: provider, GOOGLE_APPLICATION_CREDENTIALS: credentialsPath };
+    assert.equal(hasGoogleOidcCredentials(env), true);
+    assert.equal(getFirebaseCredentialMode(env), 'oidc');
+    assert.deepEqual(getMissingConfiguration(env), []);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('a provider name alone does not falsely mark the financial API ready', () => {
   const env = { ...base, GCP_WORKLOAD_IDENTITY_PROVIDER: 'projects/123/locations/global/workloadIdentityPools/render/providers/render' };
-  assert.equal(getFirebaseCredentialMode(env), 'oidc');
-  assert.deepEqual(getMissingConfiguration(env), []);
-});
-
-test('legacy service-account JSON remains supported as a migration fallback', () => {
-  const env = { ...base, FIREBASE_SERVICE_ACCOUNT_JSON: '{"project_id":"anas-erp-staging-a25e1"}' };
-  assert.equal(getFirebaseCredentialMode(env), 'service-account-json');
-  assert.deepEqual(getMissingConfiguration(env), []);
-});
-
-test('financial API remains health-only when neither OIDC nor JSON credentials are configured', () => {
-  const env = { ...base };
   assert.equal(getFirebaseCredentialMode(env), 'missing');
   assert.deepEqual(getMissingConfiguration(env), [
-    'GCP_WORKLOAD_IDENTITY_PROVIDER or FIREBASE_SERVICE_ACCOUNT_JSON'
+    'valid Render Firebase secret file or configured GCP OIDC credentials'
   ]);
 });
 
-test('OIDC takes precedence when both OIDC and a legacy JSON key are present', () => {
-  const env = {
-    ...base,
-    GCP_WORKLOAD_IDENTITY_PROVIDER: 'projects/123/locations/global/workloadIdentityPools/render/providers/render',
-    FIREBASE_SERVICE_ACCOUNT_JSON: '{"private_key":"legacy"}'
-  };
-  assert.equal(getFirebaseCredentialMode(env), 'oidc');
+test('legacy service-account JSON remains supported as a migration fallback', () => {
+  const env = { ...base, FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(account) };
+  assert.equal(getFirebaseCredentialMode(env), 'service-account-file');
   assert.deepEqual(getMissingConfiguration(env), []);
+});
+
+test('financial API remains health-only when no credentials are configured', () => {
+  assert.equal(getFirebaseCredentialMode(base), 'missing');
+  assert.deepEqual(getMissingConfiguration(base), [
+    'valid Render Firebase secret file or configured GCP OIDC credentials'
+  ]);
 });
