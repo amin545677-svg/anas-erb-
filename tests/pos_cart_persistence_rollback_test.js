@@ -135,9 +135,12 @@ console.log('PASS: durable POS save publishes the cart map only after storage AC
     'the live payment button must call the durable handler, not the legacy compatibility handler');
   const helperStart = appSource.indexOf('async function saveDBDurably()');
   const helperEnd = appSource.indexOf('function openAddSupplierModal()', helperStart);
+  const durableSource = appSource.slice(helperStart, helperEnd);
+  const snapshotPersistenceSource = appSource.slice(snapshotHelperStart, snapshotHelperEnd);
   assert.ok(helperStart >= 0 && helperEnd > helperStart &&
-    appSource.slice(helperStart, helperEnd).includes('await storage.setSync(ANAS_DB_KEY, serialized)'),
-    'durable save must await the storage engine write acknowledgement');
+    durableSource.includes('await anasPersistAppSnapshotOnce(storage, serialized, true)') &&
+    snapshotPersistenceSource.includes('const promise = storage.setSync(ANAS_DB_KEY, serialized)'),
+    'durable save must await the production snapshot writer that returns the storage engine acknowledgement');
   const supplierMatch = /async function saveNewSupplierMpos\(\) \{/.exec(appSource);
   const supplierStart = supplierMatch ? supplierMatch.index : -1;
   const supplierEnd = appSource.indexOf('function printLatestLegalCustomerInvoice', supplierStart);
