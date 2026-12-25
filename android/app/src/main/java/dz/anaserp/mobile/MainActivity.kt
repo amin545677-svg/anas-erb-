@@ -1,6 +1,13 @@
 package dz.anaserp.mobile
 
 import android.annotation.SuppressLint
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothSocket
+import android.content.pm.PackageManager
+import android.util.Base64
+import androidx.core.app.ActivityCompat
+import java.util.UUID
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -235,6 +242,8 @@ class MainActivity : FragmentActivity() {
 
             val storageShim = """
                 (() => {
+                  // Alias the registered Android interface to the name used by the ESC/POS engine.
+                  if (window.AnasPrintBridge) window.AnasPrinterBridge = window.AnasPrintBridge;
                   const bridge = window.AnasSecureStorage;
                   if (!bridge) { window.__anasSecureStorageReady = false; return; }
                   const assertHealthy = () => {
@@ -335,6 +344,27 @@ class MainActivity : FragmentActivity() {
      * styles are applied and installed Android print services remain selectable.
      */
     private inner class AnasPrintBridge {
+        private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+        private val printerPrefs by lazy { getSharedPreferences("anas_printer", MODE_PRIVATE) }
+        private fun hasBluetoothConnectPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        @JavascriptInterface fun getPairedPrinters(): String {
+            if (!hasBluetoothConnectPermission()) { runOnUiThread { requestBluetoothConnectPermission() }; return "[]" }
+            return try { val adapter = BluetoothAdapter.getDefaultAdapter() ?: return "[]"; org.json.JSONArray().apply { adapter.bondedDevices.orEmpty().forEach { device -> put(org.json.JSONObject().put("name", device.name ?: "Bluetooth printer").put("address", device.address)) } }.toString() } catch (error: SecurityException) { android.util.Log.e("ANAS-PRINT", "Bluetooth list denied", error); "[]" }
+        }
+        @JavascriptInterface fun setDefaultPrinter(address: String): Boolean {
+            if (!hasBluetoothConnectPermission()) { runOnUiThread { requestBluetoothConnectPermission() }; return false }
+            return try { val device = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.firstOrNull { it.address == address } ?: return false; printerPrefs.edit().putString("printer_mac", device.address).putString("printer_name", device.name ?: "Bluetooth printer").apply(); true } catch (error: SecurityException) { false }
+        }
+        @JavascriptInterface fun printEscPosBase64(payload: String): Boolean {
+            if (payload.isBlank() || payload.length > 2000000) return false
+            if (!hasBluetoothConnectPermission()) { runOnUiThread { requestBluetoothConnectPermission() }; return false }
+            val bytes = try { Base64.decode(payload, Base64.DEFAULT) } catch (error: IllegalArgumentException) { return false }
+            if (bytes.isEmpty() || bytes.size > 1500000) return false
+            val device = try { val adapter = BluetoothAdapter.getDefaultAdapter() ?: return false; if (!adapter.isEnabled) return false; val bonded = adapter.bondedDevices.orEmpty(); val saved = printerPrefs.getString("printer_mac", null); bonded.firstOrNull { it.address == saved } ?: bonded.firstOrNull { (it.name ?: "").contains("Printer001", ignoreCase = true) } ?: bonded.singleOrNull() ?: return false } catch (error: SecurityException) { return false }
+            Thread({ var socket: BluetoothSocket? = null; try { socket = device.createRfcommSocketToServiceRecord(sppUuid); socket.connect(); socket.outputStream.use { output -> output.write(bytes); output.flush() }; android.util.Log.i("ANAS-PRINT", "ESC/POS payload sent (" + bytes.size + " bytes)") } catch (error: Exception) { android.util.Log.e("ANAS-PRINT", "Bluetooth SPP print failed", error) } finally { try { socket?.close() } catch (_: Exception) { } } }, "ANAS-Bluetooth-Print").start()
+            return true
+        }
+        private fun requestBluetoothConnectPermission() { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 4102) }
         @JavascriptInterface
         fun printCurrentPage() {
             runOnUiThread {
