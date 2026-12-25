@@ -6359,7 +6359,19 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                         }
                     }
                     let result=await thermal.printDocument(doc,{printer:printerOptions,idempotencyKey:'ANAS-SALE-'+String(inv.id)+'-'+paper+'-'+attemptSuffix});
-                    if(result.status==='QUEUED_FOR_RETRY')alert('تعذر إرسال الوصل. حُفظ في قائمة الطباعة دون إعادة إرسال تلقائية: '+result.queuedId+' — السبب: '+(result.error||'غير محدد'));
+                    if(result.status==='QUEUED_FOR_RETRY'){
+                        // A failed ESC/POS transport must not end the user's print attempt.
+                        // Open the existing Android/browser print dialog as a safe fallback;
+                        // keep the queued job pending until the user confirms physical output.
+                        const fallbackResult=printThermalReceipt(inv,paper);
+                        if(fallbackResult&&['ANDROID_PRINT_DIALOG_REQUESTED','SYSTEM_PRINT_DIALOG_REQUESTED'].includes(fallbackResult.status)){
+                            alert('تعذر الاتصال المباشر بالطابعة الحرارية. فُتحت قائمة الطباعة في Android كبديل. بقيت المهمة محفوظة: '+result.queuedId+' — السبب: '+(result.error||'غير محدد'));
+                            if(window.confirm('هل خرجت الفاتورة فعلياً من الطابعة عبر قائمة Android؟\\n\\nموافق: تأكيد الطباعة وإغلاق المهمة.\\nإلغاء: إبقاء المهمة معلّقة دون إعادة إرسال تلقائية.')){
+                                try{await thermal.confirmPrinted(result.queuedId);result={...result,status:'PRINTED',confirmedByUser:true,transportResult:'ANDROID_SYSTEM_PRINT'};alert('تم تأكيد الطباعة عبر Android.');}
+                                catch(confirmError){alert('تمت محاولة تأكيد الطباعة لكن تعذر تحديث السجل: '+String(confirmError?.message||confirmError));}
+                            }else alert('لم يتم تأكيد خروج الورقة. بقيت المهمة معلّقة لمنع تكرار الفاتورة.');
+                        }else alert('تعذر الاتصال المباشر بالطابعة ولم تتوفر قائمة طباعة بديلة. حُفظت المهمة لإعادة المحاولة: '+result.queuedId+' — السبب: '+(result.error||'غير محدد'));
+                    }
                     else if(result.status==='HANDED_OFF'){
                         const physicallyPrinted=window.confirm('تم إرسال بيانات الوصل إلى وسيلة الطباعة ('+String(result.transportResult||'')+'). هل خرجت الورقة فعلياً من الطابعة؟\n\nموافق: تأكيد خروج الورقة.\nإلغاء: إبقاء المهمة معلّقة لمنع تكرار الفاتورة.');
                         if(physicallyPrinted){try{await thermal.confirmPrinted(result.queuedId);result={...result,status:'PRINTED',confirmedByUser:true};alert('تم تأكيد خروج الوصل وتحديث سجل الطباعة.');}catch(confirmError){alert('خرجت الورقة لكن تعذر تحديث سجل التأكيد: '+String(confirmError?.message||confirmError));}}

@@ -224,3 +224,11 @@ test("Android native bridge failure never falls back to RawBT or another transpo
   if(oldNavigator)Object.defineProperty(globalThis,"navigator",oldNavigator);else delete globalThis.navigator;
  }
 });
+
+test("queued thermal print failure opens Android or browser system print fallback and requires physical confirmation",()=>{
+ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ assert.match(html,/if\(result\.status==='QUEUED_FOR_RETRY'\)\{[\s\S]*?const fallbackResult=printThermalReceipt\(inv,paper\)/);
+ assert.match(html,/fallbackResult&&\['ANDROID_PRINT_DIALOG_REQUESTED','SYSTEM_PRINT_DIALOG_REQUESTED'\]\.includes\(fallbackResult\.status\)/);
+ assert.match(html,/await thermal\.confirmPrinted\(result\.queuedId\)/);
+ assert.match(html,/بقيت المهمة معلّقة لمنع تكرار الفاتورة/);
+});
