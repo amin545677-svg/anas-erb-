@@ -332,20 +332,20 @@ jobs:
             body="$(mktemp)"
             status="000"
             for attempt in $(seq 1 12); do
-              status="$(curl --location --silent --show-error --header 'Cache-Control: no-cache' --header 'Pragma: no-cache' --output "$body" --write-out '%{http_code}' "$STAGING_ORIGIN$path?__verify_sha=${DEPLOY_SHA}" 2>/dev/null || true)"
-              if [ "$status" = "200" ]; then
-                if grep -Fq "$pattern" "$body"; then
-                  rm -f "$body"
-                  echo "PASS: $label"
-                  return 0
-                fi
-                echo "STAGING VERIFY: HTTP 200 but expected content missing at $path ($label)." >&2
+              status="$(curl --location --silent --show-error --header 'Cache-Control: no-cache, no-store, max-age=0' --header 'Pragma: no-cache' --output "$body" --write-out '%{http_code}' "$STAGING_ORIGIN$path?__verify_sha=${DEPLOY_SHA}&__verify_attempt=${attempt}" 2>/dev/null || true)"
+              if [ "$status" = "200" ] && grep -Fq "$pattern" "$body"; then
                 rm -f "$body"
-                return 1
+                echo "PASS: $label (exact content verified on attempt $attempt/12)"
+                return 0
+              fi
+              if [ "$status" = "200" ]; then
+                echo "STAGING VERIFY: HTTP 200 but exact expected content is not visible yet at $path ($label), attempt $attempt/12; retrying with a fresh cache-bypass query." >&2
+              else
+                echo "STAGING VERIFY: HTTP $status at $path ($label), attempt $attempt/12; retrying." >&2
               fi
               sleep 5
             done
-            echo "STAGING VERIFY: $path ($label) remained HTTP $status after 12 attempts." >&2
+            echo "STAGING VERIFY: $path ($label) did not return the exact expected content after 12 attempts (last HTTP status $status)." >&2
             rm -f "$body"
             return 1
           }
