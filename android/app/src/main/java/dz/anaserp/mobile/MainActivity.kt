@@ -37,9 +37,9 @@ import androidx.webkit.WebViewFeature
 
 class MainActivity : FragmentActivity() {
     companion object {
-        private const val APP_HOST = "amin545677-svg.github.io"
-        private const val APP_URL = "https://amin545677-svg.github.io/anas-erb-/"
-        private const val ALLOWED_ORIGIN_RULE = "https://amin545677-svg.github.io"
+        private const val APP_HOST = "anas-erp-staging-a25e1.web.app"
+        private const val APP_URL = "https://anas-erp-staging-a25e1.web.app/"
+        private const val ALLOWED_ORIGIN_RULE = "https://anas-erp-staging-a25e1.web.app"
         private const val AUTHENTICATORS = BiometricManager.Authenticators.BIOMETRIC_STRONG or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
     }
