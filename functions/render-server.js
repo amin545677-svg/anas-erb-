@@ -85,16 +85,16 @@ function hasGoogleOidcCredentials(env = process.env, fsApi = fs) {
   }
 }
 
-function getFirebaseCredentialMode(env = process.env, fsApi = fs) {
+function getFirebaseCredentialMode(env = process.env, fsApi = fs, secretDirectories = [SECRET_DIRECTORY, process.cwd()]) {
   if (hasGoogleOidcCredentials(env, fsApi)) return 'oidc';
-  if (readServiceAccountSecret(env, fsApi)) return 'service-account-file';
+  if (readServiceAccountSecret(env, fsApi, secretDirectories)) return 'service-account-file';
   return 'missing';
 }
 
-function getMissingConfiguration(env = process.env, fsApi = fs) {
+function getMissingConfiguration(env = process.env, fsApi = fs, secretDirectories = [SECRET_DIRECTORY, process.cwd()]) {
   const required = ['FIREBASE_APP_ID', 'FIREBASE_PROJECT_ID', 'ANAS_ALLOWED_ORIGINS'];
   const missing = required.filter(key => !String(env[key] || '').trim());
-  if (getFirebaseCredentialMode(env, fsApi) === 'missing') {
+  if (getFirebaseCredentialMode(env, fsApi, secretDirectories) === 'missing') {
     missing.push('valid Render Firebase secret file or configured GCP OIDC credentials');
   }
   return missing;
