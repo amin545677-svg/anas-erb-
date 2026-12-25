@@ -208,3 +208,19 @@ test("printer errors are localized and Web Bluetooth guidance points to RawBT or
  assert.match(engine.printerErrorMessage(Object.assign(new Error("unsupported"),{name:"NotSupportedError"})),/لا يدعم طريقة الاتصال/);
  assert.match(engine.printerErrorMessage(Object.assign(new Error("missing"),{code:"RAWBT_UNAVAILABLE"})),/تطبيق RawBT غير متاح/);
 });
+
+test("Android native bridge failure never falls back to RawBT or another transport",async()=>{
+ const oldAndroid=globalThis.Android,oldLocation=Object.getOwnPropertyDescriptor(globalThis,"location"),oldNavigator=Object.getOwnPropertyDescriptor(globalThis,"navigator");
+ let href="";
+ Object.defineProperty(globalThis,"location",{configurable:true,value:{set href(v){href=v;},get href(){return href;}}});
+ Object.defineProperty(globalThis,"navigator",{configurable:true,value:{bluetooth:{requestDevice:async()=>{throw Error("BLE should not be attempted");}},usb:{requestDevice:async()=>{throw Error("USB should not be attempted");}}}});
+ globalThis.Android={printEscPosBase64:()=>false};
+ try{
+  await assert.rejects(()=>engine.sendPreferred(new Uint8Array([0x1d,0x76,0x30]),{transport:"auto",allowRawBTFallback:true}),/ANDROID_BLUETOOTH_SPP_WRITE_FAILED/);
+  assert.equal(href,"","native bridge failure must not launch an external print app");
+ }finally{
+  if(oldAndroid===undefined)delete globalThis.Android;else globalThis.Android=oldAndroid;
+  if(oldLocation)Object.defineProperty(globalThis,"location",oldLocation);else delete globalThis.location;
+  if(oldNavigator)Object.defineProperty(globalThis,"navigator",oldNavigator);else delete globalThis.navigator;
+ }
+});
