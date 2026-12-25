@@ -361,8 +361,21 @@ class MainActivity : FragmentActivity() {
             val bytes = try { Base64.decode(payload, Base64.DEFAULT) } catch (error: IllegalArgumentException) { return false }
             if (bytes.isEmpty() || bytes.size > 1500000) return false
             val device = try { val adapter = BluetoothAdapter.getDefaultAdapter() ?: return false; if (!adapter.isEnabled) return false; val bonded = adapter.bondedDevices.orEmpty(); val saved = printerPrefs.getString("printer_mac", null); bonded.firstOrNull { it.address == saved } ?: bonded.firstOrNull { (it.name ?: "").contains("Printer001", ignoreCase = true) } ?: bonded.singleOrNull() ?: return false } catch (error: SecurityException) { return false }
-            Thread({ var socket: BluetoothSocket? = null; try { socket = device.createRfcommSocketToServiceRecord(sppUuid); socket.connect(); socket.outputStream.use { output -> output.write(bytes); output.flush() }; android.util.Log.i("ANAS-PRINT", "ESC/POS payload sent (" + bytes.size + " bytes)") } catch (error: Exception) { android.util.Log.e("ANAS-PRINT", "Bluetooth SPP print failed", error) } finally { try { socket?.close() } catch (_: Exception) { } } }, "ANAS-Bluetooth-Print").start()
-            return true
+            // @JavascriptInterface methods already run off the UI thread. Complete the
+            // socket write before returning so the JS queue never reports a false handoff.
+            var socket: BluetoothSocket? = null
+            return try {
+                socket = device.createRfcommSocketToServiceRecord(sppUuid)
+                socket.connect()
+                socket.outputStream.use { output -> output.write(bytes); output.flush() }
+                android.util.Log.i("ANAS-PRINT", "ESC/POS payload delivered to Bluetooth socket (" + bytes.size + " bytes)")
+                true
+            } catch (error: Exception) {
+                android.util.Log.e("ANAS-PRINT", "Bluetooth SPP print failed", error)
+                false
+            } finally {
+                try { socket?.close() } catch (_: Exception) { }
+            }
         }
         private fun requestBluetoothConnectPermission() { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 4102) }
         @JavascriptInterface
