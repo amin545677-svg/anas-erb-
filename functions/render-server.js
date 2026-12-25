@@ -31,26 +31,25 @@ function parseServiceAccount(raw, projectId) {
   return account;
 }
 
-function readServiceAccountSecret(env = process.env, fsApi = fs) {
+function readServiceAccountSecret(env = process.env, fsApi = fs, secretDirectories = [SECRET_DIRECTORY, process.cwd()]) {
   if (String(env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim()) {
     return parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT_JSON, env.FIREBASE_PROJECT_ID);
   }
 
   const explicitPath = String(env.FIREBASE_SERVICE_ACCOUNT_FILE || '').trim();
-  const directory = explicitPath ? path.dirname(explicitPath) : SECRET_DIRECTORY;
-  const candidates = explicitPath
-    ? [explicitPath]
-    : (() => {
-        try {
-          return fsApi.readdirSync(directory).map(name => path.join(directory, name));
-        } catch (error) {
-          if (error && error.code === 'ENOENT') return [];
-          throw new Error('Unable to inspect Render secret files.');
-        }
-      })();
+  const directories = [...new Set((Array.isArray(secretDirectories) ? secretDirectories : [secretDirectories])
+    .map(value => String(value || '').trim()).filter(Boolean))];
+  const candidates = explicitPath ? [explicitPath] : directories.flatMap(directory => {
+    try {
+      return fsApi.readdirSync(directory).map(name => path.join(directory, name));
+    } catch (error) {
+      if (error && error.code === 'ENOENT') return [];
+      throw new Error('Unable to inspect Render secret files.');
+    }
+  });
 
   const matches = [];
-  for (const filePath of candidates) {
+  for (const filePath of [...new Set(candidates)]) {
     let raw;
     try {
       const stat = fsApi.statSync(filePath);
@@ -64,7 +63,7 @@ function readServiceAccountSecret(env = process.env, fsApi = fs) {
       const account = parseServiceAccount(raw, env.FIREBASE_PROJECT_ID);
       matches.push(account);
     } catch (_) {
-      // Ignore unrelated secret files; only accept a validated staging service account.
+      // Ignore unrelated files; only accept a validated service account for this staging project.
     }
   }
   if (matches.length > 1) throw new Error('Multiple matching Firebase service-account secret files found; set FIREBASE_SERVICE_ACCOUNT_FILE explicitly.');
@@ -100,12 +99,12 @@ function getMissingConfiguration(env = process.env, fsApi = fs, secretDirectorie
   return missing;
 }
 
-function initializeFirebase(env = process.env) {
+function initializeFirebase(env = process.env, fsApi = fs, secretDirectories = [SECRET_DIRECTORY, process.cwd()]) {
   if (getApps().length) return getApps()[0];
   if (hasGoogleOidcCredentials(env)) {
     return initializeApp({ credential: applicationDefault(), projectId: env.FIREBASE_PROJECT_ID });
   }
-  const serviceAccount = readServiceAccountSecret(env);
+  const serviceAccount = readServiceAccountSecret(env, fsApi, secretDirectories);
   if (serviceAccount) {
     return initializeApp({ credential: cert(serviceAccount), projectId: env.FIREBASE_PROJECT_ID });
   }

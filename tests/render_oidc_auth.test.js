@@ -34,9 +34,9 @@ test('Render Secret File is discovered and validated without exposing its conten
     fsApi.readdirSync = () => fs.readdirSync(directory);
     fsApi.statSync = file => fs.statSync(path.join(directory, path.basename(file)));
     fsApi.readFileSync = (file, encoding) => fs.readFileSync(path.join(directory, path.basename(file)), encoding);
-    assert.equal(getFirebaseCredentialMode(env, fsApi), 'service-account-file');
-    assert.deepEqual(readServiceAccountSecret(env, fsApi), account);
-    assert.deepEqual(getMissingConfiguration(env, fsApi), []);
+    assert.equal(getFirebaseCredentialMode(env, fsApi, [directory]), 'service-account-file');
+    assert.deepEqual(readServiceAccountSecret(env, fsApi, [directory]), account);
+    assert.deepEqual(getMissingConfiguration(env, fsApi, [directory]), []);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -92,4 +92,18 @@ test('financial API remains health-only when no credentials are configured', () 
   assert.deepEqual(getMissingConfiguration(base), [
     'valid Render Firebase secret file or configured GCP OIDC credentials'
   ]);
+});
+
+test('Render secret discovery searches every configured directory, including the app root fallback', () => {
+  const secretsDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'anas-render-secrets-dir-'));
+  const appRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anas-render-app-root-'));
+  try {
+    fs.writeFileSync(path.join(appRoot, 'firebase-adminsdk.json'), JSON.stringify(account));
+    assert.deepEqual(readServiceAccountSecret(base, fs, [secretsDirectory, appRoot]), account);
+    assert.equal(getFirebaseCredentialMode(base, fs, [secretsDirectory, appRoot]), 'service-account-file');
+    assert.deepEqual(getMissingConfiguration(base, fs, [secretsDirectory, appRoot]), []);
+  } finally {
+    fs.rmSync(secretsDirectory, { recursive: true, force: true });
+    fs.rmSync(appRoot, { recursive: true, force: true });
+  }
 });
