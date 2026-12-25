@@ -9,7 +9,7 @@ on:
       - "sw.js"
       - ".github/workflows/anas-erp-safety-gate.yml"
   push:
-    branches: [main, 'feat/**', 'fix/**']
+    branches: [main, 'staging/unified-release-candidate', 'feat/**', 'fix/**']
     paths:
       - "index.html"
       - "reverse-ledger/**"
