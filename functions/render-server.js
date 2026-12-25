@@ -14,16 +14,35 @@ const { createCapitalLedgerHandler } = require('./capital-ledger-service.js');
 const { createRenderServer } = require('./render-http-server.js');
 const http = require('node:http');
 
-function initializeFirebase() {
+function getFirebaseCredentialMode(env = process.env) {
+  if (String(env.GCP_WORKLOAD_IDENTITY_PROVIDER || '').trim()) return 'oidc';
+  if (String(env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim()) return 'service-account-json';
+  return 'missing';
+}
+
+function getMissingConfiguration(env = process.env) {
+  const required = ['FIREBASE_APP_ID', 'FIREBASE_PROJECT_ID', 'ANAS_ALLOWED_ORIGINS'];
+  const missing = required.filter(key => !String(env[key] || '').trim());
+  if (getFirebaseCredentialMode(env) === 'missing') {
+    missing.push('GCP_WORKLOAD_IDENTITY_PROVIDER or FIREBASE_SERVICE_ACCOUNT_JSON');
+  }
+  return missing;
+}
+
+function initializeFirebase(env = process.env) {
   if (getApps().length) return getApps()[0];
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const raw = env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  // Prefer Render-managed OIDC/ADC whenever configured; retain JSON only as a migration fallback.
+  if (String(env.GCP_WORKLOAD_IDENTITY_PROVIDER || '').trim()) {
+    return initializeApp({ credential: applicationDefault(), projectId: env.FIREBASE_PROJECT_ID });
+  }
   if (raw) {
     let serviceAccount;
     try { serviceAccount = JSON.parse(raw); }
     catch (_) { throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON must contain valid JSON.'); }
-    return initializeApp({ credential: cert(serviceAccount), projectId: process.env.FIREBASE_PROJECT_ID || serviceAccount.project_id });
+    return initializeApp({ credential: cert(serviceAccount), projectId: env.FIREBASE_PROJECT_ID || serviceAccount.project_id });
   }
-  return initializeApp({ credential: applicationDefault(), projectId: process.env.FIREBASE_PROJECT_ID });
+  return initializeApp({ credential: applicationDefault(), projectId: env.FIREBASE_PROJECT_ID });
 }
 
 function startHealthOnlyServer(missingKeys) {
@@ -51,8 +70,7 @@ async function main() {
   if (process.env.ANAS_ENVIRONMENT !== 'staging') {
     throw new Error('This Render service is staging-only. Set ANAS_ENVIRONMENT=staging.');
   }
-  const required = ['FIREBASE_SERVICE_ACCOUNT_JSON', 'FIREBASE_APP_ID', 'FIREBASE_PROJECT_ID', 'ANAS_ALLOWED_ORIGINS'];
-  const missing = required.filter(key => !String(process.env[key] || '').trim());
+  const missing = getMissingConfiguration();
   if (missing.length) {
     startHealthOnlyServer(missing);
     return;
@@ -100,7 +118,11 @@ async function main() {
   process.on('SIGINT', shutdown);
 }
 
-main().catch(error => {
-  process.stderr.write('ANAS ERP financial API startup failed: ' + String(error.message || error) + '\n');
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch(error => {
+    process.stderr.write('ANAS ERP financial API startup failed: ' + String(error.message || error) + '\n');
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { getFirebaseCredentialMode, getMissingConfiguration, initializeFirebase };
