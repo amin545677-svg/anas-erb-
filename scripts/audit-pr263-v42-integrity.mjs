@@ -31,9 +31,9 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed 2026-12-23: candidate shell adds same-snapshot durable-write deduplication; production main remains independently pinned.
 // Reviewed 2026-12-23: responsive reports, guarded warehouse destinations, and same-snapshot durable transfer acknowledgement.
 // Reviewed 2026-12-26: add Android/system print fallback after thermal transport failure; retain explicit physical-output confirmation.
-// Reviewed 2026-12-26: staging-only thermal RawBT gesture handoff, BLE pacing, and print diagnostics; production main remains pinned independently.
+// Reviewed 2026-12-26: staging-only thermal RawBT gesture handoff, BLE pacing, print diagnostics, and MicroPOS parity settings; production main remains pinned independently.
 // Reviewed 2026-12-26: diagnostics moved into document flow, explicit RawBT handoff added, and mobile hit-target regression covers 360px and 412px.
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'a138a80c8fc898ba0e83cb71b2ddc767fc214b26';
+const EXPECTED_CANDIDATE_INDEX_BLOB = 'd0b6dc34344eb0bd028f616fd892f46ae29c3097';
 const EXPECTED_CANDIDATE_UI_CSS_BLOB = '53be26706c43589e8c79078c89e873ed2c443e17';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');

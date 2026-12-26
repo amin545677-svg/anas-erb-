@@ -2822,6 +2822,13 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <input type="text" id="cfgPrinterBleCharacteristicUuid" class="field-input" dir="ltr" placeholder="00002af1-0000-1000-8000-00805f9b34fb">
                     <label style="margin-top:10px;">حجم حزمة BLE (20–180 بايت):</label>
                     <input type="number" id="cfgPrinterBleChunkSize" class="field-input" min="20" max="180" step="1" value="20">
+                    <div class="field-group" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;">
+                      <label>الهامش الأيمن (px)<input type="number" id="cfgPrinterRightMarginPx" class="field-input" dir="ltr" inputmode="numeric" min="0" max="64" step="1" value="0"></label>
+                      <label>حجم الخط<input type="number" id="cfgPrinterFontSizePx" class="field-input" dir="ltr" inputmode="numeric" min="14" max="32" step="1" value="20"></label>
+                      <label>أمر قص الورق<select id="cfgPrinterCutPaperMode" class="field-input"><option value="0">0 — معطل / بدون قص</option><option value="1">1 — قص جزئي</option><option value="2">2 — قص كامل</option></select></label>
+                      <label>أمر فتح الدرج<select id="cfgPrinterOpenDrawerMode" class="field-input"><option value="0">0 — معطل</option><option value="1">1 — نبضة الدرج 1</option><option value="2">2 — نبضة الدرج 2</option></select></label>
+                    </div>
+                    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;"><input type="checkbox" id="cfgPrinterAutoPrintAfterSave" style="width:18px;height:18px;"> طباعة الفاتورة مباشرة بعد الحفظ</label>
                     <small style="display:block;line-height:1.6;color:var(--text-muted,#64748b);">يدعم BLE-GATT مع اكتشاف ملفات الطابعات الشائعة تلقائياً. طابعات Bluetooth Classic SPP تحتاج تطبيق RawBT أو خدمة طباعة Android.</small>
                     <label style="margin-top:10px;">رابط بوابة الطباعة الشبكية (اختياري):</label>
                     <input type="url" id="cfgPrinterGatewayUrl" class="field-input" dir="ltr" placeholder="https://print-gateway.local/print">
@@ -6279,6 +6286,15 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             dialog.appendChild(panel);
             document.body.appendChild(dialog);
             finish.focus();
+            const thermalAutoSettings = window.ANASArabicEscPos?.getSettings?.() || {};
+            const autoPrintKey = String(inv && inv.id || '');
+            if (thermalAutoSettings.autoPrintAfterSave === true && autoPrintKey && window.__ANAS_AUTO_PRINTED_INVOICES?.[autoPrintKey] !== true) {
+                window.__ANAS_AUTO_PRINTED_INVOICES = window.__ANAS_AUTO_PRINTED_INVOICES || Object.create(null);
+                window.__ANAS_AUTO_PRINTED_INVOICES[autoPrintKey] = true;
+                Promise.resolve().then(() => {
+                    if (lastConfirmedInvoice && String(lastConfirmedInvoice.id) === autoPrintKey) return printLastConfirmedInvoice('thermal58');
+                }).catch(error => console.warn('Automatic post-save thermal print failed:', error));
+            }
         }
 
         function printLastConfirmedInvoice(type) {
@@ -11562,6 +11578,12 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             document.getElementById('cfgPrinterBleServiceUuid').value = sc.printerBleServiceUuid || "";
             document.getElementById('cfgPrinterBleCharacteristicUuid').value = sc.printerBleCharacteristicUuid || "";
             document.getElementById('cfgPrinterBleChunkSize').value = sc.printerBleChunkSize || 20;
+            const thermalPrintSettings = window.ANASArabicEscPos?.getSettings?.() || {};
+            document.getElementById('cfgPrinterRightMarginPx').value = thermalPrintSettings.rightMarginPx ?? sc.rightMarginPx ?? 0;
+            document.getElementById('cfgPrinterFontSizePx').value = thermalPrintSettings.fontSizePx ?? sc.fontSizePx ?? 20;
+            document.getElementById('cfgPrinterCutPaperMode').value = String(thermalPrintSettings.cutPaperMode ?? sc.cutPaperMode ?? 0);
+            document.getElementById('cfgPrinterOpenDrawerMode').value = String(thermalPrintSettings.openDrawerMode ?? sc.openDrawerMode ?? 0);
+            document.getElementById('cfgPrinterAutoPrintAfterSave').checked = (thermalPrintSettings.autoPrintAfterSave ?? sc.autoPrintAfterSave) === true;
             document.getElementById('cfgReceiptFooter').value = sc.footer || "";
         }
 
@@ -11585,10 +11607,15 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                 printerBleServiceUuid: document.getElementById('cfgPrinterBleServiceUuid').value.trim(),
                 printerBleCharacteristicUuid: document.getElementById('cfgPrinterBleCharacteristicUuid').value.trim(),
                 printerBleChunkSize: Math.max(20, Math.min(180, Number(document.getElementById('cfgPrinterBleChunkSize').value) || 20)),
+                rightMarginPx: Math.max(0, Math.min(64, Number(document.getElementById('cfgPrinterRightMarginPx').value) || 0)),
+                fontSizePx: Math.max(14, Math.min(32, Number(document.getElementById('cfgPrinterFontSizePx').value) || 20)),
+                cutPaperMode: Number(document.getElementById('cfgPrinterCutPaperMode').value || 0),
+                openDrawerMode: Number(document.getElementById('cfgPrinterOpenDrawerMode').value || 0),
+                autoPrintAfterSave: document.getElementById('cfgPrinterAutoPrintAfterSave').checked,
                 footer: document.getElementById('cfgReceiptFooter').value.trim()
             };
             let saved = false;
-            try { saved = saveDB() === true; } catch (err) { console.error('ANAS settings save failed:', err); }
+            try { saved = saveDB() === true; if (saved && window.ANASArabicEscPos?.saveSettings) window.ANASArabicEscPos.saveSettings({paper:AppData.storeConfig.printerWidth,...AppData.storeConfig}); } catch (err) { console.error('ANAS settings save failed:', err); saved = false; }
             if (!saved) {
                 if (previousAppName === undefined) delete AppData.appName; else AppData.appName = previousAppName;
                 if (previousStoreConfig === undefined) delete AppData.storeConfig; else AppData.storeConfig = previousStoreConfig;
