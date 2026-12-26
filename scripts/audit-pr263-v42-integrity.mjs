@@ -31,7 +31,8 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed 2026-12-23: candidate shell adds same-snapshot durable-write deduplication; production main remains independently pinned.
 // Reviewed 2026-12-23: responsive reports, guarded warehouse destinations, and same-snapshot durable transfer acknowledgement.
 // Reviewed 2026-12-26: add Android/system print fallback after thermal transport failure; retain explicit physical-output confirmation.
-const EXPECTED_CANDIDATE_INDEX_BLOB = '6fbaaea6b9d09c08e6445b4cd9319c9327c50af2';
+// Reviewed 2026-12-26: staging-only thermal RawBT gesture handoff, BLE pacing, and print diagnostics; production main remains pinned independently.
+const EXPECTED_CANDIDATE_INDEX_BLOB = 'fb89da684a966a90069853df7a67e514475ad484';
 const EXPECTED_CANDIDATE_UI_CSS_BLOB = '53be26706c43589e8c79078c89e873ed2c443e17';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
