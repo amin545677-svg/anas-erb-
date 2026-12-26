@@ -1,5 +1,6 @@
 package dz.anaserp.mobile
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,4 +22,11 @@ class BiometricSessionPolicyTest {
         assertTrue(BiometricSessionPolicy.shouldRelock(10_000L, 9_000L))
         assertTrue(BiometricSessionPolicy.shouldRelock(10_000L, 11_000L, -1L))
     }
+}
+
+
+class ApprovedPrinterAddressTest {
+ @Test fun refusesMissingOrMalformedApprovedMac() { assertEquals(null, resolveApprovedPrinterAddress(null, setOf("AA:BB:CC:DD:EE:FF"))); assertEquals(null, resolveApprovedPrinterAddress("Printer001", setOf("AA:BB:CC:DD:EE:FF"))) }
+ @Test fun refusesMacNotInBondedDevices() { assertEquals(null, resolveApprovedPrinterAddress("11:22:33:44:55:66", setOf("AA:BB:CC:DD:EE:FF"))) }
+ @Test fun acceptsOnlyExactApprovedBondedMac() { assertEquals("AA:BB:CC:DD:EE:FF", resolveApprovedPrinterAddress("aa:bb:cc:dd:ee:ff", setOf("AA:BB:CC:DD:EE:FF"))) }
 }
