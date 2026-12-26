@@ -15,6 +15,7 @@ const { createReverseLedgerHandler } = require('./reverse-ledger-service.js');
 const { createReverseLedgerBackupHandlers } = require('./reverse-ledger-backup-service.js');
 const { createSettlementAllocationHandler } = require('./settlement-allocation-service.js');
 const { createCapitalLedgerHandler } = require('./capital-ledger-service.js');
+const { createSaleInvoiceHandler } = require('./sale-invoice-service.js');
 
 if (!getApps().length) initializeApp();
 
@@ -64,3 +65,12 @@ const postCapitalLedgerOperation = createCapitalLedgerHandler({
   HttpsError
 });
 exports.postCapitalLedgerOperation = onCall({ ...CALLABLE_BASE_OPTIONS, maxInstances: 5 }, postCapitalLedgerOperation);
+
+const postSaleInvoice = createSaleInvoiceHandler({
+  db: getFirestore(),
+  getUser: uid => getAuth().getUser(uid),
+  FieldValue,
+  HttpsError,
+  ReverseLedger
+});
+exports.postSaleInvoice = onCall({ ...CALLABLE_BASE_OPTIONS, maxInstances: 10 }, postSaleInvoice);

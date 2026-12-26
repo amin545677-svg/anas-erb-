@@ -217,7 +217,7 @@ jobs:
       - name: Install and load the Firebase Functions runtime package
         run: |
           npm install --prefix functions --omit=dev --no-audit --no-fund
-          GCLOUD_PROJECT=anas-erp-staging-a25e1 node -e "const f=require('./functions'); if(typeof f.executeReverseLedger!=='function'||typeof f.createTrustedReverseLedgerBackup!=='function'||typeof f.restoreTrustedReverseLedgerBackup!=='function'||typeof f.executeSettlementAllocation!=='function'||typeof f.postCapitalLedgerOperation!=='function') process.exit(1); console.log('Firebase reverse-ledger, settlement-allocation and trusted backup callables loaded.');"
+          GCLOUD_PROJECT=anas-erp-staging-a25e1 node -e "const f=require('./functions'); if(typeof f.executeReverseLedger!=='function'||typeof f.createTrustedReverseLedgerBackup!=='function'||typeof f.restoreTrustedReverseLedgerBackup!=='function'||typeof f.executeSettlementAllocation!=='function'||typeof f.postCapitalLedgerOperation!=='function'||typeof f.postSaleInvoice!=='function') process.exit(1); console.log('Firebase reverse-ledger, settlement-allocation, sale-invoice and trusted backup callables loaded.');"
       - name: Run Render financial HTTP adapter regression tests
         run: npm --prefix functions run test:render
       - name: Run staging Firebase callable client and isolated browser console tests

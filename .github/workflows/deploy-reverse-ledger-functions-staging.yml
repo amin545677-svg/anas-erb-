@@ -237,7 +237,7 @@ jobs:
       - name: Deploy trusted reverse-ledger and capital-ledger callables only
         run: |
           npx --yes firebase-tools@14 deploy \
-            --only functions:executeReverseLedger,functions:executeSettlementAllocation,functions:createTrustedReverseLedgerBackup,functions:restoreTrustedReverseLedgerBackup,functions:postCapitalLedgerOperation \
+            --only functions:executeReverseLedger,functions:executeSettlementAllocation,functions:createTrustedReverseLedgerBackup,functions:restoreTrustedReverseLedgerBackup,functions:postCapitalLedgerOperation,functions:postSaleInvoice \
             --project anas-erp-staging-a25e1 \
             --config firebase.staging.json \
             --non-interactive
