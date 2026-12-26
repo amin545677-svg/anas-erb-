@@ -327,6 +327,22 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   assert.equal(await page.locator('#smartImportMultiSheetPreview [data-multi-sheet-target]').count(), 2,
     'every non-empty sheet must expose an explicit target selector');
   await page.locator('#smartImportMultiSheetPreview [data-multi-sheet-target]').nth(1).selectOption('skip');
+  // The thermal diagnostics must remain in document flow and never cover ERP actions.
+  const diagnosticsPosition = await page.locator('#anasThermalDiagnostics').evaluate(node => getComputedStyle(node).position);
+  assert.notEqual(diagnosticsPosition, 'fixed',
+    'thermal diagnostics must not be a fixed overlay over transactional controls');
+  const originalViewport = page.viewportSize();
+  for (const width of [360, 412]) {
+    await page.setViewportSize({ width, height: 850 });
+    const hitTarget = await page.locator('#smartImportMultiApplyAll').evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return !!hit && (hit === node || node.contains(hit));
+    });
+    assert.equal(hitTarget, true,
+      'multi-sheet apply action must receive pointer input at mobile width ' + width);
+  }
+  await page.setViewportSize(originalViewport);
   await page.locator('#smartImportMultiApplyAll').click();
   await page.waitForFunction(() => window.ANASResilientStorage?.getCommittedSnapshot?.()
     ?.products?.some(product => product.name === 'Preheader Multi XLSX' &&

@@ -80,6 +80,17 @@ Use a dedicated staging product and a non-main truck/warehouse whose stock is re
 
 ## 5. Thermal receipt — RawBT / Web Bluetooth
 
+### Ordered print acceptance sequence
+
+Run these three checks in order on the exact deployed SHA, using staging-only data:
+
+1. **Test Print:** print the built-in short diagnostic receipt; verify Western digits `0123456789`, Arabic/French text, complete paper feed and no clipping.
+2. **Short invoice:** print one staging-only invoice with a small number of lines; reconcile displayed totals against the invoice and confirm printing does not create or modify a financial posting.
+3. **Long invoice:** print a staging-only invoice with enough lines to span multiple paper sections; verify line continuity, totals, final feed/cut and absence of truncation or overlap.
+
+Record the deployed SHA, printer/app, connection path (RawBT or BLE), paper width, timestamp and a photograph for each physical output. A successful software handoff alone is not proof that paper printed.
+
+
 - [ ] Select the paired thermal printer and record printer model, paper width and connection method.
 - [ ] Print a staging test receipt containing Western digits `0123456789`, decimal amounts and Arabic/French text.
 - [ ] Confirm digits remain Western (`0-9`) and amounts are legible.
