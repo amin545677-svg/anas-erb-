@@ -22,6 +22,9 @@ test("printer has a dedicated dashboard entry and independent Micro POS page", (
   assert.match(source, /window\.openView\('printer'\)/);
   assert.match(source, /view\.appendChild\(panel\)/);
   assert.match(source, /إعدادات الطابعة/);
+  assert.match(source, /<details id="anasThermalDetails"><summary class="pt-disclosure"/);
+  assert.match(source, /اضغط لعرض جميع معلومات وإعدادات الطباعة/);
+  assert.match(source, /panel\.innerHTML\+='<\/div><\/details>'/);
   assert.match(source, /anasThermalAndroidPrinter/);
   assert.match(source, /anasThermalPreview/);
 });
