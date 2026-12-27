@@ -188,9 +188,9 @@ test('printer settings are rebuilt as a Micro POS-style responsive studio while 
   assert.match(studio, /data-printer-paper="80mm"/);
   assert.match(studio, /id="anasPrinterPreview"/);
   assert.match(studio, /id="anasPrinterTestStatus"/);
-  assert.match(html, /function anasSavePrinterSettingsOnly\\(/);
-  assert.match(html, /async function anasTestPrinterNow\\(/);
-  assert.match(html, /buildTestPrint\\(settings\\.paper\\)/);
+  assert.ok(html.includes('function anasSavePrinterSettingsOnly('));
+  assert.ok(html.includes('async function anasTestPrinterNow('));
+  assert.ok(html.includes('buildTestPrint(settings.paper)'));
   assert.match(html, /ANAS-PRINTER-TEST-/);
-  assert.match(html, /confirmPrinted\\(result\\.queuedId\\)/);
+  assert.ok(html.includes('confirmPrinted(result.queuedId)'));
 });
