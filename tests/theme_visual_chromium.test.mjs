@@ -89,8 +89,11 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
       }));
       assert.equal(grid.cards.length, 8, 'all eight primary modules must render at ' + width + 'px');
       assert.equal(grid.overflow, false, 'primary module grid must not overflow at ' + width + 'px');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true,
+        'page must not scroll horizontally at ' + width + 'px');
       for (const card of grid.cards) {
         assert.ok(card.width >= 100, 'primary module card must remain tappable at ' + width + 'px');
+        if (width === 320) assert.ok(card.width >= 130, 'primary module card must be at least 130px wide at 320px');
         assert.ok(card.titleScrollWidth <= card.titleWidth + 1, 'module title must not be clipped at ' + width + 'px');
         assert.ok(card.titleScrollHeight <= card.titleHeight + 2, 'module title must not be vertically clipped at ' + width + 'px');
       }
@@ -171,8 +174,11 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
       }));
       assert.equal(darkGrid.cards.length, 8, 'dark dashboard must retain all eight modules at ' + width + 'px');
       assert.equal(darkGrid.overflow, false, 'dark dashboard must not overflow at ' + width + 'px');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true,
+        'dark page must not scroll horizontally at ' + width + 'px');
       for (const card of darkGrid.cards) {
         assert.ok(card.width >= 100, 'dark module card must remain tappable at ' + width + 'px');
+        if (width === 320) assert.ok(card.width >= 130, 'dark primary module card must be at least 130px wide at 320px');
         assert.ok(card.titleScrollWidth <= card.titleWidth + 1, 'dark module title must not be clipped at ' + width + 'px');
         assert.ok(card.titleScrollHeight <= card.titleHeight + 2, 'dark module title must not be vertically clipped at ' + width + 'px');
         assert.ok(contrast(card.color, 'rgb(27, 41, 64)') >= 4.5,
