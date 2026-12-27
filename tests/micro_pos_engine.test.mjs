@@ -183,7 +183,7 @@ test('printer settings use the dedicated Micro POS-style page and preserve legac
   for (const id of ['cfgPrinterWidth','cfgPrinterTransport','cfgPrinterGatewayUrl','cfgPrinterBleServiceUuid','cfgPrinterBleCharacteristicUuid','cfgPrinterBleChunkSize','cfgPrinterRightMarginPx','cfgPrinterFontSizePx','cfgPrinterCutPaperMode','cfgPrinterOpenDrawerMode','cfgPrinterAutoPrintAfterSave','cfgReceiptFooter']) {
     assert.ok(page.includes(id), 'legacy settings must be synchronized: ' + id);
   }
-  assert.match(page, /engine\\.saveSettings\\(s\\)/);
+  assert.match(page, /engine\.saveSettings\(s\)/);
   assert.ok(page.includes('saveAppSettings'));
   assert.ok(page.includes('getPairedPrinters'));
   assert.ok(page.includes('setDefaultPrinter'));
@@ -192,5 +192,5 @@ test('printer settings use the dedicated Micro POS-style page and preserve legac
 });
 test('legacy printer fields are hidden in general settings, not duplicated as another screen',()=>{
  const page=readFileSync('warehouse-transfer-audit.js','utf8');
- assert.match(page,/group\\.hidden=true/);
+ assert.match(page,/group\.hidden=true/);
 });
