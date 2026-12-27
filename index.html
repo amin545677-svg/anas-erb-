@@ -11657,7 +11657,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             const checked=id=>document.getElementById(id)?.checked===true;
             const paper=document.querySelector('input[name="cfgPrinterPaper"]:checked')?.value||'58mm';
             const transport=document.querySelector('input[name="cfgPrinterTransportChoice"]:checked')?.value||'android';
-            return {paper,paperWidthMm:paper,transport:transport==='android'?'bluetooth':transport,deviceName:val('cfgPrinterDeviceName').trim(),
+            return {paper,paperWidthMm:paper,transport:transport==='android'?'android':transport,deviceName:val('cfgPrinterDeviceName').trim(),
               footerText:val('cfgReceiptFooter').trim(),footer:val('cfgReceiptFooter').trim(),a4FooterText:val('cfgA4FooterText').trim(),
               footerTopOffset:Number(val('cfgFooterTopOffset')||10),invoiceTemplate:val('cfgInvoiceTemplate')||'نموذج 1',a4Template:val('cfgA4Template')||'نموذج 1',
               copies:Number(val('cfgPrinterCopies')||1),printerModel:Number(val('cfgPrinterModel')||1),bottomMarginLines:Number(val('cfgPrinterBottomMarginLines')||0),
@@ -11724,7 +11724,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
         async function anasTestPrinterSettings(){
             if(!(await savePrinterSettings()))return;
             const paper=document.querySelector('input[name="cfgPrinterPaper"]:checked')?.value||'58mm';
-            const sample={id:'TEST-'+Date.now(),date:new Date().toLocaleDateString('en-CA'),customer:'اختبار الطابعة',oldDebt:0,total:0,paid:0,items:[{name:'اختبار الطباعة — ANAS ERP',qty:1,price:0,total:0}]};
+            const sample={id:'TEST-'+Date.now(),date:new Date().toLocaleDateString('en-CA'),customerName:'اختبار الطابعة',oldDebt:0,total:0,paid:0,items:[{name:'اختبار الطباعة — ANAS ERP',qty:1,price:0,total:0}]};
             const result=await printThermalReceiptWithEngine(sample,paper);
             anasPrinterToast(result?'تم إرسال اختبار الطباعة. تحقق من خروج الورقة.':'تعذر إرسال اختبار الطباعة.',!result);
         }
