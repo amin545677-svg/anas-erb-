@@ -45,6 +45,8 @@ on:
       - "warehouse-transfer-audit.js"
       - "tests/printer-screen-integration.test.mjs"
       - "tests/printer-settings-mobile-chromium.test.mjs"
+      - "tests/theme_visual_chromium.test.mjs"
+      - "tests/micro_pos_engine.test.mjs"
       - "printing/arabic-escpos-engine.js"
       - "tests/arabic-escpos-engine.test.mjs"
       - "cashbox-readonly-ledger.js"
