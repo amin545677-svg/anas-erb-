@@ -40,6 +40,12 @@ internal fun resolveApprovedPrinterAddress(savedMac: String?, bondedAddresses: S
     return bondedAddresses.firstOrNull { it.equals(mac, ignoreCase = true) }
 }
 
+internal fun isTrustedAppOrigin(scheme: String?, host: String?, port: Int, expectedHost: String): Boolean {
+    return scheme.equals("https", ignoreCase = true) &&
+        host.equals(expectedHost, ignoreCase = true) &&
+        (port == -1 || port == 443)
+}
+
 class MainActivity : FragmentActivity() {
     companion object {
         private const val APP_HOST = "anas-erp-staging-a25e1.web.app"
@@ -298,7 +304,7 @@ class MainActivity : FragmentActivity() {
             view.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
-                    if (uri.scheme == "https" && uri.host == APP_HOST) return false
+                    if (isTrustedAppOrigin(uri.scheme, uri.host, uri.port, APP_HOST)) return false
                     if (request.isForMainFrame && (uri.scheme == "https" || uri.scheme == "http")) {
                         startActivity(Intent(Intent.ACTION_VIEW, uri))
                     }
@@ -307,7 +313,8 @@ class MainActivity : FragmentActivity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
-                    if (Uri.parse(url).host != APP_HOST) {
+                    val finishedUri = Uri.parse(url)
+                    if (!isTrustedAppOrigin(finishedUri.scheme, finishedUri.host, finishedUri.port, APP_HOST)) {
                         showLock("تم إيقاف صفحة خارج النطاق الموثوق.")
                         return
                     }
