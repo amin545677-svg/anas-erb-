@@ -75,6 +75,10 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
       'printer disclosure must be available inside Settings');
     assert.equal(await page.locator('#view-settings #anasThermalPaper').isVisible(), true,
       'printer details must expand inside Settings');
+    const printerSettings = page.locator('#view-settings #anasPrinterSettings');
+    assert.equal(await printerSettings.count(), 1, 'printer settings screen must exist exactly once');
+    assert.equal(await printerSettings.locator('.mp-pr-sticky button').count(), 2, 'one sticky save/test action pair must be rendered');
+    assert.equal(await printerSettings.locator('details').first().evaluate(el => el.open), false, 'advanced printer settings must be collapsed by default');
 
     // The settings screen hides the dashboard. Restore it before measuring dashboard geometry.
     await page.evaluate(() => window.openView('dashboard'));
@@ -83,7 +87,7 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
       true, 'dashboard must be visible before measuring its responsive cards');
 
     const moduleRoutes = ['pos','inventory','cash','purchases','suppliers','customers','reports','expenses'];
-    for (const width of [320, 360, 390]) {
+    for (const width of [320, 360, 390, 412]) {
       await page.setViewportSize({ width, height: 844 });
       const grid = await page.locator('#view-dashboard .dashboard-grid-8').evaluate(el => ({
         visible: el.getBoundingClientRect().width > 0,
