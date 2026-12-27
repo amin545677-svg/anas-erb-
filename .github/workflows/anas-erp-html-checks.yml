@@ -109,6 +109,14 @@ jobs:
 
       - name: Verify live printer settings at 360px and 412px in real Chromium
         run: node --test tests/printer-settings-mobile-chromium.test.mjs
+      - name: Upload printer settings Chromium screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: anas-printer-settings-chromium-360-412
+          path: artifacts/printer-settings/*.png
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Verify light and dark product picker contrast in real Chromium
         run: node --test tests/theme_visual_chromium.test.mjs
       - name: Test reverse-ledger schemas and allocation invariants
