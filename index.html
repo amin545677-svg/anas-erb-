@@ -11714,8 +11714,15 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
 
         function anasSavePrinterSettingsOnly() {
             const previous = AppData.storeConfig || {};
+            const thermal = window.ANASArabicEscPos;
+            const previousThermal = thermal?.getSettings?.() || {};
+            let thermalUpdated = false;
             try {
                 const settings = anasReadPrinterFormSettings();
+                if (!thermal?.saveSettings) throw new Error('محرك الطباعة غير جاهز؛ لم يتم حفظ أي تغيير.');
+                // Persist the printer-engine configuration first; commit ERP settings only after it validates.
+                thermal.saveSettings(settings);
+                thermalUpdated = true;
                 const next = {
                     ...previous,
                     printerWidth: settings.paper, printerTransport: settings.transport,
@@ -11729,14 +11736,16 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                 };
                 AppData.storeConfig = next;
                 if (saveDB() !== true) throw new Error('تعذر حفظ إعدادات الطابعة في قاعدة بيانات التطبيق.');
-                if (!window.ANASArabicEscPos?.saveSettings) throw new Error('محرك الطباعة غير جاهز؛ لم يتم تأكيد حفظ إعدادات المحرك.');
-                window.ANASArabicEscPos.saveSettings(settings);
                 const output = document.getElementById('anasPrinterTestStatus');
                 if (output) output.textContent = 'تم حفظ إعدادات الطابعة بنجاح.';
                 anasRefreshPrinterPreview();
                 return true;
             } catch (error) {
                 AppData.storeConfig = previous;
+                if (thermalUpdated) {
+                    try { thermal.saveSettings(previousThermal); }
+                    catch (rollbackError) { console.error('Printer settings rollback failed:', rollbackError); }
+                }
                 alert(String(error?.message || error));
                 return false;
             }
