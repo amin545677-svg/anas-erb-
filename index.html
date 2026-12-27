@@ -11646,6 +11646,8 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             document.getElementById('cfgPrinterOpenDrawerMode').value = String(thermalPrintSettings.openDrawerMode ?? sc.openDrawerMode ?? 0);
             document.getElementById('cfgPrinterAutoPrintAfterSave').checked = (thermalPrintSettings.autoPrintAfterSave ?? sc.autoPrintAfterSave) === true;
             document.getElementById('cfgReceiptFooter').value = sc.footer || "";
+            anasSetPrinterPaper(sc.printerWidth || "58mm");
+            anasRefreshPrinterPreview();
         }
 
         function anasSetPrinterPaper(paper) {
