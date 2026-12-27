@@ -20,7 +20,7 @@ test("printer is embedded in Settings and removed from the dashboard", () => {
   assert.doesNotMatch(source, /anas-dashboard-printer-entry/);
   assert.doesNotMatch(source, /dashboardActions\.appendChild\(entry\)/);
   assert.match(source, /<details id="anasThermalDetails"><summary class="pt-disclosure"/);
-  assert.match(source, /اضغط لعرض جميع معلومات وإعدادات الطباعة/);
+  assert.match(source, /إعداد الاتصال والورق والفاتورة والاختبار/);
   assert.match(source, /anasThermalAndroidPrinter/);
   assert.match(source, /anasThermalPreview/);
   assert.match(source, /anasThermalSave/);
