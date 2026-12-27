@@ -2828,45 +2828,62 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <button class="pill-select-btn" style="margin-top:4px; width:100%;" onclick="detectStoreGPS()">📍 التقاط الموقع الجغرافي الحالي تلقائياً</button>
                 </div>
 
-                <div class="field-group">
-                    <label>مقاس الورق الحراري:</label>
-                    <select id="cfgPrinterWidth" class="field-input">
-                        <option value="58mm">58 ملم</option>
-                        <option value="80mm">80 ملم</option>
-                    </select>
-                    <label style="margin-top:10px;">طريقة الاتصال بالطابعة:</label>
-                    <select id="cfgPrinterTransport" class="field-input">
-                        <option value="auto">تلقائي — اكتشاف الوسائل المتاحة</option>
-                        <option value="system">طباعة النظام — أي طابعة مثبتة على الهاتف أو الحاسوب</option>
-                        <option value="bluetooth">Bluetooth LE (BLE)</option>
-                        <option value="usb">USB (WebUSB)</option>
-                        <option value="android">Android Print Bridge</option>
-                        <option value="network">بوابة طباعة الشبكة (HTTP/HTTPS)</option>
-                        <option value="rawbt">RawBT</option>
-                    </select>
-                    <label style="margin-top:10px;">BLE Service UUID (اختياري للطابعات غير القياسية):</label>
-                    <input type="text" id="cfgPrinterBleServiceUuid" class="field-input" dir="ltr" placeholder="000018f0-0000-1000-8000-00805f9b34fb">
-                    <label style="margin-top:10px;">BLE Write Characteristic UUID (اختياري):</label>
-                    <input type="text" id="cfgPrinterBleCharacteristicUuid" class="field-input" dir="ltr" placeholder="00002af1-0000-1000-8000-00805f9b34fb">
-                    <label style="margin-top:10px;">حجم حزمة BLE (20–180 بايت):</label>
-                    <input type="number" id="cfgPrinterBleChunkSize" class="field-input" min="20" max="180" step="1" value="20">
-                    <div class="field-group" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;">
-                      <label>الهامش الأيمن (px)<input type="number" id="cfgPrinterRightMarginPx" class="field-input" dir="ltr" inputmode="numeric" min="0" max="64" step="1" value="0"></label>
-                      <label>حجم الخط<input type="number" id="cfgPrinterFontSizePx" class="field-input" dir="ltr" inputmode="numeric" min="14" max="32" step="1" value="20"></label>
-                      <label>أمر قص الورق<select id="cfgPrinterCutPaperMode" class="field-input"><option value="0">0 — معطل / بدون قص</option><option value="1">1 — قص جزئي</option><option value="2">2 — قص كامل</option></select></label>
-                      <label>أمر فتح الدرج<select id="cfgPrinterOpenDrawerMode" class="field-input"><option value="0">0 — معطل</option><option value="1">1 — نبضة الدرج 1</option><option value="2">2 — نبضة الدرج 2</option></select></label>
-                    </div>
-                    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;"><input type="checkbox" id="cfgPrinterAutoPrintAfterSave" style="width:18px;height:18px;"> طباعة الفاتورة مباشرة بعد الحفظ</label>
-                    <small style="display:block;line-height:1.6;color:var(--text-muted,#64748b);">يدعم BLE-GATT مع اكتشاف ملفات الطابعات الشائعة تلقائياً. طابعات Bluetooth Classic SPP تحتاج تطبيق RawBT أو خدمة طباعة Android.</small>
-                    <label style="margin-top:10px;">رابط بوابة الطباعة الشبكية (اختياري):</label>
-                    <input type="url" id="cfgPrinterGatewayUrl" class="field-input" dir="ltr" placeholder="https://print-gateway.local/print">
-                    <small style="display:block;line-height:1.6;color:var(--text-muted,#64748b);">اتصال LAN المباشر عبر TCP لا تسمح به المتصفحات عادةً؛ استخدم بوابة طباعة محلية تدعم POST وCORS أو جسر Android.</small>
-                </div>
-
-                <div class="field-group">
-                    <label>تذييل الفاتورة:</label>
-                    <input type="text" id="cfgReceiptFooter" class="field-input" value="شكراً لتعاملكم مع Anas ERP! مرحبا بكم دائماً.">
-                </div>
+                <section id="anasPrinterSettings" dir="rtl" style="margin:14px 0 18px;padding:12px;border:1px solid var(--mp-border,#d1d5db);border-radius:14px;background:var(--mp-card-bg,#fff);">
+                  <h3 style="margin:0 0 12px;font-size:19px;text-align:center;">إعدادات الطابعة</h3>
+                  <style>
+                    #anasPrinterSettings .mp-pr-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--mp-border,#ddd)}
+                    #anasPrinterSettings .mp-pr-row>label{font-size:15px;line-height:1.5}
+                    #anasPrinterSettings input:not([type=checkbox]),#anasPrinterSettings select,#anasPrinterSettings textarea{box-sizing:border-box;width:100%;min-height:44px;border:1.5px solid #9bbdce;border-radius:10px;padding:8px 10px;background:var(--mp-card-bg,#fff);color:var(--mp-text-dark,#111);font:16px Tahoma,Arial,sans-serif}
+                    #anasPrinterSettings input[type=radio],#anasPrinterSettings input[type=checkbox]{width:19px;height:19px;accent-color:#ec4899}
+                    #anasPrinterSettings .mp-pr-radio{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+                    #anasPrinterSettings .mp-pr-radio label{display:inline-flex;align-items:center;gap:5px;font-size:14px}
+                    #anasPrinterSettings .mp-pr-switch{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:42px}
+                    #anasPrinterSettings button{min-height:44px;border:0;border-radius:8px;padding:8px 14px;background:#d1d5db;color:#111;font-weight:800}
+                    #anasPrinterSettings .mp-pr-wide{grid-column:1/-1}
+                    #anasPrinterSettings .mp-pr-sticky{position:sticky;bottom:0;z-index:30;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px;margin:12px -12px -12px;background:var(--mp-card-bg,#f8fafc);border:1px solid var(--mp-border,#ccc);box-shadow:0 -4px 12px #0001}
+                    #anasPrinterSettings .mp-pr-sticky button{min-height:50px;font-size:16px}
+                    @media(max-width:350px){#anasPrinterSettings .mp-pr-row{gap:7px}#anasPrinterSettings .mp-pr-row>label{font-size:14px}}
+                  </style>
+                  <div class="mp-pr-row mp-pr-wide"><label for="cfgReceiptFooter">نص أسفل فاتورة البيع</label><textarea id="cfgReceiptFooter" rows="2">شكراً لتعاملكم مع Anas ERP! مرحبا بكم دائماً.</textarea></div>
+                  <div class="mp-pr-row mp-pr-wide"><label for="cfgA4FooterText">نص أسفل التقارير قياس A4</label><textarea id="cfgA4FooterText" rows="2">.</textarea></div>
+                  <div class="mp-pr-row"><label for="cfgFooterTopOffset">موقع النص الارتفاع</label><input id="cfgFooterTopOffset" type="number" min="0" max="200" value="10" inputmode="numeric"></div>
+                  <div class="mp-pr-row"><label>نوع الطابعة</label><div class="mp-pr-radio" role="radiogroup" aria-label="نوع الطابعة">
+                    <label><input type="radio" name="cfgPrinterTransportChoice" value="system"> PDF — A4</label>
+                    <label><input type="radio" name="cfgPrinterTransportChoice" value="android" checked> Bluetooth — 58/80mm</label>
+                    <label><input type="radio" name="cfgPrinterTransportChoice" value="network"> WIFI — 58/80mm</label>
+                    <label><input type="radio" name="cfgPrinterTransportChoice" value="usb"> USB — 58/80mm</label>
+                  </div><select id="cfgPrinterTransport" hidden><option value="auto">تلقائي</option><option value="system">PDF</option><option value="android">Bluetooth</option><option value="network">WIFI</option><option value="usb">USB</option><option value="rawbt">RawBT</option></select></div>
+                  <div class="mp-pr-row"><label for="cfgPrinterDeviceName">اختيار الطابعة / العنوان</label><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px"><input id="cfgPrinterDeviceName" type="text" value="0" dir="ltr"><button type="button" onclick="anasDiscoverPrinterFromSettings()">بحث</button></div></div>
+                  <div class="mp-pr-row"><label>حجم ورق الطابعة الحرارية</label><div class="mp-pr-radio"><label><input type="radio" name="cfgPrinterPaper" value="80mm">80mm</label><label><input type="radio" name="cfgPrinterPaper" value="58mm" checked>58mm</label></div><select id="cfgPrinterWidth" hidden><option value="58mm">58mm</option><option value="80mm">80mm</option></select></div>
+                  <div class="mp-pr-row"><label for="cfgInvoiceTemplate">نموذج الفاتورة</label><select id="cfgInvoiceTemplate"><option value="نموذج 1">نموذج 1</option></select></div>
+                  <div class="mp-pr-row"><label for="cfgA4Template">نموذج فاتورة A4</label><select id="cfgA4Template"><option value="نموذج 1">نموذج 1</option></select></div>
+                  <div class="mp-pr-row"><label for="cfgPrinterCopies">عدد نسخ الفاتورة</label><select id="cfgPrinterCopies"><option>1</option><option>2</option><option>3</option></select></div>
+                  <div class="mp-pr-row"><label for="cfgPrinterModel">موديل الطابعة الحرارية</label><select id="cfgPrinterModel"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+                  <div class="mp-pr-row"><label for="cfgPrinterCutPaperMode">أمر قص الورق</label><select id="cfgPrinterCutPaperMode"><option value="0">0 — بدون قص</option><option value="1">1 — جزئي</option><option value="2">2 — كامل</option></select></div>
+                  <div class="mp-pr-row"><label for="cfgPrinterOpenDrawerMode">أمر فتح الدرج</label><select id="cfgPrinterOpenDrawerMode"><option value="0">0 — معطل</option><option value="1">1 — نبضة 1</option><option value="2">2 — نبضة 2</option></select></div>
+                  <div class="mp-pr-row"><label for="cfgPrinterFontSizePx">حجم الخط</label><input id="cfgPrinterFontSizePx" type="number" min="14" max="32" value="20" inputmode="numeric"></div>
+                  <div class="mp-pr-row"><label for="cfgPrinterRightMarginPx">الهامش الأيمن</label><input id="cfgPrinterRightMarginPx" type="number" min="0" max="64" value="0" inputmode="numeric"></div>
+                  <div class="mp-pr-row"><label for="cfgPrinterBottomMarginLines">الهامش الأسفل (أسطر)</label><input id="cfgPrinterBottomMarginLines" type="number" min="0" max="255" value="0" inputmode="numeric"></div>
+                  <div class="mp-pr-row"><label>إظهار عنوان العميل ورقم تلفونه في الفاتورة</label><div class="mp-pr-switch"><input type="checkbox" id="cfgShowCustomerAddressPhone" checked></div></div>
+                  <div class="mp-pr-row"><label>إظهار مديونية العميل السابقة في الفاتورة</label><div class="mp-pr-switch"><input type="checkbox" id="cfgShowCustomerPreviousDebt"></div></div>
+                  <div class="mp-pr-row"><label>طباعة اسم المنتج في صف مستقل</label><div class="mp-pr-switch"><input type="checkbox" id="cfgPrintProductNameSeparateRow"></div></div>
+                  <div class="mp-pr-row"><label>عرض تاريخ الانتهاء في فاتورة المبيعات A4</label><div class="mp-pr-switch"><input type="checkbox" id="cfgShowExpiryInA4"></div></div>
+                  <div class="mp-pr-row"><label>عرض رقم المنتج في فاتورة المبيعات A4</label><div class="mp-pr-switch"><input type="checkbox" id="cfgShowProductCodeInA4"></div></div>
+                  <div class="mp-pr-row"><label>إظهار وصف المنتج في الفاتورة</label><div class="mp-pr-switch"><input type="checkbox" id="cfgShowProductDescription"></div></div>
+                  <div class="mp-pr-row"><label>اختيار قياس A4 عند إرسال فاتورة البيع</label><div class="mp-pr-switch"><input type="checkbox" id="cfgSelectA4OnSend"></div></div>
+                  <div class="mp-pr-row"><label>طباعة الفاتورة مباشرة بعد الحفظ</label><div class="mp-pr-switch"><input type="checkbox" id="cfgPrinterAutoPrintAfterSave"></div></div>
+                  <div class="mp-pr-row"><label>إظهار QR الضريبة في فاتورة البيع</label><div class="mp-pr-switch"><input type="checkbox" id="cfgShowTaxQr"></div></div>
+                  <div class="mp-pr-row"><label>إظهار صورة المنتج في فاتورة البيع</label><div class="mp-pr-switch"><input type="checkbox" id="cfgShowProductImage"></div></div>
+                  <div class="mp-pr-row"><label>تعديل مسميات الفاتورة</label><button type="button" onclick="anasEditInvoiceLabels()">تعديل</button></div>
+                  <details style="margin:12px 0;padding:10px;border:1px solid var(--mp-border,#ddd);border-radius:9px"><summary style="font-weight:800;cursor:pointer">إعدادات متقدمة</summary>
+                    <div class="mp-pr-row"><label for="cfgPrinterBleServiceUuid">BLE Service UUID</label><input id="cfgPrinterBleServiceUuid" dir="ltr"></div>
+                    <div class="mp-pr-row"><label for="cfgPrinterBleCharacteristicUuid">BLE Characteristic UUID</label><input id="cfgPrinterBleCharacteristicUuid" dir="ltr"></div>
+                    <div class="mp-pr-row"><label for="cfgPrinterBleChunkSize">BLE Chunks / Bytes</label><input type="number" id="cfgPrinterBleChunkSize" min="20" max="180" value="20"></div>
+                    <div class="mp-pr-row"><label for="cfgPrinterGatewayUrl">رابط بوابة الشبكة</label><input id="cfgPrinterGatewayUrl" type="url" dir="ltr"></div>
+                  </details>
+                  <div id="anasPrinterToast" role="status" aria-live="polite" style="display:none;padding:9px;margin-top:8px;border-radius:8px;background:#ecfdf5;color:#166534"></div>
+                  <div class="mp-pr-sticky"><button type="button" onclick="savePrinterSettings()">حفظ</button><button type="button" onclick="anasTestPrinterSettings()">اختبار الطباعة</button></div>
+                </section>
 
                 <div class="field-group" style="margin-top:18px;padding:14px;border:2px solid #2563eb;border-radius:12px;background:#eff6ff;">
                     <h3 style="margin:0 0 8px;color:#1d4ed8;">☁️ ربط خادم الذكاء الاصطناعي</h3>
