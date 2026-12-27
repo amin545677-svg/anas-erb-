@@ -38,6 +38,8 @@ on:
   push:
     branches: [main, staging/unified-release-candidate]
     paths:
+      - "warehouse-transfer-audit.js"
+      - "tests/printer-screen-integration.test.mjs"
       - "cashbox-readonly-ledger.js"
       - "tests/cashbox_readonly_ledger_test.js"
       - "index.html"
