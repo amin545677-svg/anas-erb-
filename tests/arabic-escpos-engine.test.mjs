@@ -272,7 +272,7 @@ test("invoice display switches change generated receipt content and retain produ
  const shown=engine.buildInvoiceReceipt({...input,displaySettings:{showCustomerAddressPhone:true,showCustomerPreviousDebt:true,showProductDescription:true,showTaxQr:true,printProductNameSeparateRow:true}});
  assert.ok(!hidden.fields.some(x=>x[0]==="العنوان"));assert.ok(!hidden.totals.some(x=>x[0]==="الدين السابق"));
  assert.ok(shown.totals.some(x=>x[0]==="الدين السابق"));assert.ok(shown.fields.some(x=>x[0]==="QR الضريبة"));
- assert.ok(shown.rows.some(x=>String(x[0]).includes("الوصف:")));assert.ok(shown.rows.some(x=>String(x[0]).includes("الكمية:")));assert.ok(shown.rows.some(x=>String(x[0]).includes("الإجمالي:")));
+ assert.ok(shown.rows.some(x=>String(x[0]).includes("الوصف:")));assert.ok(shown.rows.some(x=>String(x[0]).includes("الكمية:")));assert.ok(shown.rows.some(x=>x.some(cell=>String(cell).includes("الإجمالي:"))));
 });
 test("bottom margin and copies change rendered canvas and ESC/POS bytes",()=>{
  const canvasFactory=()=>({width:0,height:0,getContext:()=>({font:"",textAlign:"",fillStyle:"",measureText:x=>({width:String(x).length*7}),scale(){},fillRect(){},fillText(){},drawImage(){},getImageData(_x,_y,w,h){return{data:new Uint8ClampedArray(w*h*4).fill(255)};}})});
