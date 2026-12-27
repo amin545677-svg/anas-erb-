@@ -11,17 +11,26 @@ test("printer integration script has valid JavaScript syntax", () => {
   assert.equal(result.status, 0, result.stderr || result.stdout || "node --check failed");
 });
 
-test("printer has a dedicated dashboard entry and independent page", () => {
+test("printer has a dedicated dashboard entry and independent Micro POS page", () => {
   assert.match(source, /view\.id\s*=\s*['"]view-printer['"]/);
   assert.match(source, /data-erp-module['"],\s*['"]printer['"]/);
   assert.match(source, /window\.openView\('printer'\)/);
   assert.match(source, /view\.appendChild\(panel\)/);
+  assert.match(source, /إعدادات الطابعة/);
+  assert.match(source, /anasThermalAndroidPrinter/);
+  assert.match(source, /anasThermalPreview/);
 });
 
-test("printer navigation uses event listeners, not fragile inline handlers", () => {
+test("printer navigation uses event listeners and a real back control", () => {
   assert.match(source, /data-printer-back/);
-  assert.match(source, /data-printer-settings/);
   assert.match(source, /querySelector\('\[data-printer-back\]'\)\.addEventListener/);
-  assert.match(source, /querySelector\('\[data-printer-settings\]'\)\.addEventListener/);
   assert.doesNotMatch(source, /onclick=["']window\.openView/);
+});
+
+test("printer connection errors expose actionable Android bridge diagnostics", () => {
+  assert.match(source, /getPairedPrinters/);
+  assert.match(source, /setDefaultPrinter/);
+  assert.match(source, /getLastPrintError/);
+  assert.match(source, /printDocument/);
+  assert.match(source, /NO_SUPPORTED_PRINTER_TRANSPORT/);
 });
