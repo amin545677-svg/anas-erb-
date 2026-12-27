@@ -44,6 +44,9 @@ on:
     paths:
       - "warehouse-transfer-audit.js"
       - "tests/printer-screen-integration.test.mjs"
+      - "tests/printer-settings-mobile-chromium.test.mjs"
+      - "printing/arabic-escpos-engine.js"
+      - "tests/arabic-escpos-engine.test.mjs"
       - "cashbox-readonly-ledger.js"
       - "tests/cashbox_readonly_ledger_test.js"
       - "index.html"
