@@ -111,11 +111,16 @@ if (typeof window !== 'undefined') {
       }
       view.innerHTML='<div class="sub-header-bar"><button class="btn-arrow-back" type="button" data-printer-back aria-label="العودة">‹</button><div class="sub-header-title">إعدادات الطابعة</div><span aria-hidden="true">🖨️</span></div>';
       view.querySelector('[data-printer-back]').addEventListener('click',function(){if(typeof window.openView==='function')window.openView('dashboard');});
-      if(!dashboardGrid.querySelector('[data-erp-module="printer"]')){
-        var entry=document.createElement('button');entry.type='button';entry.className='grid-card-item';entry.setAttribute('data-erp-module','printer');entry.setAttribute('aria-label','الطابعة');
-        entry.innerHTML='<span class="card-icon-box" aria-hidden="true">🖨️</span><span class="card-title-text">الطابعة</span>';
+      var dashboardActions=dashboardGrid.parentElement.querySelector('.anas-dashboard-alerts-row');
+      if(!dashboardActions){
+        dashboardActions=document.createElement('div');dashboardActions.className='anas-dashboard-alerts-row';
+        dashboardGrid.parentElement.appendChild(dashboardActions);
+      }
+      if(!dashboardActions.querySelector('[data-erp-module="printer"]')){
+        var entry=document.createElement('button');entry.type='button';entry.className='menu-action-card anas-dashboard-printer-entry';entry.setAttribute('data-erp-module','printer');entry.setAttribute('aria-label','الطابعة');
+        entry.innerHTML='<span aria-hidden="true">🖨️</span><span>الطابعة</span>';
         entry.addEventListener('click',function(){if(typeof window.openView==='function')window.openView('printer');});
-        dashboardGrid.appendChild(entry);
+        dashboardActions.appendChild(entry);
       }
       ['cfgPrinterWidth','cfgPrinterTransport','cfgPrinterBleServiceUuid','cfgPrinterBleCharacteristicUuid','cfgPrinterBleChunkSize','cfgPrinterRightMarginPx','cfgPrinterFontSizePx','cfgPrinterCutPaperMode','cfgPrinterOpenDrawerMode','cfgPrinterAutoPrintAfterSave','cfgPrinterGatewayUrl','cfgReceiptFooter'].forEach(function(id){var field=document.getElementById(id);if(field){var group=field.closest('.field-group');if(group)group.hidden=true;}});
       var engine=window.ANASArabicEscPos,panel=document.createElement('section');
