@@ -6,6 +6,7 @@ on:
       - "index.html"
       - "warehouse-transfer-audit.js"
       - "tests/printer-screen-integration.test.mjs"
+      - "tests/printer-settings-mobile-chromium.test.mjs"
       - "tests/micro_pos_engine.test.mjs"
       - "anas-live-status.js"
       - "expense-ledger-runtime.js"
@@ -99,6 +100,8 @@ jobs:
         timeout-minutes: 5
         run: node --test tests/customer-reconciliation-report-regression.test.mjs
 
+      - name: Verify live printer settings at 360px and 412px in real Chromium
+        run: node --test tests/printer-settings-mobile-chromium.test.mjs
       - name: Verify light and dark product picker contrast in real Chromium
         run: node --test tests/theme_visual_chromium.test.mjs
       - name: Test reverse-ledger schemas and allocation invariants
