@@ -8,7 +8,8 @@ const ROUTES = Object.freeze({
   executeSettlementAllocation: 'executeSettlementAllocation',
   createTrustedReverseLedgerBackup: 'createTrustedReverseLedgerBackup',
   restoreTrustedReverseLedgerBackup: 'restoreTrustedReverseLedgerBackup',
-  postCapitalLedgerOperation: 'postCapitalLedgerOperation'
+  postCapitalLedgerOperation: 'postCapitalLedgerOperation',
+  postSaleInvoice: 'postSaleInvoice'
 });
 const SAFE_CODES = new Set([
   'unauthenticated', 'permission-denied', 'invalid-argument',
@@ -101,14 +102,14 @@ function createRenderServer({
       return json(res, 405, { ok: false, error: 'method_not_allowed' }, cors);
     }
 
-    const match = /^\/v1\/financial\/([A-Za-z][A-Za-z0-9]+)$/.exec(url.pathname);
+    const match = /^\\/v1\\/financial\\/([A-Za-z][A-Za-z0-9]+)$/.exec(url.pathname);
     const handlerName = match && ROUTES[match[1]];
     if (!handlerName || typeof handlers[handlerName] !== 'function') {
       return json(res, 404, { ok: false, error: 'route_not_found' }, cors);
     }
 
     const authHeader = req.headers.authorization || '';
-    const bearer = /^Bearer\s+(.+)$/i.exec(authHeader);
+    const bearer = /^Bearer\\s+(.+)$/i.exec(authHeader);
     const appCheckToken = req.headers['x-firebase-appcheck'];
     if (!bearer || !appCheckToken || typeof appCheckToken !== 'string') {
       return json(res, 401, { ok: false, error: 'authentication_required' }, cors);

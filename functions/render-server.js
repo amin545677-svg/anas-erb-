@@ -11,6 +11,7 @@ const { createReverseLedgerHandler } = require('./reverse-ledger-service.js');
 const { createReverseLedgerBackupHandlers } = require('./reverse-ledger-backup-service.js');
 const { createSettlementAllocationHandler } = require('./settlement-allocation-service.js');
 const { createCapitalLedgerHandler } = require('./capital-ledger-service.js');
+const { createSaleInvoiceHandler } = require('./sale-invoice-service.js');
 const { createRenderServer } = require('./render-http-server.js');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -78,7 +79,7 @@ function hasGoogleOidcCredentials(env = process.env, fsApi = fs) {
     const config = JSON.parse(fsApi.readFileSync(credentialsPath, 'utf8'));
     return config && config.type === 'external_account' &&
       typeof config.audience === 'string' &&
-      config.audience.includes(provider.replace(/^https:\/\/iam\.googleapis\.com\//, ''));
+      config.audience.includes(provider.replace(/^https:\\/\\/iam\\.googleapis\\.com\\//, ''));
   } catch (_) {
     return false;
   }
@@ -158,13 +159,17 @@ async function main() {
   const postCapitalLedgerOperation = createCapitalLedgerHandler({
     db, getUser: uid => auth.getUser(uid), FieldValue, HttpsError
   });
+  const postSaleInvoice = createSaleInvoiceHandler({
+    db, getUser: uid => auth.getUser(uid), FieldValue, HttpsError, ReverseLedger
+  });
 
   const handlers = {
     executeReverseLedger,
     executeSettlementAllocation,
     createTrustedReverseLedgerBackup: backups.createTrustedReverseLedgerBackup,
     restoreTrustedReverseLedgerBackup: backups.restoreTrustedReverseLedgerBackup,
-    postCapitalLedgerOperation
+    postCapitalLedgerOperation,
+    postSaleInvoice
   };
   const allowedOrigins = String(process.env.ANAS_ALLOWED_ORIGINS || '')
     .split(',').map(value => value.trim()).filter(Boolean);
