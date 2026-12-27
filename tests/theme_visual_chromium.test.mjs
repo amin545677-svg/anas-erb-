@@ -69,7 +69,7 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
     await page.locator('#view-settings #anasThermalPrinterPanel').waitFor({ state: 'attached', timeout: 10000 });
     assert.equal(await page.locator('#view-settings #anasThermalAdvanced').evaluate(el => el.open), false,
       'advanced printer settings must be collapsed by default');
-    await page.locator('#view-settings #anasThermalAdvanced summary').click();
+    await page.locator('#view-settings details#anasThermalAdvanced > summary').click();
     await page.locator('#view-settings #anasThermalAdvanced[open]').waitFor({ state: 'attached' });
     assert.equal(await page.locator('#view-settings #anasThermalPrinterPanel').isVisible(), true,
       'printer disclosure must be available inside Settings');
