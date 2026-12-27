@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const sourcePath = fileURLToPath(new URL("../warehouse-transfer-audit.js", import.meta.url));
-const source = (await import("node:fs")).readFileSync(sourcePath, "utf8");
+const fs = (await import("node:fs"));\nconst source = fs.readFileSync(sourcePath, "utf8");\nconst engine = fs.readFileSync(fileURLToPath(new URL("../printing/arabic-escpos-engine.js", import.meta.url)), "utf8");
 
 test("printer integration script has valid JavaScript syntax", () => {
   const result = spawnSync(process.execPath, ["--check", sourcePath], { encoding: "utf8" });
@@ -32,5 +32,5 @@ test("printer connection errors expose actionable Android bridge diagnostics", (
   assert.match(source, /setDefaultPrinter/);
   assert.match(source, /getLastPrintError/);
   assert.match(source, /printDocument/);
-  assert.match(source, /NO_SUPPORTED_PRINTER_TRANSPORT/);
+  assert.match(engine, /NO_SUPPORTED_PRINTER_TRANSPORT/);
 });
