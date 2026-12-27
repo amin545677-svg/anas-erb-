@@ -103,7 +103,7 @@ const stagingFunctionsWorkflow = readFileSync(new URL('../.github/workflows/depl
 test('staging Functions deploy accepts canonical, JSON-suffixed and V2 service-account secret names', () => {
   assert.match(
     stagingFunctionsWorkflow,
-    /DEPLOY_SERVICE_ACCOUNT_INPUT:\\s*\\$\\{\\{\\s*secrets\\.FIREBASE_STAGING_SERVICE_ACCOUNT\\s*\\|\\|\\s*secrets\\.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON\\s*\\|\\|\\s*secrets\\.FIREBASE_STAGING_SERVICE_ACCOUNT_V2\\s*\\}\\}/
+    /DEPLOY_SERVICE_ACCOUNT_INPUT:\s*\$\{\{\s*secrets\.FIREBASE_STAGING_SERVICE_ACCOUNT\s*\|\|\s*secrets\.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON\s*\|\|\s*secrets\.FIREBASE_STAGING_SERVICE_ACCOUNT_V2\s*\}\}/
   );
 });
 
