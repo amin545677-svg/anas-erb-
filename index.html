@@ -11630,6 +11630,103 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             document.getElementById('cfgPrinterOpenDrawerMode').value = String(thermalPrintSettings.openDrawerMode ?? sc.openDrawerMode ?? 0);
             document.getElementById('cfgPrinterAutoPrintAfterSave').checked = (thermalPrintSettings.autoPrintAfterSave ?? sc.autoPrintAfterSave) === true;
             document.getElementById('cfgReceiptFooter').value = sc.footer || "";
+            const printer = {...(window.ANASArabicEscPos?.getSettings?.()||{}),...sc};
+            const setValue=(id,value)=>{const el=document.getElementById(id);if(el&&value!==undefined&&value!==null)el.value=String(value);};
+            const setChecked=(id,value)=>{const el=document.getElementById(id);if(el)el.checked=value===true;};
+            setValue('cfgA4FooterText',printer.a4FooterText||'.');setValue('cfgFooterTopOffset',printer.footerTopOffset??10);
+            setValue('cfgPrinterDeviceName',printer.deviceName||printer.deviceAddress||'0');setValue('cfgInvoiceTemplate',printer.invoiceTemplate||'نموذج 1');
+            setValue('cfgA4Template',printer.a4Template||'نموذج 1');setValue('cfgPrinterCopies',printer.copies??1);setValue('cfgPrinterModel',printer.printerModel??1);
+            setValue('cfgPrinterBottomMarginLines',printer.bottomMarginLines??0);
+            const paper=printer.paperWidthMm||printer.paper||sc.printerWidth||'58mm';
+            document.querySelectorAll('input[name="cfgPrinterPaper"]').forEach(el=>el.checked=el.value===paper);
+            const transport=printer.transport||sc.printerTransport||'android';
+            const transportRadio=document.querySelector('input[name="cfgPrinterTransportChoice"][value="'+(transport==='bluetooth'?'android':transport)+'"]');
+            if(transportRadio)transportRadio.checked=true;
+            ['showCustomerAddressPhone','showCustomerPreviousDebt','printProductNameSeparateRow','showExpiryInA4','showProductCodeInA4','showProductDescription','selectA4OnSend','autoPrintAfterSave','showTaxQr','showProductImage'].forEach(key=>{
+              const id='cfg'+key.charAt(0).toUpperCase()+key.slice(1);setChecked(id,printer[key]===true||(key==='showCustomerAddressPhone'&&printer[key]!==false));
+            });
+        }
+
+        function anasPrinterToast(message,isError=false){
+            const el=document.getElementById('anasPrinterToast');if(!el)return;
+            el.textContent=String(message||'');el.style.display='block';el.style.background=isError?'#fef2f2':'#ecfdf5';el.style.color=isError?'#991b1b':'#166534';
+            clearTimeout(window.__anasPrinterToastTimer);window.__anasPrinterToastTimer=setTimeout(()=>{el.style.display='none';},3500);
+        }
+        function anasPrinterFormSettings(){
+            const val=id=>document.getElementById(id)?.value??'';
+            const checked=id=>document.getElementById(id)?.checked===true;
+            const paper=document.querySelector('input[name="cfgPrinterPaper"]:checked')?.value||'58mm';
+            const transport=document.querySelector('input[name="cfgPrinterTransportChoice"]:checked')?.value||'android';
+            return {paper,paperWidthMm:paper,transport:transport==='android'?'bluetooth':transport,deviceName:val('cfgPrinterDeviceName').trim(),
+              footerText:val('cfgReceiptFooter').trim(),footer:val('cfgReceiptFooter').trim(),a4FooterText:val('cfgA4FooterText').trim(),
+              footerTopOffset:Number(val('cfgFooterTopOffset')||10),invoiceTemplate:val('cfgInvoiceTemplate')||'نموذج 1',a4Template:val('cfgA4Template')||'نموذج 1',
+              copies:Number(val('cfgPrinterCopies')||1),printerModel:Number(val('cfgPrinterModel')||1),bottomMarginLines:Number(val('cfgPrinterBottomMarginLines')||0),
+              rightMarginPx:Number(val('cfgPrinterRightMarginPx')||0),fontSizePx:Number(val('cfgPrinterFontSizePx')||20),
+              cutPaperMode:Number(val('cfgPrinterCutPaperMode')||0),openDrawerMode:Number(val('cfgPrinterOpenDrawerMode')||0),
+              printerBleServiceUuid:val('cfgPrinterBleServiceUuid').trim(),printerBleCharacteristicUuid:val('cfgPrinterBleCharacteristicUuid').trim(),
+              printerBleChunkSize:Number(val('cfgPrinterBleChunkSize')||20),printerGatewayUrl:val('cfgPrinterGatewayUrl').trim(),
+              showCustomerAddressPhone:checked('cfgShowCustomerAddressPhone'),showCustomerPreviousDebt:checked('cfgShowCustomerPreviousDebt'),
+              printProductNameSeparateRow:checked('cfgPrintProductNameSeparateRow'),showExpiryInA4:checked('cfgShowExpiryInA4'),
+              showProductCodeInA4:checked('cfgShowProductCodeInA4'),showProductDescription:checked('cfgShowProductDescription'),
+              selectA4OnSend:checked('cfgSelectA4OnSend'),autoPrintAfterSave:checked('cfgPrinterAutoPrintAfterSave'),
+              showTaxQr:checked('cfgShowTaxQr'),showProductImage:checked('cfgShowProductImage')};
+        }
+        async function savePrinterSettings(){
+            const previousStore=AppData.storeConfig?JSON.parse(JSON.stringify(AppData.storeConfig)):undefined;
+            const thermal=window.ANASArabicEscPos,previousThermal=thermal?.getSettings?.()||{};
+            try{
+              const next=anasPrinterFormSettings();
+              if(!thermal?.saveSettings)throw new Error('محرك الطباعة غير متاح.');
+              const normalized=thermal.saveSettings(next);
+              AppData.storeConfig={...(AppData.storeConfig||{}),printerWidth:next.paper,printerTransport:next.transport,printerGatewayUrl:next.printerGatewayUrl,
+                printerBleServiceUuid:next.printerBleServiceUuid,printerBleCharacteristicUuid:next.printerBleCharacteristicUuid,printerBleChunkSize:next.printerBleChunkSize,
+                rightMarginPx:normalized.rightMarginPx,fontSizePx:normalized.fontSizePx,cutPaperMode:normalized.cutPaperMode,openDrawerMode:normalized.openDrawerMode,
+                autoPrintAfterSave:normalized.autoPrintAfterSave,footer:next.footerText,...next};
+              if(typeof saveDB!=='function'||saveDB()!==true)throw new Error('تعذر تجهيز نسخة الإعدادات للحفظ.');
+              if(typeof saveDBDurably!=='function'||await saveDBDurably()!==true)throw new Error('لم يؤكد التخزين الدائم حفظ الإعدادات.');
+              anasPrinterToast('تم حفظ إعدادات الطابعة في التخزين الدائم بنجاح.');
+              return true;
+            }catch(error){
+              if(previousStore===undefined)delete AppData.storeConfig;else AppData.storeConfig=previousStore;
+              try{thermal?.saveSettings?.(previousThermal);}catch(rollbackError){console.error('Printer settings rollback failed',rollbackError);}
+              anasPrinterToast('فشل الحفظ: '+String(error?.message||error),true);return false;
+            }
+        }
+        async function anasDiscoverPrinterFromSettings(){
+            const bridge=window.AnasPrintBridge;
+            try{
+              if(bridge&&typeof bridge.getPairedPrinters==='function'){
+                const devices=await bridge.getPairedPrinters();const list=Array.isArray(devices)?devices:(devices?.printers||[]);
+                if(!list.length){anasPrinterToast('لا توجد طابعات مقترنة. اقترن بالطابعة من إعدادات Bluetooth أولاً.',true);return;}
+                const chosen=list.find(x=>String(x.name||'').includes('Printer001'))||list[0];
+                document.getElementById('cfgPrinterDeviceName').value=[chosen.name,chosen.address||chosen.mac].filter(Boolean).join(' — ');
+                if(typeof bridge.setDefaultPrinter==='function')await bridge.setDefaultPrinter(chosen.address||chosen.mac||chosen.name);
+                anasPrinterToast('تم اختيار الطابعة: '+String(chosen.name||chosen.address||'Bluetooth'));
+                return;
+              }
+              const thermal=window.ANASArabicEscPos;
+              if(thermal?.discoverBluetoothPrinter){const device=await thermal.discoverBluetoothPrinter({transport:'bluetooth'});document.getElementById('cfgPrinterDeviceName').value=device.deviceName||device.deviceId;anasPrinterToast('تم العثور على طابعة Bluetooth LE.');return;}
+              anasPrinterToast('اكتشاف الطابعة غير متاح في هذا الجهاز.',true);
+            }catch(error){anasPrinterToast('تعذر البحث: '+String(error?.message||error),true);}
+        }
+        function anasEditInvoiceLabels(){
+            const existing=AppData.storeConfig?.invoiceLabels||{};
+            const labels=['رقم الفاتورة','التاريخ','العميل','المنتج','الكمية','السعر','الإجمالي','الدين السابق','المدفوع','الرصيد'];
+            const modal=document.createElement('div');modal.style.cssText='position:fixed;inset:0;z-index:100001;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px';
+            const panel=document.createElement('div');panel.style.cssText='width:min(100%,420px);max-height:80vh;overflow:auto;background:var(--mp-card-bg,#fff);color:var(--mp-text-dark,#111);padding:16px;border-radius:12px';
+            const title=document.createElement('h3');title.textContent='تعديل مسميات الفاتورة';panel.appendChild(title);
+            const inputs={};labels.forEach((label,i)=>{const input=document.createElement('input');input.className='field-input';input.value=existing[i]||label;input.maxLength=50;input.setAttribute('aria-label',label);input.style.margin='5px 0';panel.appendChild(input);inputs[i]=input;});
+            const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;margin-top:12px';
+            const cancel=document.createElement('button');cancel.textContent='إلغاء';cancel.onclick=()=>modal.remove();
+            const save=document.createElement('button');save.textContent='حفظ المسميات';save.onclick=async()=>{const prior=AppData.storeConfig||{};AppData.storeConfig={...prior,invoiceLabels:labels.map((_,i)=>inputs[i].value.trim()||labels[i])};if(saveDB()!==true||await saveDBDurably()!==true){AppData.storeConfig=prior;anasPrinterToast('تعذر حفظ المسميات.',true);return;}modal.remove();anasPrinterToast('تم حفظ مسميات الفاتورة.');};
+            actions.append(cancel,save);panel.appendChild(actions);modal.appendChild(panel);document.body.appendChild(modal);
+        }
+        async function anasTestPrinterSettings(){
+            if(!(await savePrinterSettings()))return;
+            const paper=document.querySelector('input[name="cfgPrinterPaper"]:checked')?.value||'58mm';
+            const sample={id:'TEST-'+Date.now(),date:new Date().toLocaleDateString('en-CA'),customer:'اختبار الطابعة',oldDebt:0,total:0,paid:0,items:[{name:'اختبار الطباعة — ANAS ERP',qty:1,price:0,total:0}]};
+            const result=await printThermalReceiptWithEngine(sample,paper);
+            anasPrinterToast(result?'تم إرسال اختبار الطباعة. تحقق من خروج الورقة.':'تعذر إرسال اختبار الطباعة.',!result);
         }
 
         function saveAppSettings() {
