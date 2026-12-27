@@ -106,7 +106,9 @@ if (typeof window !== 'undefined') {
       var view=document.getElementById('view-printer');
       if(!view){
         view=document.createElement('section');view.id='view-printer';view.className='page-view';
-        view.innerHTML='<div class="sub-header-bar"><button class="btn-arrow-back" type="button" onclick="window.openView(\\'dashboard\\')">‹</button><div class="sub-header-title">الطابعة</div><button class="btn-header-action" type="button" onclick="window.openView(\\'settings\\')">⚙️</button></div>';
+        view.innerHTML='<div class="sub-header-bar"><button class="btn-arrow-back" type="button" data-printer-back>‹</button><div class="sub-header-title">الطابعة</div><button class="btn-header-action" type="button" data-printer-settings>⚙️</button></div>';
+        view.querySelector('[data-printer-back]').addEventListener('click',function(){if(typeof window.openView==='function')window.openView('dashboard');});
+        view.querySelector('[data-printer-settings]').addEventListener('click',function(){if(typeof window.openView==='function')window.openView('settings');});
         main.appendChild(view);
       }
       if(!dashboardGrid.querySelector('[data-erp-module="printer"]')){
