@@ -514,3 +514,19 @@ test('Staging AI snapshot excludes known cancelled invoices and labels local sco
     await fs.rm(outDir, { recursive: true, force: true });
   }
 });
+
+
+test('Staging response policy blocks iframe injection and embedded object execution', async () => {
+  const config = JSON.parse(await fs.readFile(path.join(process.cwd(), 'firebase.staging.hosting.json'), 'utf8'));
+  const allHeaders = config.hosting.headers.flatMap(row => row.headers || []);
+  const csp = allHeaders.find(row => row.key.toLowerCase() === 'content-security-policy')?.value || '';
+  const directives = new Map(csp.split(';').map(part => {
+    const [name, ...values] = part.trim().split(/\\s+/);
+    return [name, values.join(' ')];
+  }));
+  assert.equal(directives.get('frame-src'), "'none'", 'ERP pages must not create child frames that can reach legacy WebView bridges');
+  assert.equal(directives.get('frame-ancestors'), "'none'", 'ERP must not be embedded by another origin');
+  assert.equal(directives.get('object-src'), "'none'", 'plugin/object embedding must be disabled');
+  const html = await fs.readFile(path.join(process.cwd(), 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /<iframe\\b/i, 'canonical ERP shell must not depend on inline iframe markup');
+});
