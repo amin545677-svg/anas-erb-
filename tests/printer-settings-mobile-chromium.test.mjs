@@ -29,7 +29,7 @@ test("live printer settings layout fits 360px and 412px Android viewports", asyn
         window.AppData = { storeConfig: {} };
         window.__testAlertCount = 0;
         window.alert = () => { window.__testAlertCount++; };
-        window.saveDB = () => true;
+        window.saveDBDurably = async () => true;
         let settings = { paper: "58mm", transport: "auto", fontSizePx: 20, rightMarginPx: 0, cutPaperMode: 0, openDrawerMode: 0, autoPrintAfterSave: false };
         window.ANASArabicEscPos = {
           getSettings: () => ({ ...settings }),
@@ -78,6 +78,7 @@ test("live printer settings layout fits 360px and 412px Android viewports", asyn
         assert.ok(field.controlLeft >= 0 && field.controlRight <= width, "field must stay inside viewport");
       }
       await page.locator("#anasThermalSave").click();
+      await page.waitForFunction(() => document.getElementById("anasThermalToast")?.hidden === false);
       const savedState = await page.evaluate(() => ({ toast: document.getElementById("anasThermalToast").textContent, margin: window.ANASArabicEscPos.getSettings().rightMarginPx, appMargin: window.AppData.storeConfig.rightMarginPx, alertCount: window.__testAlertCount }));
       assert.equal(savedState.toast, "تم حفظ إعدادات الطابعة بنجاح");
       assert.equal(savedState.margin, 0);
