@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import engine from '../printing/arabic-escpos-engine.js';
 
 function canvasFactory() {
@@ -26,6 +27,7 @@ test('printer settings normalize paper, copies, margins and command modes', () =
   assert.equal(settings.widthDots, 576);
   assert.equal(settings.copies, 2);
   assert.equal(settings.bottomMarginLines, 4);
+  assert.equal(engine.normalizeSettings({ bottomMarginPx: 62 }).bottomMarginLines, 2);
   assert.equal(settings.rightMarginPx, 6);
   assert.equal(settings.cutPaperMode, 1);
   assert.equal(settings.openDrawerMode, 2);
@@ -61,4 +63,57 @@ test('copies change payload size and invoice display flags change document conte
   assert.ok(base.totals.some(row => row[0] === 'الدين السابق'));
   assert.ok(!hidden.totals.some(row => row[0] === 'الدين السابق'));
   assert.ok(hidden.rows.length > 0 && hidden.rows[0].length === 1);
+});
+
+test('previous debt follows the configured default and explicit toggle', () => {
+  const input = { invoiceTotalMinor: 100, paidMinor: 0, oldDebtMinor: 20, customerName: 'Client', items: [] };
+  const defaultReceipt = engine.buildInvoiceReceipt(input);
+  const enabledReceipt = engine.buildInvoiceReceipt({ ...input, displaySettings: { showCustomerPreviousDebt: true } });
+  const disabledReceipt = engine.buildInvoiceReceipt({ ...input, displaySettings: { showCustomerPreviousDebt: false } });
+  assert.equal(defaultReceipt.totals.some(row => row[0] === 'الدين السابق'), false);
+  assert.equal(enabledReceipt.totals.some(row => row[0] === 'الدين السابق'), true);
+  assert.equal(disabledReceipt.totals.some(row => row[0] === 'الدين السابق'), false);
+});
+
+test('all ten invoice display settings alter thermal, A4 or post-save output model', () => {
+  const input = { invoiceTotalMinor: 100, paidMinor: 0, oldDebtMinor: 20, customerName: 'Client', customerAddress: 'Street', customerPhone: '0550000000', taxQr: 'TAX-QR', items: [{ name: 'Tea', code: 'T-01', expiryDate: '2027-01-01', description: 'Green tea', imageUrl: 'https://example.com/tea.png', quantity: 1, unitPriceMinor: 100, totalMinor: 100 }] };
+  const off = engine.buildInvoiceReceipt({ ...input, displaySettings: { showCustomerAddressPhone: false, showCustomerPreviousDebt: false, printProductNameSeparateRow: false, showProductDescription: false, showTaxQr: false } });
+  const on = engine.buildInvoiceReceipt({ ...input, displaySettings: { showCustomerAddressPhone: true, showCustomerPreviousDebt: true, printProductNameSeparateRow: true, showProductDescription: true, showTaxQr: true } });
+  assert.equal(off.fields.some(row => row[0] === 'العنوان' || row[0] === 'الهاتف'), false);
+  assert.equal(on.fields.some(row => row[0] === 'العنوان'), true);
+  assert.equal(on.fields.some(row => row[0] === 'QR الضريبة'), true);
+  assert.equal(off.totals.some(row => row[0] === 'الدين السابق'), false);
+  assert.equal(on.totals.some(row => row[0] === 'الدين السابق'), true);
+  assert.equal(off.rows[0].length, 4);
+  assert.equal(on.rows[0].length, 1);
+  assert.ok(on.rows.some(row => String(row[0]).startsWith('الوصف:')));
+  const a4Off = engine.buildA4InvoiceDisplay({ ...input, displaySettings: {} });
+  const a4On = engine.buildA4InvoiceDisplay({ ...input, previousDebt: 20, a4FooterText: 'A4 FOOTER', displaySettings: { showCustomerAddressPhone: true, showCustomerPreviousDebt: true, showExpiryInA4: true, showProductCodeInA4: true, showProductDescription: true, showProductImage: true, showTaxQr: true, selectA4OnSend: true, autoPrintAfterSave: true, footerTopOffset: 24 } });
+  assert.equal(a4Off.items[0].productCode, ''); assert.equal(a4Off.items[0].expiry, ''); assert.equal(a4Off.items[0].description, ''); assert.equal(a4Off.items[0].image, '');
+  assert.equal(a4On.items[0].productCode, 'T-01'); assert.equal(a4On.items[0].expiry, '2027-01-01'); assert.equal(a4On.items[0].description, 'Green tea'); assert.equal(a4On.items[0].image, 'https://example.com/tea.png');
+  assert.equal(a4On.showCustomerAddressPhone, true); assert.equal(a4On.showCustomerPreviousDebt, true); assert.equal(a4On.showTaxQr, true); assert.equal(a4On.taxQr, 'TAX-QR');
+  assert.equal(a4On.selectA4OnSend, true); assert.equal(a4On.autoPrintAfterSave, true); assert.equal(a4On.a4FooterText, 'A4 FOOTER'); assert.equal(a4On.footerTopOffset, 24);
+});
+
+test('A4 selection, post-save auto print and durable save are wired without browser alerts', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const postStart = html.indexOf('function showInvoicePostSaveActions');
+  const postEnd = html.indexOf('function printLastConfirmedInvoice', postStart);
+  const postSave = html.slice(postStart, postEnd);
+  assert.match(postSave, /invoiceOutputActions\.selectA4OnSend/);
+  assert.match(postSave, /anasInvoiceA4Btn.*click\(\)/);
+  assert.match(postSave, /invoiceOutputActions\.autoPrintAfterSave/);
+  assert.match(postSave, /printLastConfirmedInvoice\('thermal58'\)/);
+  const saveStart = html.indexOf('async function savePrinterSettings');
+  const saveEnd = html.indexOf('async function anasDiscoverPrinterFromSettings', saveStart);
+  const save = html.slice(saveStart, saveEnd);
+  assert.match(save, /await saveDBDurably\(\)/);
+  assert.match(save, /previousStore/);
+  assert.match(save, /previousThermal/);
+  assert.match(save, /anasPrinterToast/);
+  assert.doesNotMatch(save, /alert\s*\(/);
+  const a4Start = html.indexOf('function printLegalA4Invoice');
+  const a4End = html.indexOf('function openInvoicePreview', a4Start);
+  const a4 = html.slice(a4Start, a4End);
+  for (const key of ['showCustomerAddressPhone', 'showCustomerPreviousDebt', 'showExpiryInA4', 'showProductCodeInA4', 'showProductDescription', 'showProductImage', 'showTaxQr']) assert.match(a4, new RegExp('a4Display\\.' + key));
 });

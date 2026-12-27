@@ -12,7 +12,41 @@ const BLE_PRINTER_PROFILES=[
 ];
 function minor(v,label){if(typeof v==="bigint")return v;if(typeof v==="number"&&Number.isSafeInteger(v))return BigInt(v);if(typeof v==="string"&&/^-?\d+$/.test(v))return BigInt(v);throw new TypeError(label+" must be integer minor units");}
 function money(v){const n=minor(v,"money"),neg=n<0n,a=neg?-n:n;return(neg?"-":"")+(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",")+"."+String(a%100n).padStart(2,"0");}function latinDigits(value){return String(value??"").replace(/[٠-٩۰-۹]/g,ch=>String("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹".indexOf(ch)%10)).replace(/[٫]/g,".").replace(/[٬]/g,",");}
-function invoice(d){const old=minor(d.oldDebtMinor||0n,"old debt"),total=minor(d.invoiceTotalMinor,"invoice total"),paid=minor(d.paidMinor||0n,"paid"),balance=old+total-paid,display=d.displaySettings||{},opts={...DISPLAY_DEFAULTS,...display},showPreviousDebt=Object.prototype.hasOwnProperty.call(display,"showCustomerPreviousDebt")?display.showCustomerPreviousDebt===true:true;if(balance<0n)throw Error("PAID_EXCEEDS_BALANCE");const fields=[["رقم الفاتورة",d.invoiceNumber||"—"],["التاريخ",d.date||"—"],["العميل",d.customerName||"—"]];if(opts.showCustomerAddressPhone){if(d.customerAddress)fields.push(["العنوان",d.customerAddress]);if(d.customerPhone)fields.push(["الهاتف",d.customerPhone]);}const rows=[];for(const x of d.items||[]){if(opts.printProductNameSeparateRow)rows.push([x.name||""]);else rows.push([x.name||"",String(x.quantity??""),money(x.unitPriceMinor),money(x.totalMinor)]);if(opts.showProductDescription&&x.description)rows.push(["الوصف: "+x.description]);}const totals=[];if(showPreviousDebt)totals.push(["الدين السابق",money(old)]);totals.push(["الفاتورة الحالية",money(total)],["المدفوع",money(paid)],["الرصيد الجديد",money(balance)]);if(showPreviousDebt)totals.push(["المعادلة",money(old)+" + "+money(total)+" - "+money(paid)+" = "+money(balance)]);return{template:"invoice",business:d.businessName||"ANAS ERP",title:"وصل فاتورة بيع",fields,rows,totals,footer:d.footer||"شكراً لثقتكم"};}
+function invoice(d){
+ const old=minor(d.oldDebtMinor||0n,"old debt"),total=minor(d.invoiceTotalMinor,"invoice total"),paid=minor(d.paidMinor||0n,"paid"),balance=old+total-paid;
+ const display=d.displaySettings||{},opts={...DISPLAY_DEFAULTS,...display};
+ const showPreviousDebt=opts.showCustomerPreviousDebt===true;
+ if(balance<0n)throw Error("PAID_EXCEEDS_BALANCE");
+ const fields=[["رقم الفاتورة",d.invoiceNumber||"—"],["التاريخ",d.date||"—"],["العميل",d.customerName||"—"]];
+ if(opts.showCustomerAddressPhone===true){if(d.customerAddress)fields.push(["العنوان",d.customerAddress]);if(d.customerPhone)fields.push(["الهاتف",d.customerPhone]);}
+ if(opts.showTaxQr===true&&d.taxQr)fields.push(["QR الضريبة",String(d.taxQr)]);
+ const rows=[];
+ for(const x of d.items||[]){
+  if(opts.printProductNameSeparateRow===true){rows.push([x.name||""]);rows.push(["الكمية: "+String(x.quantity??""),"السعر: "+money(x.unitPriceMinor),"الإجمالي: "+money(x.totalMinor)]);}
+  else rows.push([x.name||"",String(x.quantity??""),money(x.unitPriceMinor),money(x.totalMinor)]);
+  if(opts.showProductDescription===true&&x.description)rows.push(["الوصف: "+x.description]);
+ }
+ const totals=[];
+ if(showPreviousDebt)totals.push(["الدين السابق",money(old)]);
+ totals.push(["الفاتورة الحالية",money(total)],["المدفوع",money(paid)],["الرصيد الجديد",money(balance)]);
+ if(showPreviousDebt)totals.push(["المعادلة",money(old)+" + "+money(total)+" - "+money(paid)+" = "+money(balance)]);
+ return{template:"invoice",business:d.businessName||"ANAS ERP",title:"وصل فاتورة بيع",fields,rows,totals,footer:d.footer||opts.footerText||"شكراً لثقتكم"};
+}
+function buildA4InvoiceDisplay(d={}){
+ const opts={...DISPLAY_DEFAULTS,...(d.displaySettings||{})};
+ const imageSource=value=>{const source=String(value||"");return /^(?:https?:\/\/|data:image\/(?:png|jpeg|webp);base64,)/i.test(source)?source:"";};
+ const items=(Array.isArray(d.items)?d.items:[]).map(item=>({
+  ...item,
+  productCode:opts.showProductCodeInA4===true?String(item.code||item.barcode||"-"):"",
+  expiry:opts.showExpiryInA4===true?String(item.expiryDate||item.expiry||"-"):"",
+  description:opts.showProductDescription===true?String(item.description||""):"",
+  image:opts.showProductImage===true?imageSource(item.imageUrl||item.imageDataUrl||item.image):""
+ }));
+ return{showCustomerAddressPhone:opts.showCustomerAddressPhone===true,showCustomerPreviousDebt:opts.showCustomerPreviousDebt===true,
+  previousDebt:opts.showCustomerPreviousDebt===true?String(d.previousDebt??0):"",showTaxQr:opts.showTaxQr===true&&!!d.taxQr,taxQr:opts.showTaxQr===true?String(d.taxQr||""):"",
+  items,a4FooterText:String(d.a4FooterText??opts.a4FooterText??""),footerTopOffset:Number(opts.footerTopOffset??10),
+  selectA4OnSend:opts.selectA4OnSend===true,autoPrintAfterSave:opts.autoPrintAfterSave===true};
+}
 function payment(d){const before=minor(d.debtBeforeMinor,"debt before"),amount=minor(d.amountMinor,"payment");if(amount<=0n||amount>before)throw Error("INVALID_DEBT_PAYMENT");return{template:"payment",business:d.businessName||"ANAS ERP",title:"وصل استلام دفعة مالية",fields:[["رقم السند",d.receiptNumber||"—"],["التاريخ",d.date||"—"],["العميل",d.customerName||"—"],["طريقة الدفع",d.method||"نقداً"]],totals:[["الدين السابق",money(before)],["المبلغ المستلم",money(amount)],["الرصيد المتبقي",money(before-amount)],["المعادلة",money(before)+" - "+money(amount)+" = "+money(before-amount)]],footer:d.footer||"تم استلام المبلغ بنجاح"};}
 function manifest(d){return{template:"manifest",business:d.businessName||"ANAS ERP",title:"ورقة تحميل شاحنة",fields:[["رقم الجولة",d.tripId||"—"],["الشاحنة",d.truckPlate||"—"],["السائق",d.driverName||"—"],["المستودع",d.warehouseName||"—"],["التاريخ",d.date||"—"]],rows:(d.items||[]).map(x=>[x.productName||x.name||"",String(x.quantity??""),x.unit||""]),signature:d.receiverName||"توقيع المستلم",footer:d.footer||"تُراجع الكميات عند الاستلام"};}
 function statement(d){const opening=minor(d.openingBalanceMinor||0n,"opening balance"),invoices=minor(d.invoiceTotalMinor||0n,"invoice total"),paid=minor(d.paidMinor||0n,"paid"),returns=minor(d.returnCreditMinor||0n,"return credits"),adjustmentDebit=minor(d.adjustmentDebitMinor||0n,"adjustment debit"),adjustmentCredit=minor(d.adjustmentCreditMinor||0n,"adjustment credit"),balance=opening+invoices+adjustmentDebit-paid-returns-adjustmentCredit;if(d.closingBalanceMinor!==undefined&&minor(d.closingBalanceMinor,"closing balance")!==balance)throw Error("STATEMENT_BALANCE_MISMATCH");return{template:"statement",business:d.businessName||"ANAS ERP",title:"كشف حساب عميل",fields:[["العميل",d.customerName||"—"],["الفترة",(d.periodFrom||"البداية")+" — "+(d.periodTo||"حتى اليوم")]],rows:(d.rows||[]).map(x=>[x.date||"—",x.description||"حركة",x.reference||"—",money(x.debitMinor||0n),money(x.creditMinor||0n),money(x.balanceMinor||0n)]),totals:[["الرصيد السابق",money(opening)],["الفواتير",money(invoices)],["المقبوض",money(paid)],["المرتجعات",money(returns)],["تسويات مدينة",money(adjustmentDebit)],["تسويات دائنة",money(adjustmentCredit)],["الرصيد المتبقي",money(balance)],["المعادلة",money(opening)+" + "+money(invoices)+" + "+money(adjustmentDebit)+" - "+money(paid)+" - "+money(returns)+" - "+money(adjustmentCredit)+" = "+money(balance)]],footer:d.footer||"ANAS ERP"};}
@@ -191,7 +225,7 @@ async function discoverUsbPrinter(settings={}){
  return{vendorId:device.vendorId,productId:device.productId,serialNumber:device.serialNumber||""};
 }
 function buildTestPrint(paper="58mm",date=new Date().toISOString().slice(0,10)){if(!WIDTHS[paper])throw Error("INVALID_PAPER_SIZE");return{template:"test-print",business:"ANAS ERP",title:"اختبار الطباعة",fields:[["التاريخ",latinDigits(date)],["الأرقام","1234567890"],["عرض الورق",paper]]};}
-const api=Object.freeze({PAPER_WIDTHS:WIDTHS,normalizeSettings,buildTestPrint,isPhysicalPrinterConnected,discoverBluetoothPrinter,discoverUsbPrinter,formatMinor:money,buildInvoiceReceipt:invoice,buildPaymentReceipt:payment,buildLoadManifest:manifest,buildTripSettlement:settlement,buildCustomerStatementReceipt:statement,renderReceiptCanvas:render,encodeMonoBitmap:mono,buildGSv0:gsv0,canvasToEscPos:raster,createPrintQueue:createQueue,sendViaBluetooth:bluetooth,sendViaUSB:usb,sendViaNetwork:network,sendViaAndroid:android,sendViaRawBT:rawbt,confirmPrinted,sendPreferred,printDocument,printerErrorMessage,shareImage,saveSettings,getSettings});
+const api=Object.freeze({PAPER_WIDTHS:WIDTHS,normalizeSettings,buildTestPrint,isPhysicalPrinterConnected,discoverBluetoothPrinter,discoverUsbPrinter,formatMinor:money,buildInvoiceReceipt:invoice,buildA4InvoiceDisplay,buildPaymentReceipt:payment,buildLoadManifest:manifest,buildTripSettlement:settlement,buildCustomerStatementReceipt:statement,renderReceiptCanvas:render,encodeMonoBitmap:mono,buildGSv0:gsv0,canvasToEscPos:raster,createPrintQueue:createQueue,sendViaBluetooth:bluetooth,sendViaUSB:usb,sendViaNetwork:network,sendViaAndroid:android,sendViaRawBT:rawbt,confirmPrinted,sendPreferred,printDocument,printerErrorMessage,shareImage,saveSettings,getSettings});
 root.ANASArabicEscPos=api;
 if(typeof root.printLastConfirmedInvoice==="function"&&!root.__ANAS_THERMAL_PRINT_ROUTER_INSTALLED){
  const originalPrintLastConfirmedInvoice=root.printLastConfirmedInvoice;

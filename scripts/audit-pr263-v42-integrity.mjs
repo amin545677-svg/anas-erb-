@@ -14,6 +14,9 @@ run(['fetch', '--no-tags', '--depth=1', 'origin', 'main']);
 const mainBlob = run(['rev-parse', 'origin/main:index.html']).trim();
 assert.equal(mainBlob, EXPECTED_MAIN_INDEX_BLOB, 'Production V42 index.html blob changed; audit refuses to continue.');
 const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
+const stagingIndexBlob = run(['rev-parse', 'HEAD:staging/index.html']).trim();
+const EXPECTED_STAGING_INDEX_BLOB = '63838fb1a60f35af52aba100b154e18825cfe7f4';
+assert.equal(stagingIndexBlob, EXPECTED_STAGING_INDEX_BLOB, 'Staging index.html differs from the reviewed staging shell.');
 // Reviewed candidate shell includes the authenticated Firebase Worker allowlist and retires the unauthenticated webhook panel.
 // Reviewed candidate shell with the isolated mobile OCR image-validation fix; production main remains pinned separately above.
 // Reviewed candidate shell includes the isolated ESC/POS invoice reprint routing and truthful handoff status; the preceding reviewed AI import safety and provenance shell is retained.
@@ -34,8 +37,10 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed 2026-12-26: staging-only thermal RawBT gesture handoff, BLE pacing, print diagnostics, and MicroPOS parity settings; production main remains pinned independently.
 // Reviewed 2026-12-26: diagnostics moved into document flow, explicit RawBT handoff added, and mobile hit-target regression covers 360px and 412px.
 // Reviewed 2026-12-27: retain the approved mobile dashboard touch-target CSS added after dd8a998; production main remains pinned independently.
+// Reviewed 2026-12-27: apply saved invoice display toggles to A4 and thermal output; preserve the production main fingerprint.
 // Reviewed 2026-12-27: MicroPOS-aligned printer settings panel, durable save/test actions, and printer display/ESC-POS option wiring; main remains pinned independently.
-const EXPECTED_CANDIDATE_INDEX_BLOB = '5869c891739ce391f3c424c60e9e92e8d8dd4a66';
+// Reviewed 2026-12-28: shared A4/thermal invoice display model, explicit previous-debt default, and verified staging shell pins.
+const EXPECTED_CANDIDATE_INDEX_BLOB = '4a97c15ee748bede8d7782b7a94dd09872ba27fa';
 const EXPECTED_CANDIDATE_UI_CSS_BLOB = '53be26706c43589e8c79078c89e873ed2c443e17';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');

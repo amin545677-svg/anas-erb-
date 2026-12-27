@@ -71,10 +71,17 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
       'advanced printer settings must be collapsed by default');
     await page.locator('#view-settings details#anasThermalAdvanced > summary').click();
     await page.locator('#view-settings #anasThermalAdvanced[open]').waitFor({ state: 'attached' });
+    await page.locator('#view-settings details#anasThermalAdvanced > summary').click();
+    assert.equal(await page.locator('#view-settings #anasThermalAdvanced').evaluate(el => el.open), false,
+      'advanced printer settings must be closable and remain collapsed by default');
     assert.equal(await page.locator('#view-settings #anasThermalPrinterPanel').isVisible(), true,
       'printer disclosure must be available inside Settings');
     assert.equal(await page.locator('#view-settings #anasThermalPaper').isVisible(), true,
       'printer details must expand inside Settings');
+    const printerSettings = page.locator('#view-settings #anasPrinterSettings');
+    assert.equal(await printerSettings.count(), 1, 'printer settings screen must exist exactly once');
+    assert.equal(await printerSettings.locator('.mp-pr-sticky button').count(), 2, 'one sticky save/test action pair must be rendered');
+    assert.equal(await printerSettings.locator('details').first().evaluate(el => el.open), false, 'advanced printer settings must be collapsed by default');
 
     // The settings screen hides the dashboard. Restore it before measuring dashboard geometry.
     await page.evaluate(() => window.openView('dashboard'));
@@ -83,7 +90,7 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
       true, 'dashboard must be visible before measuring its responsive cards');
 
     const moduleRoutes = ['pos','inventory','cash','purchases','suppliers','customers','reports','expenses'];
-    for (const width of [320, 360, 390]) {
+    for (const width of [320, 360, 390, 412]) {
       await page.setViewportSize({ width, height: 844 });
       const grid = await page.locator('#view-dashboard .dashboard-grid-8').evaluate(el => ({
         visible: el.getBoundingClientRect().width > 0,
@@ -107,6 +114,18 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
         assert.ok(card.titleScrollWidth <= card.titleWidth + 1, 'module title must not be clipped at ' + width + 'px');
         assert.ok(card.titleScrollHeight <= card.titleHeight + 2, 'module title must not be vertically clipped at ' + width + 'px');
       }
+    }
+    for (const width of [360, 412]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => window.openView('settings'));
+      const printer = page.locator('#view-settings #anasPrinterSettings');
+      const layout = await printer.evaluate(el => ({ clientWidth: el.clientWidth, scrollWidth: el.scrollWidth, rows: [...el.querySelectorAll('.mp-pr-row')].map(row => ({ width: row.clientWidth, scrollWidth: row.scrollWidth, columns: getComputedStyle(row).gridTemplateColumns.split(' ').length })) }));
+      assert.equal(layout.scrollWidth <= layout.clientWidth, true, 'printer settings must not overflow at ' + width + 'px');
+      assert.ok(layout.rows.length > 10 && layout.rows.every(row => row.width >= 0 && row.scrollWidth <= row.width + 1 && row.columns === 2), 'MicroPOS rows must remain two-column and unclipped at ' + width + 'px');
+      assert.equal(await printer.locator('.mp-pr-sticky button').count(), 2, 'exactly one Save/Test pair must exist at ' + width + 'px');
+      assert.equal(await printer.locator('details').first().evaluate(el => el.open), false, 'advanced settings must stay collapsed at ' + width + 'px');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'settings page must not scroll horizontally at ' + width + 'px');
+      await page.evaluate(() => window.openView('dashboard'));
     }
     await page.setViewportSize({ width: 390, height: 844 });
     for (let index = 0; index < moduleRoutes.length; index++) {

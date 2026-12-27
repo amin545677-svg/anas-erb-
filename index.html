@@ -6330,10 +6330,12 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             panel.append(title, detail, actions, hint);
             dialog.appendChild(panel);
             document.body.appendChild(dialog);
+            const invoiceOutputActions = window.ANASArabicEscPos?.buildA4InvoiceDisplay?.({ displaySettings: window.ANASArabicEscPos?.getSettings?.() || {} }) || {};
+            if (invoiceOutputActions.selectA4OnSend) window.setTimeout(() => document.getElementById('anasInvoiceA4Btn')?.click(), 0);
             finish.focus();
             const thermalAutoSettings = window.ANASArabicEscPos?.getSettings?.() || {};
             const autoPrintKey = String(inv && inv.id || '');
-            if (thermalAutoSettings.autoPrintAfterSave === true && autoPrintKey && window.__ANAS_AUTO_PRINTED_INVOICES?.[autoPrintKey] !== true) {
+            if (invoiceOutputActions.autoPrintAfterSave === true && autoPrintKey && window.__ANAS_AUTO_PRINTED_INVOICES?.[autoPrintKey] !== true) {
                 window.__ANAS_AUTO_PRINTED_INVOICES = window.__ANAS_AUTO_PRINTED_INVOICES || Object.create(null);
                 window.__ANAS_AUTO_PRINTED_INVOICES[autoPrintKey] = true;
                 Promise.resolve().then(() => {
@@ -6397,7 +6399,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     const toMinor=value=>{const cents=anasToCents(value??0);if(!Number.isSafeInteger(cents))throw new Error('مبلغ الفاتورة غير صالح للطباعة الحرارية.');return BigInt(cents);};
                     const store=AppData.storeConfig||{};
                     const doc=thermal.buildInvoiceReceipt({businessName:store.name||'ANAS ERP',invoiceNumber:inv.id,date:inv.date,customerName:inv.customer,
-                        oldDebtMinor:toMinor(inv.oldDebt??0),invoiceTotalMinor:toMinor(inv.total),paidMinor:toMinor(inv.paid),customerAddress:inv.customerAddress||'',customerPhone:inv.customerPhone||'',
+                        oldDebtMinor:toMinor(inv.oldDebt??0),invoiceTotalMinor:toMinor(inv.total),paidMinor:toMinor(inv.paid),customerAddress:inv.customerAddress||'',customerPhone:inv.customerPhone||'',taxQr:store.taxQrData||store.taxQr||'',
                         items:(Array.isArray(inv.items)?inv.items:[]).map(item=>({name:item.name,description:item.description||'',quantity:String(item.qty??0),unitPriceMinor:toMinor(item.price??0),
                             totalMinor:toMinor(item.total??anasCentsToCurrency(anasLineTotalCents(anasToQtyUnits(item.qty??0),anasToCents(item.price??0))))})),footer:store.footer||'شكراً لثقتكم',displaySettings:savedPrinterSettings});
                     const attemptSuffix=Date.now().toString(36)+'-'+(window.__ANAS_PRINT_ATTEMPT_SEQ=(window.__ANAS_PRINT_ATTEMPT_SEQ||0)+1).toString(36);
@@ -6548,8 +6550,10 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             area.classList.remove('printable');
             a4Area.classList.add('printable');
 
-            const sc = AppData.storeConfig;
+            const sc = AppData.storeConfig || {};
             const cust = inv.customerObj || {};
+            const printerSettings = window.ANASArabicEscPos?.getSettings?.() || {};
+            const a4Display = window.ANASArabicEscPos?.buildA4InvoiceDisplay?.({ items: inv.items, previousDebt: inv.oldDebt, taxQr: sc.taxQrData || sc.taxQr, a4FooterText: printerSettings.a4FooterText || sc.a4FooterText || '', displaySettings: printerSettings }) || { items: inv.items || [], showCustomerAddressPhone: printerSettings.showCustomerAddressPhone !== false, showCustomerPreviousDebt: printerSettings.showCustomerPreviousDebt === true, previousDebt: String(inv.oldDebt ?? 0), showTaxQr: printerSettings.showTaxQr === true, taxQr: String(sc.taxQrData || sc.taxQr || ''), a4FooterText: String(printerSettings.a4FooterText || sc.a4FooterText || ''), footerTopOffset: Number(printerSettings.footerTopOffset ?? 10), selectA4OnSend: printerSettings.selectA4OnSend === true, autoPrintAfterSave: printerSettings.autoPrintAfterSave === true };
             let tableRows = '';
 
             inv.items.forEach((it, index) => {
@@ -6647,6 +6651,21 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     </div>
                 </div>
             `;
+            const a4Rows = [...a4Area.querySelectorAll('tbody tr')];
+            const a4Header = a4Area.querySelector('thead tr');
+            if (a4Display.items.some(item => item.productCode) && a4Header) { const th = document.createElement('th'); th.textContent = 'رمز المنتج'; a4Header.appendChild(th); }
+            if (a4Display.items.some(item => item.expiry) && a4Header) { const th = document.createElement('th'); th.textContent = 'تاريخ الانتهاء'; a4Header.appendChild(th); }
+            a4Display.items.forEach((item, index) => {
+                const row = a4Rows[index]; if (!row) return;
+                if (item.productCode) { const td = document.createElement('td'); td.textContent = item.productCode; row.appendChild(td); }
+                if (item.expiry) { const td = document.createElement('td'); td.textContent = item.expiry; row.appendChild(td); }
+                if (item.description) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 8; td.textContent = String(item.description); td.style.cssText = 'padding:4px 8px;color:#64748b;'; tr.appendChild(td); row.after(tr); }
+                if (item.image) { const source = item.image; { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 8; const image = document.createElement('img'); image.src = source; image.alt = ''; image.style.cssText = 'width:48px;height:48px;object-fit:contain;'; td.appendChild(image); tr.appendChild(td); row.after(tr); } }
+            });
+            if (a4Display.showCustomerAddressPhone === false) a4Area.querySelectorAll('div').forEach(el => { const text = String(el.textContent || '').trim(); if (/^(العنوان:|الهاتف:)/.test(text)) el.remove(); });
+            if (a4Display.showCustomerPreviousDebt === true) { const panel = a4Area.querySelector('div[style*="font-size:13px"][style*="line-height:1.9"]'); if (panel) { const debt = document.createElement('div'); debt.textContent = 'الدين السابق: ' + a4Display.previousDebt + ' د.ج'; debt.style.cssText = 'display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;padding:2px 0;'; panel.prepend(debt); } }
+            const a4Footer = document.createElement('div'); a4Footer.textContent = a4Display.a4FooterText; a4Footer.style.cssText = 'text-align:center;margin-top:' + Math.max(0, Math.min(200, Number(a4Display.footerTopOffset ?? 10) || 10)) + 'px;font-size:12px;'; a4Area.appendChild(a4Footer);
+            if (a4Display.showTaxQr) { const taxQr = document.createElement('div'); taxQr.textContent = 'QR الضريبة: ' + a4Display.taxQr; taxQr.style.cssText = 'text-align:center;margin-top:8px;'; a4Area.appendChild(taxQr); }
             if (previewOnly) {
                 openInvoicePreview('معاينة فاتورة المبيعات', a4Area.innerHTML, () => printLegalA4Invoice(inv, false));
                 return;
