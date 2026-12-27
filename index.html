@@ -1718,6 +1718,34 @@ input:focus, select:focus, textarea:focus { border-color:#777a7e !important; box
 :root[data-anas-theme="dark"] #hasibModal .anas-payment-summary strong { color:#e5edf8; }
 :root[data-anas-theme="dark"] #hasibModal .anas-payment-summary .anas-payment-debt { border-color:#334155; }
 </style>
+<style id="anas-mobile-dashboard-touch-targets">
+/* Keep the two-column Micro POS dashboard usable on narrow Android viewports. */
+#view-dashboard .dashboard-grid-8 {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(100px,1fr));
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+#view-dashboard .dashboard-grid-8 > .grid-card-item {
+  width:100%;
+  min-width:100px;
+  max-width:100%;
+  min-height:96px;
+  box-sizing:border-box;
+  overflow-wrap:anywhere;
+}
+#view-dashboard .dashboard-grid-8 > .grid-card-item .card-title-text {
+  max-width:100%;
+  min-width:0;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+@media(max-width:320px) {
+  #view-dashboard .dashboard-grid-8 { gap:7px; }
+  #view-dashboard .dashboard-grid-8 > .grid-card-item { padding-inline:6px; }
+}
+</style>
 <style id="anas-pos-checkout-safety">
 #hasibModal .anas-payment-back-btn { width:100%; min-height:44px; border:1px solid var(--mp-border,#cbd5e1); border-radius:10px; background:transparent; color:var(--mp-text,#334155); font-weight:800; }
 #hasibModal #hasibConfirmSaleBtn:disabled { opacity:.45; cursor:not-allowed; box-shadow:none; }
