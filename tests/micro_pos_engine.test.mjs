@@ -180,6 +180,11 @@ test('printer is a Micro POS-style disclosure inside Settings and preserves lega
   assert.ok(page.includes('اضغط لعرض جميع معلومات وإعدادات الطباعة'));
   assert.doesNotMatch(page, /view-printer|anas-dashboard-printer-entry|dashboardActions\.appendChild\(entry\)/);
   assert.ok(page.includes('إعدادات الطابعة'));
+  assert.ok(page.includes('<details class="pt-subsection"><summary>⚙️ إعدادات الاتصال المتقدمة</summary>'));
+  assert.ok(page.includes('<details class="pt-subsection"><summary>🧾 تنسيق الفاتورة</summary>'));
+  assert.ok(page.includes('<details class="pt-subsection"><summary>👁️ معاينة وصل الاختبار</summary>'));
+  assert.ok(page.includes('@media(max-width:420px)'));
+  assert.ok(page.includes('pt-fields{grid-template-columns:1fr}'));
   for (const id of ['anasThermalPaper','anasThermalTransport','anasThermalAndroidPrinter','anasThermalGateway','anasThermalService','anasThermalCharacteristic','anasThermalFont','anasThermalMargin','anasThermalCut','anasThermalDrawer','anasThermalAuto','anasThermalFooter','anasThermalPreview','anasThermalSave','anasThermalTest','anasThermalRetry']) {
     assert.ok(page.includes(id), 'settings printer disclosure must include ' + id);
   }
