@@ -199,7 +199,7 @@ test('printer is a three-card progressive-disclosure section inside Settings and
     assert.ok(page.includes(id), 'legacy settings must be synchronized: ' + id);
   }
   assert.match(page, /engine\.saveSettings\(s\)/);
-  assert.match(page, /window\.saveDB\(\)/);
+  assert.match(page, /window\.saveDBDurably\(\)/);
   assert.match(page, /printerCopies:s\.copies/);
   assert.match(page, /printer:s/);
   for (const field of ['rightMarginPx','fontSizePx','cutPaperMode','openDrawerMode','autoPrintAfterSave']) {
