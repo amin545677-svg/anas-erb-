@@ -171,30 +171,31 @@ test('Hasib product picker preserves a configured zero price and rejects invalid
 });
 
 
-test('printer settings are rebuilt as a Micro POS-style responsive studio while retaining legacy setting IDs', () => {
+test('printer settings are delivered as one expandable Micro POS-style panel without changing pinned V42 HTML', () => {
   const html = readFileSync('index.html', 'utf8');
-  const start = html.indexOf('<section id="anasPrinterStudio"');
-  const end = html.indexOf('</section>', start);
-  assert.ok(start >= 0 && end > start, 'printer studio must be present in the settings view');
-  const studio = html.slice(start, end);
+  const engine = readFileSync('printing/arabic-escpos-engine.js', 'utf8');
+  const studio = readFileSync('printing/printer-studio-ui.js', 'utf8');
+  assert.doesNotMatch(html, /anasPrinterStudio/, 'pinned V42 HTML must remain unchanged');
+  assert.match(engine, /printer-studio-ui\\.js/, 'thermal engine must load the external printer panel');
+  assert.match(studio, /<details id="apsDetails">/);
+  assert.match(studio, /🖨️ الطابعة/);
+  assert.match(studio, /اضغط هنا لعرض معلومات الطابعة وجميع الإعدادات/);
   for (const id of [
     'cfgPrinterWidth','cfgPrinterTransport','cfgPrinterGatewayUrl',
     'cfgPrinterBleServiceUuid','cfgPrinterBleCharacteristicUuid',
     'cfgPrinterBleChunkSize','cfgPrinterRightMarginPx','cfgPrinterFontSizePx',
     'cfgPrinterCutPaperMode','cfgPrinterOpenDrawerMode',
     'cfgPrinterAutoPrintAfterSave','cfgReceiptFooter'
-  ]) assert.match(studio, new RegExp('id="' + id + '"'), 'legacy settings contract must retain ' + id);
-  assert.match(studio, /data-printer-paper="58mm"/);
-  assert.match(studio, /data-printer-paper="80mm"/);
-  assert.match(studio, /id="anasPrinterPreview"/);
-  assert.match(studio, /id="anasPrinterTestStatus"/);
-  assert.ok(html.includes('function anasSavePrinterSettingsOnly('));
-  assert.ok(html.includes('async function anasTestPrinterNow('));
-  assert.ok(html.includes('buildTestPrint(settings.paper)'));
-  assert.match(html, /ANAS-PRINTER-TEST-/);
-  assert.ok(html.includes('confirmPrinted(result.queuedId)'));
+  ]) assert.ok(studio.includes(id), 'legacy settings contract must retain ' + id);
+  assert.match(studio, /data-paper="58mm"/);
+  assert.match(studio, /data-paper="80mm"/);
+  assert.match(studio, /id="apsPreview"/);
+  assert.match(studio, /id="apsTestStatus"/);
+  assert.match(studio, /saveAppSettings/);
+  assert.match(studio, /buildTestPrint\\(w\\.value\\)/);
+  assert.match(studio, /ANAS-PRINTER-TEST-/);
+  assert.match(studio, /confirmPrinted\\(result\\.queuedId\\)/);
 });
-
 
 test('printer studio stays outside the pinned V42 HTML and is loaded by the existing thermal engine',()=>{
  const html=readFileSync('index.html','utf8');
