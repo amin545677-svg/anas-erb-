@@ -16,6 +16,9 @@ test("printer integration script has valid JavaScript syntax", () => {
 test("printer has a dedicated dashboard entry and independent Micro POS page", () => {
   assert.match(source, /view\.id\s*=\s*['"]view-printer['"]/);
   assert.match(source, /data-erp-module['"],\s*['"]printer['"]/);
+  assert.match(source, /className='menu-action-card anas-dashboard-printer-entry'/);
+  assert.match(source, /dashboardActions\.appendChild\(entry\)/);
+  assert.doesNotMatch(source, /dashboardGrid\.appendChild\(entry\)/);
   assert.match(source, /window\.openView\('printer'\)/);
   assert.match(source, /view\.appendChild\(panel\)/);
   assert.match(source, /إعدادات الطابعة/);
