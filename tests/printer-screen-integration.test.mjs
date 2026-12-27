@@ -47,7 +47,7 @@ test("the five receipt controls are persisted through the ESC/POS engine and app
   assert.match(installer, /window\.saveDB\(\)/);
   assert.match(installer, /printerCopies:s\.copies/);
   assert.match(installer, /printer:s/);
-  assert.match(engine, /function saveSettings\(/);
+  assert.match(engine, /function saveSettings\(/);\n  assert.match(engine, /copies:settings\.copies\?\?1/);\n  assert.match(engine, /INVALID_PRINTER_COPIES/);
 });
 
 test("advanced network and BLE fields stay hidden unless the matching transport or advanced disclosure is selected", () => {
