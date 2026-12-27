@@ -76,10 +76,19 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
     assert.equal(await page.locator('#view-settings #anasThermalPaper').isVisible(), true,
       'printer details must expand inside Settings');
 
+    // The settings screen hides the dashboard. Restore it before measuring dashboard geometry.
+    await page.evaluate(() => window.openView('dashboard'));
+    await page.locator('#view-dashboard').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#view-dashboard').evaluate(el => el.getBoundingClientRect().width > 0),
+      true, 'dashboard must be visible before measuring its responsive cards');
+
     const moduleRoutes = ['pos','inventory','cash','purchases','suppliers','customers','reports','expenses'];
     for (const width of [320, 360, 390]) {
       await page.setViewportSize({ width, height: 844 });
       const grid = await page.locator('#view-dashboard .dashboard-grid-8').evaluate(el => ({
+        visible: el.getBoundingClientRect().width > 0,
+        clientWidth: el.clientWidth,
+        scrollWidth: el.scrollWidth,
         overflow: el.scrollWidth > el.clientWidth,
         cards: [...el.querySelectorAll('.grid-card-item')].map(card => {
           const title = card.querySelector('.card-title-text');
@@ -87,13 +96,14 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
             titleScrollWidth: title.scrollWidth, titleHeight: title.clientHeight, titleScrollHeight: title.scrollHeight };
         })
       }));
+      assert.equal(grid.visible, true, 'primary module grid must be visible before measuring at ' + width + 'px');
       assert.equal(grid.cards.length, 8, 'all eight primary modules must render at ' + width + 'px');
       assert.equal(grid.overflow, false, 'primary module grid must not overflow at ' + width + 'px');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true,
         'page must not scroll horizontally at ' + width + 'px');
       for (const card of grid.cards) {
         assert.ok(card.width >= 100, 'primary module card must remain tappable at ' + width + 'px');
-        if (width === 320) assert.ok(card.width >= 130, 'primary module card must be at least 130px wide at 320px');
+        if (width === 320) assert.ok(card.width >= 130, 'primary module card must be at least 130px wide at 320px; measured ' + card.width + 'px (grid clientWidth ' + grid.clientWidth + 'px, scrollWidth ' + grid.scrollWidth + 'px)');
         assert.ok(card.titleScrollWidth <= card.titleWidth + 1, 'module title must not be clipped at ' + width + 'px');
         assert.ok(card.titleScrollHeight <= card.titleHeight + 2, 'module title must not be vertically clipped at ' + width + 'px');
       }
