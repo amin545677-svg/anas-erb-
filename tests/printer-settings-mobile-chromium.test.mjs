@@ -43,7 +43,7 @@ test("live printer settings layout fits 360px and 412px Android viewports", asyn
       const metrics = await page.evaluate(() => {
         const panel = document.getElementById("anasThermalPrinterPanel");
         const footer = panel.querySelector(".pt-actions");
-        const controls = [...panel.querySelectorAll(".pt-field input:not([type=checkbox]), .pt-field select")];
+        const controls = [...panel.querySelectorAll(".pt-field input:not([type=checkbox]), .pt-field select")].filter(control => !control.closest("[hidden]"));
         const labels = controls.map(control => {
           const label = control.parentElement.querySelector("label");
           const a = label.getBoundingClientRect(), b = control.getBoundingClientRect();
@@ -75,6 +75,14 @@ test("live printer settings layout fits 360px and 412px Android viewports", asyn
         assert.ok(field.controlHeight >= 44, "each field must have a 44px minimum touch target");
         assert.ok(field.controlLeft >= 0 && field.controlRight <= width, "field must stay inside viewport");
       }
+      await page.locator("#anasThermalSave").click();
+      const savedState = await page.evaluate(() => ({ toast: document.getElementById("anasThermalToast").textContent, margin: window.ANASArabicEscPos.getSettings().rightMarginPx, appMargin: window.AppData.storeConfig.rightMarginPx }));
+      assert.equal(savedState.toast, "تم حفظ إعدادات الطابعة بنجاح");
+      assert.equal(savedState.margin, 0);
+      assert.equal(savedState.appMargin, 0);
+      await page.locator("#anasThermalTransport").selectOption("bluetooth");
+      const bleVisible = await page.locator("#anasThermalBleFields").evaluate(el => !el.hidden);
+      assert.equal(bleVisible, true, "BLE settings must appear when BLE transport is selected");
       const screenshot = await page.screenshot({ fullPage: true });
       assert.ok(screenshot.length > 1000, "Chromium screenshot must be captured for viewport " + width);
       await page.close();
