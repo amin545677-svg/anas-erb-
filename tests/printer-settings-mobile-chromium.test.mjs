@@ -49,7 +49,7 @@ test("live printer settings layout fits 360px and 412px Android viewports", asyn
         const labels = controls.map(control => {
           const label = control.parentElement.querySelector("label");
           const a = label.getBoundingClientRect(), b = control.getBoundingClientRect();
-          return { labelBottom: a.bottom, controlTop: b.top, controlHeight: b.height, controlLeft: b.left, controlRight: b.right };
+          return { id: control.id, labelText: label?.textContent, labelBottom: a.bottom, controlTop: b.top, controlHeight: b.height, controlLeft: b.left, controlRight: b.right };
         });
         const p = panel.getBoundingClientRect();
         return {
@@ -73,7 +73,7 @@ test("live printer settings layout fits 360px and 412px Android viewports", asyn
       assert.equal(metrics.networkHidden, true);
       assert.equal(metrics.bleHidden, true);
       for (const field of metrics.labels) {
-        assert.ok(field.labelBottom <= field.controlTop + 1, "each label must sit above its own field");
+        assert.ok(field.labelBottom <= field.controlTop + 1, "label must sit above " + field.id + " (" + field.labelText + "): " + field.labelBottom + " > " + field.controlTop);
         assert.ok(field.controlHeight >= 44, "each field must have a 44px minimum touch target");
         assert.ok(field.controlLeft >= 0 && field.controlRight <= width, "field must stay inside viewport");
       }
