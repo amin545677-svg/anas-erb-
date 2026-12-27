@@ -98,6 +98,14 @@ test('writes normalized credential to the GitHub environment without logging its
 });
 
 const stagingConsoleWorkflow = readFileSync(new URL('../.github/workflows/deploy-reverse-ledger-console-staging.yml', import.meta.url), 'utf8');
+const stagingFunctionsWorkflow = readFileSync(new URL('../.github/workflows/deploy-reverse-ledger-functions-staging.yml', import.meta.url), 'utf8');
+
+test('staging Functions deploy accepts canonical, JSON-suffixed and V2 service-account secret names', () => {
+  assert.match(
+    stagingFunctionsWorkflow,
+    /DEPLOY_SERVICE_ACCOUNT_INPUT:\\s*\\$\\{\\{\\s*secrets\\.FIREBASE_STAGING_SERVICE_ACCOUNT\\s*\\|\\|\\s*secrets\\.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON\\s*\\|\\|\\s*secrets\\.FIREBASE_STAGING_SERVICE_ACCOUNT_V2\\s*\\}\\}/
+  );
+});
 
 test('staging deploy accepts canonical, JSON-suffixed and V2 service-account secret names', () => {
   assert.match(
