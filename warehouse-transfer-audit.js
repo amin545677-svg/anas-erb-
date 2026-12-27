@@ -174,7 +174,7 @@ if (typeof window !== 'undefined') {
         if(!app||typeof window.saveDB!=='function')throw Error('خدمة حفظ بيانات ANAS ERP غير متاحة');
         app.storeConfig={...(app.storeConfig||{}),printerWidth:s.paper,printerTransport:s.transport,printerGatewayUrl:s.networkUrl,printerBleServiceUuid:s.serviceUuid,printerBleCharacteristicUuid:s.characteristicUuid,printerBleChunkSize:s.chunkSize,printerCopies:s.copies,rightMarginPx:s.rightMarginPx,fontSizePx:s.fontSizePx,cutPaperMode:s.cutPaperMode,openDrawerMode:s.openDrawerMode,autoPrintAfterSave:s.autoPrintAfterSave,footer:s.footer};
         syncLegacy(s);
-        if(window.saveDB()!==true){app.storeConfig=previousConfig||{};engine.saveSettings(previousEngine);throw Error('لم يؤكد النظام حفظ إعدادات الطابعة في التخزين الدائم');}
+        var originalAlert=window.alert,blockedAlertMessage='',databaseSaved=false;try{window.alert=function(message){blockedAlertMessage=String(message||'');};databaseSaved=window.saveDB()===true;}finally{window.alert=originalAlert;}if(!databaseSaved){app.storeConfig=previousConfig||{};engine.saveSettings(previousEngine);throw Error(blockedAlertMessage||'لم يؤكد النظام حفظ إعدادات الطابعة في التخزين الدائم');}
         saved={...s};showToast('تم حفظ إعدادات الطابعة بنجاح',false);return s;
       }
       function refreshPrinters(){
