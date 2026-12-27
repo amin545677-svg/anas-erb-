@@ -390,13 +390,35 @@ class MainActivity : FragmentActivity() {
                 bonded.firstOrNull { it.address.equals(approved, true) }
                     ?: run { lastPrintError = "الطابعة المعتمدة (" + approved + ") غير متاحة ضمن الأجهزة المقترنة."; return false }
             } catch (error: SecurityException) { lastPrintError = "رفض Android الوصول إلى Bluetooth. تحقق من إذن الأجهزة القريبة."; return false }
-            // @JavascriptInterface methods already run off the UI thread. Complete the
-            // socket write before returning so the JS queue never reports a false handoff.
+            // @JavascriptInterface methods already run off the UI thread. Stop discovery
+            // before RFCOMM connect; active discovery commonly causes SPP connection failures.
+            // Try secure SPP first, then insecure SPP for paired ESC/POS printers that expose
+            // the standard serial service without authenticated RFCOMM. Retry connection only:
+            // never resend after a successful connect, because a partial write could duplicate a receipt.
             var socket: BluetoothSocket? = null
             return try {
-                socket = device.createRfcommSocketToServiceRecord(sppUuid)
-                socket.connect()
-                socket.outputStream.use { output -> output.write(bytes); output.flush() }
+                var lastConnectionError: Exception? = null
+                for (secure in listOf(true, false)) {
+                    var candidate: BluetoothSocket? = null
+                    try {
+                        BluetoothAdapter.getDefaultAdapter()?.cancelDiscovery()
+                        candidate = if (secure) {
+                            device.createRfcommSocketToServiceRecord(sppUuid)
+                        } else {
+                            device.createInsecureRfcommSocketToServiceRecord(sppUuid)
+                        }
+                        candidate.connect()
+                        socket = candidate
+                        android.util.Log.i("ANAS-PRINT", "Bluetooth SPP connected using " + (if (secure) "secure" else "insecure") + " RFCOMM (" + device.address + ")")
+                        break
+                    } catch (error: Exception) {
+                        lastConnectionError = error
+                        android.util.Log.w("ANAS-PRINT", "Bluetooth SPP " + (if (secure) "secure" else "insecure") + " connect failed for " + device.address, error)
+                        try { candidate?.close() } catch (_: Exception) { }
+                    }
+                }
+                val connectedSocket = socket ?: throw (lastConnectionError ?: IllegalStateException("تعذر إنشاء اتصال Bluetooth SPP."))
+                connectedSocket.outputStream.use { output -> output.write(bytes); output.flush() }
                 android.util.Log.i("ANAS-PRINT", "ESC/POS payload delivered to approved Bluetooth socket (" + device.address + ", " + bytes.size + " bytes)")
                 lastPrintError = "تم إرسال البيانات إلى الطابعة المعتمدة (" + device.address + ")."
                 true
