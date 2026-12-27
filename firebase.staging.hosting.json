@@ -29,7 +29,7 @@
           },
           {
             "key": "Content-Security-Policy",
-            "value": "frame-src 'none'; frame-ancestors 'none'; object-src 'none'"
+            "value": "frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; frame-ancestors 'none'; object-src 'none'"
           }
         ]
       }

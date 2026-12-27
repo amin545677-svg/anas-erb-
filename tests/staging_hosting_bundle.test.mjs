@@ -524,7 +524,8 @@ test('Staging response policy blocks iframe injection and embedded object execut
     const [name, ...values] = part.trim().split(/\s+/);
     return [name, values.join(' ')];
   }));
-  assert.equal(directives.get('frame-src'), "'none'", 'ERP pages must not create child frames that can reach legacy WebView bridges');
+  assert.equal(directives.get('frame-src'), 'https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/', 'only the documented reCAPTCHA frames required by Firebase App Check may load');
+  assert.doesNotMatch(directives.get('frame-src'), /\*/u, 'frame sources must never use wildcards');
   assert.equal(directives.get('frame-ancestors'), "'none'", 'ERP must not be embedded by another origin');
   assert.equal(directives.get('object-src'), "'none'", 'plugin/object embedding must be disabled');
   const html = await fs.readFile(path.join(process.cwd(), 'index.html'), 'utf8');
