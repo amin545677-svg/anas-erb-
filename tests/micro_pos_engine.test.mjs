@@ -169,3 +169,28 @@ test('Hasib product picker preserves a configured zero price and rejects invalid
   assert.match(picker, /card\.disabled\s*=\s*!validPrice/,
     'products with invalid tier prices must not be selectable from the picker');
 });
+
+
+test('printer settings are rebuilt as a Micro POS-style responsive studio while retaining legacy setting IDs', () => {
+  const html = readFileSync('index.html', 'utf8');
+  const start = html.indexOf('<section id="anasPrinterStudio"');
+  const end = html.indexOf('</section>', start);
+  assert.ok(start >= 0 && end > start, 'printer studio must be present in the settings view');
+  const studio = html.slice(start, end);
+  for (const id of [
+    'cfgPrinterWidth','cfgPrinterTransport','cfgPrinterGatewayUrl',
+    'cfgPrinterBleServiceUuid','cfgPrinterBleCharacteristicUuid',
+    'cfgPrinterBleChunkSize','cfgPrinterRightMarginPx','cfgPrinterFontSizePx',
+    'cfgPrinterCutPaperMode','cfgPrinterOpenDrawerMode',
+    'cfgPrinterAutoPrintAfterSave','cfgReceiptFooter'
+  ]) assert.match(studio, new RegExp('id="' + id + '"'), 'legacy settings contract must retain ' + id);
+  assert.match(studio, /data-printer-paper="58mm"/);
+  assert.match(studio, /data-printer-paper="80mm"/);
+  assert.match(studio, /id="anasPrinterPreview"/);
+  assert.match(studio, /id="anasPrinterTestStatus"/);
+  assert.match(html, /function anasSavePrinterSettingsOnly\\(/);
+  assert.match(html, /async function anasTestPrinterNow\\(/);
+  assert.match(html, /buildTestPrint\\(settings\\.paper\\)/);
+  assert.match(html, /ANAS-PRINTER-TEST-/);
+  assert.match(html, /confirmPrinted\\(result\\.queuedId\\)/);
+});
