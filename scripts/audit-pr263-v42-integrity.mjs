@@ -33,7 +33,8 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed 2026-12-26: add Android/system print fallback after thermal transport failure; retain explicit physical-output confirmation.
 // Reviewed 2026-12-26: staging-only thermal RawBT gesture handoff, BLE pacing, print diagnostics, and MicroPOS parity settings; production main remains pinned independently.
 // Reviewed 2026-12-26: diagnostics moved into document flow, explicit RawBT handoff added, and mobile hit-target regression covers 360px and 412px.
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'd0b6dc34344eb0bd028f616fd892f46ae29c3097';
+// Reviewed 2026-12-27: retain the approved mobile dashboard touch-target CSS added after dd8a998; production main remains pinned independently.
+const EXPECTED_CANDIDATE_INDEX_BLOB = 'a44f9f01e124de1e601fe6dde3dd3cc354424e35';
 const EXPECTED_CANDIDATE_UI_CSS_BLOB = '53be26706c43589e8c79078c89e873ed2c443e17';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
