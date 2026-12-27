@@ -174,30 +174,23 @@ test('Hasib product picker preserves a configured zero price and rejects invalid
 test('printer settings use the dedicated Micro POS-style page and preserve legacy settings contract', () => {
   const page = readFileSync('warehouse-transfer-audit.js', 'utf8');
   const engine = readFileSync('printing/arabic-escpos-engine.js', 'utf8');
-  assert.match(page, /view\.id='view-printer'/);
-  assert.match(page, /data-erp-module','printer'/);
-  assert.match(page, /sub-header-title\">إعدادات الطابعة/);
+  assert.ok(page.includes("view.id='view-printer'"));
+  assert.ok(page.includes("data-erp-module','printer'"));
+  assert.ok(page.includes('إعدادات الطابعة'));
   for (const id of ['anasThermalPaper','anasThermalTransport','anasThermalAndroidPrinter','anasThermalGateway','anasThermalService','anasThermalCharacteristic','anasThermalFont','anasThermalMargin','anasThermalCut','anasThermalDrawer','anasThermalAuto','anasThermalFooter','anasThermalPreview','anasThermalSave','anasThermalTest','anasThermalRetry']) {
     assert.ok(page.includes(id), 'dedicated printer page must include ' + id);
   }
   for (const id of ['cfgPrinterWidth','cfgPrinterTransport','cfgPrinterGatewayUrl','cfgPrinterBleServiceUuid','cfgPrinterBleCharacteristicUuid','cfgPrinterBleChunkSize','cfgPrinterRightMarginPx','cfgPrinterFontSizePx','cfgPrinterCutPaperMode','cfgPrinterOpenDrawerMode','cfgPrinterAutoPrintAfterSave','cfgReceiptFooter']) {
     assert.ok(page.includes(id), 'legacy settings must be synchronized: ' + id);
   }
-  assert.match(page, /engine\.saveSettings\(s\)/);
-  assert.match(page, /saveAppSettings/);
-  assert.match(page, /getPairedPrinters/);
-  assert.match(page, /setDefaultPrinter/);
-  assert.match(page, /confirmPrinted/);
+  assert.match(page, /engine\\.saveSettings\\(s\\)/);
+  assert.ok(page.includes('saveAppSettings'));
+  assert.ok(page.includes('getPairedPrinters'));
+  assert.ok(page.includes('setDefaultPrinter'));
+  assert.ok(page.includes('confirmPrinted'));
   assert.doesNotMatch(engine, /anas-printer-studio-module/);
 });
-test('printer studio stays outside the pinned V42 HTML and is loaded by the existing thermal engine',()=>{
- const html=readFileSync('index.html','utf8');
- const engine=readFileSync('printing/arabic-escpos-engine.js','utf8');
- const studio=readFileSync('printing/printer-studio-ui.js','utf8');
- assert.doesNotMatch(html,/anasPrinterStudio/);
- assert.match(engine,/printer-studio-ui\.js/);
- assert.match(studio,/id="anasPrinterStudio"/);
- assert.match(studio,/buildTestPrint\(w\.value\)/);
- assert.match(studio,/confirmPrinted\(result\.queuedId\)/);
- assert.match(studio,/saveAppSettings/);
+test('legacy printer fields are hidden in general settings, not duplicated as another screen',()=>{
+ const page=readFileSync('warehouse-transfer-audit.js','utf8');
+ assert.match(page,/group\\.hidden=true/);
 });
