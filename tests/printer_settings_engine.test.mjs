@@ -115,5 +115,9 @@ test('A4 selection, post-save auto print and durable save are wired without brow
   const a4Start = html.indexOf('function printLegalA4Invoice');
   const a4End = html.indexOf('function openInvoicePreview', a4Start);
   const a4 = html.slice(a4Start, a4End);
-  for (const key of ['showCustomerAddressPhone', 'showCustomerPreviousDebt', 'showExpiryInA4', 'showProductCodeInA4', 'showProductDescription', 'showProductImage', 'showTaxQr']) assert.match(a4, new RegExp('a4Display\\.' + key));
+  for (const key of ['showCustomerAddressPhone', 'showCustomerPreviousDebt', 'showTaxQr']) assert.match(a4, new RegExp('a4Display\\.' + key));
+  assert.match(a4, /a4Display\.items\.some\(item => item\.productCode\)/);
+  assert.match(a4, /a4Display\.items\.some\(item => item\.expiry\)/);
+  assert.match(a4, /if \(item\.description\)/);
+  assert.match(a4, /if \(item\.image\)/);
 });
