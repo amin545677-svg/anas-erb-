@@ -6664,8 +6664,10 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             });
             if (a4Display.showCustomerAddressPhone === false && typeof a4Area.querySelectorAll === 'function') a4Area.querySelectorAll('div').forEach(el => { const text = String(el.textContent || '').trim(); if (/^(العنوان:|الهاتف:)/.test(text)) el.remove(); });
             if (a4Display.showCustomerPreviousDebt === true) { const panel = typeof a4Area.querySelector === 'function' ? a4Area.querySelector('div[style*="font-size:13px"][style*="line-height:1.9"]') : null; if (panel) { const debt = document.createElement('div'); debt.textContent = 'الدين السابق: ' + a4Display.previousDebt + ' د.ج'; debt.style.cssText = 'display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;padding:2px 0;'; panel.prepend(debt); } }
-            const a4Footer = document.createElement('div'); a4Footer.textContent = a4Display.a4FooterText; a4Footer.style.cssText = 'text-align:center;margin-top:' + Math.max(0, Math.min(200, Number.isFinite(Number(a4Display.footerTopOffset)) ? Number(a4Display.footerTopOffset) : 10)) + 'px;font-size:12px;'; a4Area.appendChild(a4Footer);
-            if (a4Display.showTaxQr) { const taxQr = document.createElement('div'); taxQr.textContent = 'QR الضريبة: ' + a4Display.taxQr; taxQr.style.cssText = 'text-align:center;margin-top:8px;'; a4Area.appendChild(taxQr); }
+            if (typeof document.createElement === 'function' && typeof a4Area.appendChild === 'function') {
+                const a4Footer = document.createElement('div'); a4Footer.textContent = a4Display.a4FooterText; a4Footer.style.cssText = 'text-align:center;margin-top:' + Math.max(0, Math.min(200, Number.isFinite(Number(a4Display.footerTopOffset)) ? Number(a4Display.footerTopOffset) : 10)) + 'px;font-size:12px;'; a4Area.appendChild(a4Footer);
+                if (a4Display.showTaxQr) { const taxQr = document.createElement('div'); taxQr.textContent = 'QR الضريبة: ' + a4Display.taxQr; taxQr.style.cssText = 'text-align:center;margin-top:8px;'; a4Area.appendChild(taxQr); }
+            }
             if (previewOnly) {
                 openInvoicePreview('معاينة فاتورة المبيعات', a4Area.innerHTML, () => printLegalA4Invoice(inv, false));
                 return;
