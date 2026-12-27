@@ -54,7 +54,7 @@ test('copies change payload size and invoice display flags change document conte
   const one = engine.canvasToEscPos(canvas, { copies: 1 });
   const two = engine.canvasToEscPos(canvas, { copies: 2 });
   assert.ok(two.payload.length > one.payload.length);
-  const base = engine.buildInvoiceReceipt({ invoiceTotalMinor: 100, paidMinor: 0, oldDebtMinor: 20, customerName: 'Client', customerAddress: 'Street', customerPhone: '0550000000', items: [{ name: 'Tea', description: 'Green tea', quantity: 1, unitPriceMinor: 100, totalMinor: 100 }] });
+  const base = engine.buildInvoiceReceipt({ invoiceTotalMinor: 100, paidMinor: 0, oldDebtMinor: 20, displaySettings: { showCustomerPreviousDebt: true }, customerName: 'Client', customerAddress: 'Street', customerPhone: '0550000000', items: [{ name: 'Tea', description: 'Green tea', quantity: 1, unitPriceMinor: 100, totalMinor: 100 }] });
   const hidden = engine.buildInvoiceReceipt({ invoiceTotalMinor: 100, paidMinor: 0, oldDebtMinor: 20, customerName: 'Client', customerAddress: 'Street', customerPhone: '0550000000', items: [{ name: 'Tea', description: 'Green tea', quantity: 1, unitPriceMinor: 100, totalMinor: 100 }], displaySettings: { showCustomerAddressPhone: false, showCustomerPreviousDebt: false, showProductDescription: false, printProductNameSeparateRow: true } });
   assert.ok(base.fields.some(row => row[0] === 'العنوان'));
   assert.ok(!hidden.fields.some(row => row[0] === 'العنوان'));
