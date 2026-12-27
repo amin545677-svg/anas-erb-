@@ -27,8 +27,8 @@ test("live printer settings layout fits 360px and 412px Android viewports", asyn
       await page.setContent(fixture);
       await page.evaluate(() => {
         window.AppData = { storeConfig: {} };
-        let alertCount = 0;
-        window.alert = () => { alertCount++; };
+        window.__testAlertCount = 0;
+        window.alert = () => { window.__testAlertCount++; };
         window.saveDB = () => true;
         let settings = { paper: "58mm", transport: "auto", fontSizePx: 20, rightMarginPx: 0, cutPaperMode: 0, openDrawerMode: 0, autoPrintAfterSave: false };
         window.ANASArabicEscPos = {
