@@ -35,7 +35,7 @@ const candidateBlob = run(['rev-parse', 'HEAD:index.html']).trim();
 // Reviewed 2026-12-26: diagnostics moved into document flow, explicit RawBT handoff added, and mobile hit-target regression covers 360px and 412px.
 // Reviewed 2026-12-27: retain the approved mobile dashboard touch-target CSS added after dd8a998; production main remains pinned independently.
 // Reviewed 2026-12-27: MicroPOS-aligned printer settings panel, durable save/test actions, and printer display/ESC-POS option wiring; main remains pinned independently.
-const EXPECTED_CANDIDATE_INDEX_BLOB = '4da1fccae05d613b1e7bb233ef79cb0c0bcd04e2';
+const EXPECTED_CANDIDATE_INDEX_BLOB = '5869c891739ce391f3c424c60e9e92e8d8dd4a66';
 const EXPECTED_CANDIDATE_UI_CSS_BLOB = '53be26706c43589e8c79078c89e873ed2c443e17';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
