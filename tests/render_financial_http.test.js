@@ -32,10 +32,7 @@ function request(base, path, options = {}) {
 }
 
 const baseOptions = () => ({
-  handlers: {
-    executeReverseLedger: async req => ({ uid: req.auth.uid, accepted: true }),
-    postSaleInvoice: async req => ({ uid: req.auth.uid, appId: req.app.appId, operationId: req.data.operationId })
-  },
+  handlers: { executeReverseLedger: async req => ({ uid: req.auth.uid, accepted: true }) },
   verifyIdToken: async token => token === 'valid-id' ? { uid: 'user-1' } : Promise.reject(Object.assign(new Error('bad token'), { code: 'unauthenticated' })),
   verifyAppCheck: async token => token === 'valid-app' ? { appId: 'app-1' } : Promise.reject(Object.assign(new Error('bad app check'), { code: 'permission-denied' })),
   expectedAppId: 'app-1',
@@ -75,18 +72,6 @@ test('financial endpoint verifies both ID token and App Check before dispatch', 
   });
 });
 
-test('Render staging exposes the server-authoritative sale invoice route behind Firebase Auth and App Check', async () => {
-  await withServer(baseOptions(), async base => {
-    const response = await request(base, '/v1/financial/postSaleInvoice', {
-      method: 'POST',
-      headers: { authorization: 'Bearer valid-id', 'x-firebase-appcheck': 'valid-app', 'content-type': 'application/json' },
-      body: JSON.stringify({ operationId: 'SALE-OP-00000001' })
-    });
-    assert.equal(response.status, 200);
-    assert.deepEqual(response.body.result, { uid: 'user-1', appId: 'app-1', operationId: 'SALE-OP-00000001' });
-  });
-});
-
 test('App Check token must belong to the configured Firebase app', async () => {
   const options = baseOptions();
   options.verifyAppCheck = async () => ({ appId: 'different-app' });
@@ -118,5 +103,6 @@ test('unlisted browser origins are rejected', async () => {
 test('service refuses wildcard or missing origin allowlists', () => {
   const handlers = {};
   assert.throws(() => createRenderServer({ handlers, verifyIdToken() {}, verifyAppCheck() {}, expectedAppId: 'app-1', allowedOrigins: ['*'] }));
+  assert.throws(() => createRenderServer({ handlers, verifyIdToken() {}, verifyAppCheck() {}, expectedAppId: 'app-1', allowedOrigins: [] }));
   assert.throws(() => createRenderServer({ handlers, verifyIdToken() {}, verifyAppCheck() {}, allowedOrigins: ['https://staging.example.test'] }));
 });

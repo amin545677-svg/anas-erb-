@@ -8,8 +8,7 @@ const ROUTES = Object.freeze({
   executeSettlementAllocation: 'executeSettlementAllocation',
   createTrustedReverseLedgerBackup: 'createTrustedReverseLedgerBackup',
   restoreTrustedReverseLedgerBackup: 'restoreTrustedReverseLedgerBackup',
-  postCapitalLedgerOperation: 'postCapitalLedgerOperation',
-  postSaleInvoice: 'postSaleInvoice'
+  postCapitalLedgerOperation: 'postCapitalLedgerOperation'
 });
 const SAFE_CODES = new Set([
   'unauthenticated', 'permission-denied', 'invalid-argument',
@@ -109,7 +108,7 @@ function createRenderServer({
     }
 
     const authHeader = req.headers.authorization || '';
-    const bearer = /^Bearer\\s+(.+)$/i.exec(authHeader);
+    const bearer = /^Bearer\s+(.+)$/i.exec(authHeader);
     const appCheckToken = req.headers['x-firebase-appcheck'];
     if (!bearer || !appCheckToken || typeof appCheckToken !== 'string') {
       return json(res, 401, { ok: false, error: 'authentication_required' }, cors);
