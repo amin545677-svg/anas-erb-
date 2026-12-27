@@ -171,14 +171,17 @@ test('Hasib product picker preserves a configured zero price and rejects invalid
 });
 
 
-test('printer settings use the dedicated Micro POS-style page and preserve legacy settings contract', () => {
+test('printer is a Micro POS-style disclosure inside Settings and preserves legacy settings contract', () => {
   const page = readFileSync('warehouse-transfer-audit.js', 'utf8');
   const engine = readFileSync('printing/arabic-escpos-engine.js', 'utf8');
-  assert.ok(page.includes("view.id='view-printer'"));
-  assert.ok(page.includes("data-erp-module','printer'"));
+  assert.ok(page.includes("document.getElementById('view-settings')"));
+  assert.ok(page.includes("settingsHeader.insertAdjacentElement('afterend',panel)"));
+  assert.ok(page.includes('<details id="anasThermalDetails"><summary class="pt-disclosure"'));
+  assert.ok(page.includes('اضغط لعرض جميع معلومات وإعدادات الطباعة'));
+  assert.doesNotMatch(page, /view-printer|anas-dashboard-printer-entry|dashboardActions\.appendChild\(entry\)/);
   assert.ok(page.includes('إعدادات الطابعة'));
   for (const id of ['anasThermalPaper','anasThermalTransport','anasThermalAndroidPrinter','anasThermalGateway','anasThermalService','anasThermalCharacteristic','anasThermalFont','anasThermalMargin','anasThermalCut','anasThermalDrawer','anasThermalAuto','anasThermalFooter','anasThermalPreview','anasThermalSave','anasThermalTest','anasThermalRetry']) {
-    assert.ok(page.includes(id), 'dedicated printer page must include ' + id);
+    assert.ok(page.includes(id), 'settings printer disclosure must include ' + id);
   }
   for (const id of ['cfgPrinterWidth','cfgPrinterTransport','cfgPrinterGatewayUrl','cfgPrinterBleServiceUuid','cfgPrinterBleCharacteristicUuid','cfgPrinterBleChunkSize','cfgPrinterRightMarginPx','cfgPrinterFontSizePx','cfgPrinterCutPaperMode','cfgPrinterOpenDrawerMode','cfgPrinterAutoPrintAfterSave','cfgReceiptFooter']) {
     assert.ok(page.includes(id), 'legacy settings must be synchronized: ' + id);

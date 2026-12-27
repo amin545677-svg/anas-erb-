@@ -55,25 +55,24 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
     await page.route('https://**/*', route => route.abort());
     await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.body && !document.body.inert && typeof window.openView === 'function', { timeout: 20000 });
-    await page.locator('#view-dashboard [data-erp-module="printer"]').waitFor({ state: 'attached', timeout: 10000 });
-
     const initial = await page.evaluate(() => ({
       theme: document.documentElement.getAttribute('data-anas-theme'),
       modules: document.querySelectorAll('#view-dashboard .dashboard-grid-8 .grid-card-item').length,
-      printerShortcut: !!document.querySelector('#view-dashboard .anas-dashboard-printer-entry[data-erp-module="printer"]'),
-      printerInsidePrimaryGrid: !!document.querySelector('#view-dashboard .dashboard-grid-8 [data-erp-module="printer"]'),
+      printerShortcut: !!document.querySelector('#view-dashboard [data-erp-module="printer"]'),
       overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
     }));
     assert.equal(initial.theme, 'light');
     assert.equal(initial.modules, 8, 'dashboard must preserve its eight primary operational modules');
-    assert.equal(initial.printerShortcut, true, 'printer must remain available as a separate dashboard action');
-    assert.equal(initial.printerInsidePrimaryGrid, false, 'printer shortcut must not alter the eight-module primary grid');
+    assert.equal(initial.printerShortcut, false, 'printer must not appear on the dashboard');
     assert.equal(initial.overflow, false, 'dashboard must not overflow at 390px');
-    await page.locator('#view-dashboard .anas-dashboard-printer-entry').click();
-    await page.locator('#view-printer').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#view-printer').evaluate(el => el.classList.contains('active')), true,
-      'separate printer shortcut must open its dedicated screen');
-    await page.evaluate(() => window.openView('dashboard'));
+    await page.evaluate(() => window.openView('settings'));
+    await page.locator('#view-settings #anasThermalPrinterPanel').waitFor({ state: 'attached', timeout: 10000 });
+    await page.locator('#view-settings #anasThermalDetails summary').click();
+    await page.locator('#view-settings #anasThermalDetails[open]').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('#view-settings #anasThermalPrinterPanel').isVisible(), true,
+      'printer disclosure must be available inside Settings');
+    assert.equal(await page.locator('#view-settings #anasThermalPaper').isVisible(), true,
+      'printer details must expand inside Settings');
 
     const moduleRoutes = ['pos','inventory','cash','purchases','suppliers','customers','reports','expenses'];
     for (const width of [320, 360, 390]) {
