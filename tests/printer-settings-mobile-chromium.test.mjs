@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 
@@ -13,6 +13,8 @@ const installer = "(function(){\n" + source.slice(installerStart, installerEnd) 
 
 test("live printer settings layout fits 360px and 412px Android viewports", async () => {
   const browser = await chromium.launch({ headless: true });
+  const artifactDir = resolve("artifacts/printer-settings");
+  await mkdir(artifactDir, { recursive: true });
   try {
     for (const width of [360, 412]) {
       const page = await browser.newPage({ viewport: { width, height: 860 }, deviceScaleFactor: 1 });
@@ -87,8 +89,10 @@ test("live printer settings layout fits 360px and 412px Android viewports", asyn
       await page.locator("#anasThermalTransport").selectOption("bluetooth");
       const bleVisible = await page.locator("#anasThermalBleFields").evaluate(el => !el.hidden);
       assert.equal(bleVisible, true, "BLE settings must appear when BLE transport is selected");
-      const screenshot = await page.screenshot({ fullPage: true });
-      assert.ok(screenshot.length > 1000, "Chromium screenshot must be captured for viewport " + width);
+      const screenshotPath = resolve(artifactDir, "printer-settings-" + width + ".png");
+      await page.screenshot({ path: screenshotPath, fullPage: true });
+      const screenshot = await stat(screenshotPath);
+      assert.ok(screenshot.size > 1000, "Chromium screenshot artifact must be captured for viewport " + width);
       await page.close();
     }
   } finally {
