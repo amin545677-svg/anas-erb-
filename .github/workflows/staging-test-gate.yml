@@ -133,7 +133,7 @@ jobs:
       - name: Verify P0/P1 closed-loop truck settlement engine
         run: node --test tests/truck-settlement-engine.test.mjs
       - name: Verify Arabic ESC/POS raster templates and GS v 0 packing
-        run: node --test tests/arabic-escpos-engine.test.mjs
+        run: node --test tests/arabic-escpos-engine.test.mjs tests/printer_settings_engine.test.mjs
       - name: Verify truck fleet mutation capture, ordered replay, warehouse stock and 409 quarantine
         run: node --test tests/truck-fleet-sync.test.mjs tests/mutation_capture.test.mjs
       - name: Verify staging hosting bundle embeds the fleet runtime in the offline-cached shell
