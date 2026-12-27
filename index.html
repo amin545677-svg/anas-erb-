@@ -6397,11 +6397,11 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     const toMinor=value=>{const cents=anasToCents(value??0);if(!Number.isSafeInteger(cents))throw new Error('مبلغ الفاتورة غير صالح للطباعة الحرارية.');return BigInt(cents);};
                     const store=AppData.storeConfig||{};
                     const doc=thermal.buildInvoiceReceipt({businessName:store.name||'ANAS ERP',invoiceNumber:inv.id,date:inv.date,customerName:inv.customer,
-                        oldDebtMinor:toMinor(inv.oldDebt??0),invoiceTotalMinor:toMinor(inv.total),paidMinor:toMinor(inv.paid),
-                        items:(Array.isArray(inv.items)?inv.items:[]).map(item=>({name:item.name,quantity:String(item.qty??0),unitPriceMinor:toMinor(item.price??0),
-                            totalMinor:toMinor(item.total??anasCentsToCurrency(anasLineTotalCents(anasToQtyUnits(item.qty??0),anasToCents(item.price??0))))})),footer:store.footer||'شكراً لثقتكم'});
+                        oldDebtMinor:toMinor(inv.oldDebt??0),invoiceTotalMinor:toMinor(inv.total),paidMinor:toMinor(inv.paid),customerAddress:inv.customerAddress||'',customerPhone:inv.customerPhone||'',
+                        items:(Array.isArray(inv.items)?inv.items:[]).map(item=>({name:item.name,description:item.description||'',quantity:String(item.qty??0),unitPriceMinor:toMinor(item.price??0),
+                            totalMinor:toMinor(item.total??anasCentsToCurrency(anasLineTotalCents(anasToQtyUnits(item.qty??0),anasToCents(item.price??0))))})),footer:store.footer||'شكراً لثقتكم',displaySettings:savedPrinterSettings});
                     const attemptSuffix=Date.now().toString(36)+'-'+(window.__ANAS_PRINT_ATTEMPT_SEQ=(window.__ANAS_PRINT_ATTEMPT_SEQ||0)+1).toString(36);
-                    const printerOptions={paper,transport,networkUrl};
+                    const printerOptions={paper,paperWidthMm:paper,transport,networkUrl,copies:savedPrinterSettings.copies??1,bottomMarginLines:savedPrinterSettings.bottomMarginLines??0,fontSizePx:savedPrinterSettings.fontSizePx??20,rightMarginPx:savedPrinterSettings.rightMarginPx??0,cutPaperMode:savedPrinterSettings.cutPaperMode??0,openDrawerMode:savedPrinterSettings.openDrawerMode??0};
                     if(configuredStore.printerBleServiceUuid)printerOptions.serviceUuid=String(configuredStore.printerBleServiceUuid).trim();
                     if(configuredStore.printerBleCharacteristicUuid)printerOptions.characteristicUuid=String(configuredStore.printerBleCharacteristicUuid).trim();
                     const bleChunkSize=Number(configuredStore.printerBleChunkSize);
