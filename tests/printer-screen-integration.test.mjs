@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import fs from "node:fs";
 
 const sourcePath = fileURLToPath(new URL("../warehouse-transfer-audit.js", import.meta.url));
-const fs = (await import("node:fs"));\nconst source = fs.readFileSync(sourcePath, "utf8");\nconst engine = fs.readFileSync(fileURLToPath(new URL("../printing/arabic-escpos-engine.js", import.meta.url)), "utf8");
+const source = fs.readFileSync(sourcePath, "utf8");
+const engine = fs.readFileSync(fileURLToPath(new URL("../printing/arabic-escpos-engine.js", import.meta.url)), "utf8");
 
 test("printer integration script has valid JavaScript syntax", () => {
   const result = spawnSync(process.execPath, ["--check", sourcePath], { encoding: "utf8" });
