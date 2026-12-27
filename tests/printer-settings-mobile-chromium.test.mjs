@@ -78,10 +78,11 @@ test("live printer settings layout fits 360px and 412px Android viewports", asyn
         assert.ok(field.controlLeft >= 0 && field.controlRight <= width, "field must stay inside viewport");
       }
       await page.locator("#anasThermalSave").click();
-      const savedState = await page.evaluate(() => ({ toast: document.getElementById("anasThermalToast").textContent, margin: window.ANASArabicEscPos.getSettings().rightMarginPx, appMargin: window.AppData.storeConfig.rightMarginPx }));
+      const savedState = await page.evaluate(() => ({ toast: document.getElementById("anasThermalToast").textContent, margin: window.ANASArabicEscPos.getSettings().rightMarginPx, appMargin: window.AppData.storeConfig.rightMarginPx, alertCount: window.__testAlertCount }));
       assert.equal(savedState.toast, "تم حفظ إعدادات الطابعة بنجاح");
       assert.equal(savedState.margin, 0);
-      assert.equal(savedState.appMargin, 0);\n      assert.equal(savedState.alertCount, 0, "printer save must not invoke browser alert()");
+      assert.equal(savedState.appMargin, 0);
+      assert.equal(savedState.alertCount, 0, "printer save must not invoke browser alert()");
       await page.locator("#anasThermalTransport").selectOption("bluetooth");
       const bleVisible = await page.locator("#anasThermalBleFields").evaluate(el => !el.hidden);
       assert.equal(bleVisible, true, "BLE settings must appear when BLE transport is selected");
