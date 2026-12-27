@@ -44,7 +44,7 @@ test("the five receipt controls are persisted through the ESC/POS engine and app
     assert.match(engine, new RegExp(field));
   }
   assert.match(installer, /engine\.saveSettings\(s\)/);
-  assert.match(installer, /window\.saveDB\(\)/);
+  assert.match(installer, /window\.saveDBDurably\(\)/);
   assert.match(installer, /printerCopies:s\.copies/);
   assert.match(installer, /printer:s/);
   assert.match(engine, /function saveSettings\(/);
