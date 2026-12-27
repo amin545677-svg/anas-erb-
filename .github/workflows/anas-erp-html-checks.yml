@@ -6,6 +6,7 @@ on:
       - "index.html"
       - "warehouse-transfer-audit.js"
       - "tests/printer-screen-integration.test.mjs"
+      - "tests/micro_pos_engine.test.mjs"
       - "anas-live-status.js"
       - "expense-ledger-runtime.js"
       - "cashbox-readonly-ledger.js"
