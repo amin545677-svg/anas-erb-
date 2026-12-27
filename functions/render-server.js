@@ -79,7 +79,7 @@ function hasGoogleOidcCredentials(env = process.env, fsApi = fs) {
     const config = JSON.parse(fsApi.readFileSync(credentialsPath, 'utf8'));
     return config && config.type === 'external_account' &&
       typeof config.audience === 'string' &&
-      config.audience.includes(provider.replace(/^https:\\/\\/iam\\.googleapis\\.com\\//, ''));
+      config.audience.includes(provider.replace(/^https:\/\/iam\.googleapis\.com\//, ''));
   } catch (_) {
     return false;
   }

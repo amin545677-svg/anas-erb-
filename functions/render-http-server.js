@@ -102,7 +102,7 @@ function createRenderServer({
       return json(res, 405, { ok: false, error: 'method_not_allowed' }, cors);
     }
 
-    const match = /^\\/v1\\/financial\\/([A-Za-z][A-Za-z0-9]+)$/.exec(url.pathname);
+    const match = /^\/v1\/financial\/([A-Za-z][A-Za-z0-9]+)$/.exec(url.pathname);
     const handlerName = match && ROUTES[match[1]];
     if (!handlerName || typeof handlers[handlerName] !== 'function') {
       return json(res, 404, { ok: false, error: 'route_not_found' }, cors);
