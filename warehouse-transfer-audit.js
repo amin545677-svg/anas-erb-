@@ -168,13 +168,14 @@ if (typeof window !== 'undefined') {
       function current(){return{...engine.getSettings(),paper:selectedPaper,transport:$('anasThermalTransport').value,allowRawBTFallback:$('anasThermalRawbtFallback').checked,networkUrl:$('anasThermalGateway').value.trim(),serviceUuid:$('anasThermalService').value.trim(),characteristicUuid:$('anasThermalCharacteristic').value.trim(),chunkSize:Number($('anasThermalChunk').value),fontSizePx:Number($('anasThermalFont').value),rightMarginPx:Number($('anasThermalMargin').value),cutPaperMode:Number($('anasThermalCut').value),openDrawerMode:Number($('anasThermalDrawer').value),autoPrintAfterSave:$('anasThermalAuto').checked,footer:$('anasThermalFooter').value,copies:Number($('anasThermalCopies').value)};}
       function showToast(message,error){var toast=$('anasThermalToast');toast.textContent=message;toast.hidden=false;toast.style.border=error?'1px solid #dc2626':'1px solid #16a34a';if(window.__anasPrinterToastTimer)clearTimeout(window.__anasPrinterToastTimer);window.__anasPrinterToastTimer=setTimeout(function(){toast.hidden=true;},3200);}
       function syncLegacy(s){var mapping={cfgPrinterWidth:s.paper,cfgPrinterTransport:s.transport,cfgPrinterGatewayUrl:s.networkUrl,cfgPrinterBleServiceUuid:s.serviceUuid,cfgPrinterBleCharacteristicUuid:s.characteristicUuid,cfgPrinterBleChunkSize:s.chunkSize,cfgPrinterRightMarginPx:s.rightMarginPx,cfgPrinterFontSizePx:s.fontSizePx,cfgPrinterCutPaperMode:s.cutPaperMode,cfgPrinterOpenDrawerMode:s.openDrawerMode,cfgPrinterAutoPrintAfterSave:s.autoPrintAfterSave,cfgReceiptFooter:s.footer};Object.keys(mapping).forEach(function(id){var node=document.getElementById(id);if(node){if(node.type==='checkbox')node.checked=!!mapping[id];else node.value=String(mapping[id]??'');}});}
-      function save(){
+      async function save(){
         var s=current(),app=window.AppData,previousConfig=app&&app.storeConfig?{...app.storeConfig}:undefined,previousEngine=engine.getSettings();
-        if(!app||typeof window.saveDB!=='function')throw Error('خدمة حفظ بيانات ANAS ERP غير متاحة');
+        if(!app||typeof window.saveDBDurably!=='function')throw Error('خدمة الحفظ الدائم في ANAS ERP غير متاحة');
         engine.saveSettings(s);
         app.storeConfig={...(app.storeConfig||{}),printerWidth:s.paper,printerTransport:s.transport,printerGatewayUrl:s.networkUrl,printerBleServiceUuid:s.serviceUuid,printerBleCharacteristicUuid:s.characteristicUuid,printerBleChunkSize:s.chunkSize,printerCopies:s.copies,rightMarginPx:s.rightMarginPx,fontSizePx:s.fontSizePx,cutPaperMode:s.cutPaperMode,openDrawerMode:s.openDrawerMode,autoPrintAfterSave:s.autoPrintAfterSave,footer:s.footer};
         syncLegacy(s);
-        var originalAlert=window.alert,blockedAlertMessage='',databaseSaved=false;try{window.alert=function(message){blockedAlertMessage=String(message||'');};databaseSaved=window.saveDB()===true;}finally{window.alert=originalAlert;}if(!databaseSaved){if(previousConfig===undefined)delete app.storeConfig;else app.storeConfig=previousConfig;engine.saveSettings(previousEngine);throw Error(blockedAlertMessage||'لم يؤكد النظام حفظ إعدادات الطابعة في التخزين الدائم');}
+        try{if(await window.saveDBDurably()!==true)throw Error('لم يؤكد النظام الحفظ الدائم لإعدادات الطابعة');}
+        catch(error){if(previousConfig===undefined)delete app.storeConfig;else app.storeConfig=previousConfig;engine.saveSettings(previousEngine);throw error;}
         saved={...s};showToast('تم حفظ إعدادات الطابعة بنجاح',false);return s;
       }
       function refreshPrinters(){
@@ -184,11 +185,11 @@ if (typeof window !== 'undefined') {
       $('anasThermalRefreshPrinters').addEventListener('click',refreshPrinters);
       $('anasThermalSelectPrinter').addEventListener('click',function(){try{var address=$('anasThermalAndroidPrinter').value;if(!address)throw Error('اختر طابعة مقترنة أولاً');if(!bridge||typeof bridge.setDefaultPrinter!=='function')throw Error('اعتماد الطابعة يتطلب تطبيق ANAS ERP على Android');if(bridge.setDefaultPrinter(address)!==true)throw Error(typeof bridge.getLastPrintError==='function'?bridge.getLastPrintError():'تعذر اعتماد الطابعة. تحقق من إذن Bluetooth.');var opt=$('anasThermalAndroidPrinter').options[$('anasThermalAndroidPrinter').selectedIndex];engine.saveSettings({...current(),androidPrinterAddress:address,androidPrinterName:opt?opt.textContent:address,transport:'android'});$('anasThermalTransport').value='android';status.textContent='تم اعتماد الطابعة: '+(opt?opt.textContent:address);updateAdvancedVisibility();}catch(e){status.textContent='تعذر اعتماد الطابعة: '+String(e.message||e);}});
       function testDoc(){return engine.buildInvoiceReceipt({businessName:'ANAS ERP',invoiceNumber:'TEST-PRINTER',date:new Date().toLocaleString('ar-DZ'),customerName:'اختبار الطابعة',oldDebtMinor:0n,invoiceTotalMinor:0n,paidMinor:0n,footer:$('anasThermalFooter').value||'اختبار الطابعة'});}
-      $('anasThermalSave').addEventListener('click',function(){try{save();}catch(e){showToast('تعذر حفظ إعدادات الطابعة: '+String(e.message||e),true);}});
+      $('anasThermalSave').addEventListener('click',function(){try{await save();}catch(e){showToast('تعذر حفظ إعدادات الطابعة: '+String(e.message||e),true);}});
       $('anasThermalTest').addEventListener('click',async function(){
         var button=$('anasThermalTest');button.disabled=true;
         try{
-          var s=save();status.textContent='جارٍ إرسال وصل الاختبار…';
+          var s=await save();status.textContent='جارٍ إرسال وصل الاختبار…';
           var result=await engine.printDocument(testDoc(),{printer:s,idempotencyKey:'ANAS-PRINTER-TEST-'+Date.now()});
           lastQueuedId=result.queuedId||null;
           $('anasThermalDiagnostic').textContent='Chunks: '+String(result.chunks??0)+' — Bytes: '+String(result.bytesSent??result.bytes??0)+' — Transport: '+String(result.transport||s.transport);
