@@ -191,6 +191,11 @@ async function discoverUsbPrinter(settings={}){
 function buildTestPrint(paper="58mm",date=new Date().toISOString().slice(0,10)){if(!WIDTHS[paper])throw Error("INVALID_PAPER_SIZE");return{template:"test-print",business:"ANAS ERP",title:"اختبار الطباعة",fields:[["التاريخ",latinDigits(date)],["الأرقام","1234567890"],["عرض الورق",paper]]};}
 const api=Object.freeze({PAPER_WIDTHS:WIDTHS,buildTestPrint,isPhysicalPrinterConnected,discoverBluetoothPrinter,discoverUsbPrinter,formatMinor:money,buildInvoiceReceipt:invoice,buildPaymentReceipt:payment,buildLoadManifest:manifest,buildTripSettlement:settlement,buildCustomerStatementReceipt:statement,renderReceiptCanvas:render,encodeMonoBitmap:mono,buildGSv0:gsv0,canvasToEscPos:raster,createPrintQueue:createQueue,sendViaBluetooth:bluetooth,sendViaUSB:usb,sendViaNetwork:network,sendViaAndroid:android,sendViaRawBT:rawbt,confirmPrinted,sendPreferred,printDocument,printerErrorMessage,shareImage,saveSettings,getSettings});
 root.ANASArabicEscPos=api;
+if(root.document&&!root.__ANAS_PRINTER_STUDIO_LOADER__){
+ root.__ANAS_PRINTER_STUDIO_LOADER__=true;
+ const load=()=>{if(root.document.getElementById("anas-printer-studio-module"))return;const s=root.document.createElement("script");s.id="anas-printer-studio-module";s.src=new URL("./printing/printer-studio-ui.js",root.document.baseURI).href;s.defer=true;s.onerror=()=>console.error("ANAS printer studio module failed to load");(root.document.head||root.document.documentElement).appendChild(s);};
+ if(root.document.readyState==="loading")root.document.addEventListener("DOMContentLoaded",load,{once:true});else load();
+}
 if(typeof root.printLastConfirmedInvoice==="function"&&!root.__ANAS_THERMAL_PRINT_ROUTER_INSTALLED){
  const originalPrintLastConfirmedInvoice=root.printLastConfirmedInvoice;
  root.printLastConfirmedInvoice=function(type){

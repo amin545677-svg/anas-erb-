@@ -2800,106 +2800,45 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <button class="pill-select-btn" style="margin-top:4px; width:100%;" onclick="detectStoreGPS()">📍 التقاط الموقع الجغرافي الحالي تلقائياً</button>
                 </div>
 
-                <style>
-                  #anasPrinterStudio{--aps-ink:var(--mp-navy,#172554);--aps-muted:var(--mp-text-muted,#64748b);--aps-line:var(--mp-border,#dbe3ef);--aps-surface:var(--mp-card,#fff);color:var(--text-main,var(--aps-ink));}
-                  #anasPrinterStudio .aps-card{background:var(--aps-surface);border:1px solid var(--aps-line);border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 3px 12px rgba(15,23,42,.045);}
-                  #anasPrinterStudio .aps-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
-                  #anasPrinterStudio .aps-title{font-weight:900;font-size:17px;color:var(--aps-ink)}
-                  #anasPrinterStudio .aps-muted{font-size:12px;line-height:1.7;color:var(--aps-muted)}
-                  #anasPrinterStudio .aps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-                  #anasPrinterStudio .aps-choice{border:1.5px solid var(--aps-line);border-radius:13px;background:var(--aps-surface);color:var(--aps-ink);padding:12px 8px;text-align:center;font-weight:800;min-height:66px;cursor:pointer}
-                  #anasPrinterStudio .aps-choice[aria-pressed="true"]{border-color:#2563eb;background:rgba(37,99,235,.09);box-shadow:inset 0 0 0 1px #2563eb}
-                  #anasPrinterStudio .aps-choice small{display:block;font-size:11px;font-weight:600;color:var(--aps-muted);margin-top:4px}
-                  #anasPrinterStudio .aps-field{display:block;width:100%;min-width:0;box-sizing:border-box;margin-top:6px;border:1.5px solid var(--aps-line);border-radius:11px;background:var(--input-bg,var(--aps-surface));color:var(--text-main,var(--aps-ink));padding:12px;font-size:15px}
-                  #anasPrinterStudio .aps-label{display:block;font-size:13px;font-weight:800;color:var(--aps-ink);margin:10px 0 4px}
-                  #anasPrinterStudio .aps-row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-                  #anasPrinterStudio .aps-status{display:flex;align-items:center;gap:8px;border-radius:11px;padding:10px;background:var(--mp-bg,#f1f5f9);font-size:12px;line-height:1.6}
-                  #anasPrinterStudio .aps-dot{width:9px;height:9px;border-radius:50%;background:#94a3b8;flex:none}
-                  #anasPrinterStudio .aps-preview{background:#fff;color:#111827;border:1px dashed #94a3b8;border-radius:10px;padding:14px 12px;max-width:320px;margin:10px auto;font-family:Tahoma,Arial,sans-serif;box-shadow:0 2px 8px #0f172a12}
-                  #anasPrinterStudio .aps-preview hr{border:0;border-top:1px dashed #9ca3af;margin:9px 0}
-                  #anasPrinterStudio .aps-preview-line{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:7px 0}
-                  #anasPrinterStudio .aps-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-                  #anasPrinterStudio .aps-action{border:0;border-radius:12px;padding:13px 10px;font-weight:900;font-size:14px;cursor:pointer}
-                  #anasPrinterStudio .aps-primary{background:#2563eb;color:#fff}
-                  #anasPrinterStudio .aps-secondary{background:var(--mp-bg,#e2e8f0);color:var(--aps-ink)}
-                  #anasPrinterStudio details>summary{font-weight:900;cursor:pointer;padding:7px 0;color:var(--aps-ink)}
-                  #anasPrinterStudio .aps-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--aps-line);font-size:13px;font-weight:700}
-                  #anasPrinterStudio .aps-switch input{width:21px;height:21px;accent-color:#2563eb}
-                  @media(max-width:380px){#anasPrinterStudio .aps-card{padding:11px}#anasPrinterStudio .aps-title{font-size:15px}}
-                </style>
-                <section id="anasPrinterStudio" dir="rtl" aria-label="لوحة إعدادات الطابعة">
-                  <div class="aps-card">
-                    <div class="aps-head"><div><div class="aps-title">🖨️ مركز الطباعة</div><div class="aps-muted">إعداد موحد للفواتير والإيصالات ونقاط البيع</div></div><span style="font-size:11px;font-weight:900;color:#2563eb">MICRO POS STYLE</span></div>
-                    <div class="aps-status" id="anasPrinterCapabilityStatus" role="status"><span class="aps-dot"></span><span>اختر مقاس الورق وطريقة الاتصال ثم احفظ الإعدادات.</span></div>
-                  </div>
-                  <div class="aps-card">
-                    <div class="aps-head"><div><div class="aps-title">1. مقاس الورق</div><div class="aps-muted">اختر عرض رول الطابعة الحرارية</div></div></div>
-                    <div class="aps-grid">
-                      <button type="button" class="aps-choice" data-printer-paper="58mm" aria-pressed="true" onclick="anasSetPrinterPaper('58mm')">58 mm<small>384 نقطة • رول صغير</small></button>
-                      <button type="button" class="aps-choice" data-printer-paper="80mm" aria-pressed="false" onclick="anasSetPrinterPaper('80mm')">80 mm<small>576 نقطة • رول عريض</small></button>
-                    </div>
-                    <select id="cfgPrinterWidth" class="aps-field" aria-label="مقاس الورق" style="display:none"><option value="58mm">58 ملم</option><option value="80mm">80 ملم</option></select>
-                  </div>
-                  <div class="aps-card">
-                    <div class="aps-head"><div><div class="aps-title">2. الاتصال بالطابعة</div><div class="aps-muted">اختر وسيلة الاتصال المناسبة لجهازك</div></div></div>
-                    <label class="aps-label" for="cfgPrinterTransport">طريقة الاتصال</label>
-                    <select id="cfgPrinterTransport" class="aps-field" onchange="anasRefreshPrinterPreview()">
-                      <option value="auto">تلقائي — اكتشاف المتاح</option>
-                      <option value="android">Android Print Bridge</option>
-                      <option value="bluetooth">Bluetooth LE (BLE)</option>
-                      <option value="rawbt">RawBT — Bluetooth Classic</option>
-                      <option value="usb">USB — WebUSB</option>
-                      <option value="network">بوابة الشبكة HTTP/HTTPS</option>
-                      <option value="system">طباعة النظام</option>
+                <div class="field-group">
+                    <label>مقاس الورق الحراري:</label>
+                    <select id="cfgPrinterWidth" class="field-input">
+                        <option value="58mm">58 ملم</option>
+                        <option value="80mm">80 ملم</option>
                     </select>
-                    <label class="aps-label" for="cfgPrinterGatewayUrl">رابط بوابة الطباعة (للشبكة فقط)</label>
-                    <input type="url" id="cfgPrinterGatewayUrl" class="aps-field" dir="ltr" placeholder="https://print-gateway.local/print">
-                    <div class="aps-muted">ملاحظة: طابعات Bluetooth Classic تعمل عادةً عبر RawBT أو جسر Android؛ BLE خيار مختلف.</div>
-                  </div>
-                  <div class="aps-card">
-                    <div class="aps-head"><div><div class="aps-title">3. معاينة الإيصال</div><div class="aps-muted">معاينة شكل الإيصال قبل الإرسال للطابعة</div></div><span style="font-size:11px;color:#64748b" id="anasPrinterPreviewPaper">58 mm</span></div>
-                    <div class="aps-preview" id="anasPrinterPreview">
-                      <div style="text-align:center;font-weight:900;font-size:17px">ANAS ERP</div>
-                      <div style="text-align:center;font-size:13px;margin-top:5px">فاتورة بيع تجريبية</div>
-                      <hr><div class="aps-preview-line"><span>رقم الفاتورة</span><b>TEST-001</b></div>
-                      <div class="aps-preview-line"><span>المنتج</span><b>منتج تجريبي × 2</b></div>
-                      <hr><div class="aps-preview-line"><b>المجموع</b><b>1,000.00 دج</b></div>
-                      <div style="text-align:center;font-size:11px;margin-top:10px">شكراً لثقتكم</div>
+                    <label style="margin-top:10px;">طريقة الاتصال بالطابعة:</label>
+                    <select id="cfgPrinterTransport" class="field-input">
+                        <option value="auto">تلقائي — اكتشاف الوسائل المتاحة</option>
+                        <option value="system">طباعة النظام — أي طابعة مثبتة على الهاتف أو الحاسوب</option>
+                        <option value="bluetooth">Bluetooth LE (BLE)</option>
+                        <option value="usb">USB (WebUSB)</option>
+                        <option value="android">Android Print Bridge</option>
+                        <option value="network">بوابة طباعة الشبكة (HTTP/HTTPS)</option>
+                        <option value="rawbt">RawBT</option>
+                    </select>
+                    <label style="margin-top:10px;">BLE Service UUID (اختياري للطابعات غير القياسية):</label>
+                    <input type="text" id="cfgPrinterBleServiceUuid" class="field-input" dir="ltr" placeholder="000018f0-0000-1000-8000-00805f9b34fb">
+                    <label style="margin-top:10px;">BLE Write Characteristic UUID (اختياري):</label>
+                    <input type="text" id="cfgPrinterBleCharacteristicUuid" class="field-input" dir="ltr" placeholder="00002af1-0000-1000-8000-00805f9b34fb">
+                    <label style="margin-top:10px;">حجم حزمة BLE (20–180 بايت):</label>
+                    <input type="number" id="cfgPrinterBleChunkSize" class="field-input" min="20" max="180" step="1" value="20">
+                    <div class="field-group" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;">
+                      <label>الهامش الأيمن (px)<input type="number" id="cfgPrinterRightMarginPx" class="field-input" dir="ltr" inputmode="numeric" min="0" max="64" step="1" value="0"></label>
+                      <label>حجم الخط<input type="number" id="cfgPrinterFontSizePx" class="field-input" dir="ltr" inputmode="numeric" min="14" max="32" step="1" value="20"></label>
+                      <label>أمر قص الورق<select id="cfgPrinterCutPaperMode" class="field-input"><option value="0">0 — معطل / بدون قص</option><option value="1">1 — قص جزئي</option><option value="2">2 — قص كامل</option></select></label>
+                      <label>أمر فتح الدرج<select id="cfgPrinterOpenDrawerMode" class="field-input"><option value="0">0 — معطل</option><option value="1">1 — نبضة الدرج 1</option><option value="2">2 — نبضة الدرج 2</option></select></label>
                     </div>
-                    <div class="aps-actions">
-                      <button type="button" class="aps-action aps-secondary" onclick="anasRefreshPrinterPreview()">↻ تحديث المعاينة</button>
-                      <button type="button" class="aps-action aps-primary" onclick="anasTestPrinterNow()">اختبار الطباعة</button>
-                    </div>
-                    <p class="aps-muted" id="anasPrinterTestStatus" role="status" aria-live="polite">اختبار الطباعة يرسل إيصالاً تجريبياً ولا ينشئ فاتورة أو حركة مالية.</p>
-                  </div>
-                  <div class="aps-card">
-                    <div class="aps-head"><div><div class="aps-title">4. تخصيص الإيصال</div><div class="aps-muted">إعدادات العرض والطباعة</div></div></div>
-                    <div class="aps-row">
-                      <label class="aps-label">الهامش الأيمن (px)<input type="number" id="cfgPrinterRightMarginPx" class="aps-field" dir="ltr" min="0" max="64" step="1" value="0"></label>
-                      <label class="aps-label">حجم الخط<input type="number" id="cfgPrinterFontSizePx" class="aps-field" dir="ltr" min="14" max="32" step="1" value="20"></label>
-                    </div>
-                    <label class="aps-label" for="cfgReceiptFooter">تذييل الفاتورة</label>
-                    <input type="text" id="cfgReceiptFooter" class="aps-field" value="شكراً لتعاملكم مع Anas ERP! مرحبا بكم دائماً.">
-                    <label class="aps-switch"><span>طباعة تلقائية بعد حفظ الفاتورة</span><input type="checkbox" id="cfgPrinterAutoPrintAfterSave"></label>
-                  </div>
-                  <div class="aps-card">
-                    <details>
-                      <summary>⚙️ الإعدادات المتقدمة للطابعات</summary>
-                      <div class="aps-muted">لا تغيّر هذه القيم إلا إذا كانت الطابعة تتطلب إعداداً خاصاً.</div>
-                      <label class="aps-label">BLE Service UUID</label><input type="text" id="cfgPrinterBleServiceUuid" class="aps-field" dir="ltr" placeholder="000018f0-0000-1000-8000-00805f9b34fb">
-                      <label class="aps-label">BLE Write Characteristic UUID</label><input type="text" id="cfgPrinterBleCharacteristicUuid" class="aps-field" dir="ltr" placeholder="00002af1-0000-1000-8000-00805f9b34fb">
-                      <label class="aps-label">حجم حزمة BLE (20–180 بايت)</label><input type="number" id="cfgPrinterBleChunkSize" class="aps-field" min="20" max="180" step="1" value="20">
-                      <div class="aps-row">
-                        <label class="aps-label">أمر قص الورق<select id="cfgPrinterCutPaperMode" class="aps-field"><option value="0">معطل</option><option value="1">قص جزئي</option><option value="2">قص كامل</option></select></label>
-                        <label class="aps-label">فتح درج النقود<select id="cfgPrinterOpenDrawerMode" class="aps-field"><option value="0">معطل</option><option value="1">نبضة 1</option><option value="2">نبضة 2</option></select></label>
-                      </div>
-                    </details>
-                  </div>
-                  <div class="aps-actions" style="margin:12px 0">
-                    <button type="button" class="aps-action aps-primary" onclick="anasSavePrinterSettingsOnly()">💾 حفظ إعدادات الطابعة</button>
-                    <button type="button" class="aps-action aps-secondary" onclick="saveAppSettings()">حفظ جميع إعدادات النظام</button>
-                  </div>
-                </section>
+                    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;"><input type="checkbox" id="cfgPrinterAutoPrintAfterSave" style="width:18px;height:18px;"> طباعة الفاتورة مباشرة بعد الحفظ</label>
+                    <small style="display:block;line-height:1.6;color:var(--text-muted,#64748b);">يدعم BLE-GATT مع اكتشاف ملفات الطابعات الشائعة تلقائياً. طابعات Bluetooth Classic SPP تحتاج تطبيق RawBT أو خدمة طباعة Android.</small>
+                    <label style="margin-top:10px;">رابط بوابة الطباعة الشبكية (اختياري):</label>
+                    <input type="url" id="cfgPrinterGatewayUrl" class="field-input" dir="ltr" placeholder="https://print-gateway.local/print">
+                    <small style="display:block;line-height:1.6;color:var(--text-muted,#64748b);">اتصال LAN المباشر عبر TCP لا تسمح به المتصفحات عادةً؛ استخدم بوابة طباعة محلية تدعم POST وCORS أو جسر Android.</small>
+                </div>
+
+                <div class="field-group">
+                    <label>تذييل الفاتورة:</label>
+                    <input type="text" id="cfgReceiptFooter" class="field-input" value="شكراً لتعاملكم مع Anas ERP! مرحبا بكم دائماً.">
+                </div>
 
                 <div class="field-group" style="margin-top:18px;padding:14px;border:2px solid #2563eb;border-radius:12px;background:#eff6ff;">
                     <h3 style="margin:0 0 8px;color:#1d4ed8;">☁️ ربط خادم الذكاء الاصطناعي</h3>
@@ -11646,145 +11585,6 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             document.getElementById('cfgPrinterOpenDrawerMode').value = String(thermalPrintSettings.openDrawerMode ?? sc.openDrawerMode ?? 0);
             document.getElementById('cfgPrinterAutoPrintAfterSave').checked = (thermalPrintSettings.autoPrintAfterSave ?? sc.autoPrintAfterSave) === true;
             document.getElementById('cfgReceiptFooter').value = sc.footer || "";
-            anasSetPrinterPaper(sc.printerWidth || "58mm");
-            anasRefreshPrinterPreview();
-        }
-
-        function anasSetPrinterPaper(paper) {
-            const select = document.getElementById('cfgPrinterWidth');
-            if (!select || !['58mm','80mm'].includes(paper)) return;
-            select.value = paper;
-            document.querySelectorAll('#anasPrinterStudio [data-printer-paper]').forEach(button => {
-                button.setAttribute('aria-pressed', String(button.dataset.printerPaper === paper));
-            });
-            anasRefreshPrinterPreview();
-        }
-
-        function anasReadPrinterFormSettings() {
-            const number = (id, fallback, min, max) => {
-                const value = Number(document.getElementById(id)?.value);
-                if (!Number.isInteger(value) || value < min || value > max) throw new Error('قيمة غير صالحة في إعدادات الطابعة: ' + id);
-                return value;
-            };
-            const paper = document.getElementById('cfgPrinterWidth')?.value || '58mm';
-            if (!['58mm','80mm'].includes(paper)) throw new Error('مقاس الورق غير صالح.');
-            const transport = document.getElementById('cfgPrinterTransport')?.value || 'auto';
-            if (!['auto','system','bluetooth','usb','android','network','rawbt'].includes(transport)) throw new Error('طريقة الاتصال غير صالحة.');
-            const gatewayUrl = String(document.getElementById('cfgPrinterGatewayUrl')?.value || '').trim();
-            if (gatewayUrl) {
-                const parsed = new URL(gatewayUrl);
-                if (!['https:','http:'].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error('رابط بوابة الطباعة غير صالح.');
-            }
-            return {
-                paper, printerWidth: paper, transport, printerTransport: transport,
-                networkUrl: gatewayUrl, printerGatewayUrl: gatewayUrl,
-                serviceUuid: String(document.getElementById('cfgPrinterBleServiceUuid')?.value || '').trim(),
-                characteristicUuid: String(document.getElementById('cfgPrinterBleCharacteristicUuid')?.value || '').trim(),
-                printerBleServiceUuid: String(document.getElementById('cfgPrinterBleServiceUuid')?.value || '').trim(),
-                printerBleCharacteristicUuid: String(document.getElementById('cfgPrinterBleCharacteristicUuid')?.value || '').trim(),
-                chunkSize: number('cfgPrinterBleChunkSize',20,20,180),
-                printerBleChunkSize: number('cfgPrinterBleChunkSize',20,20,180),
-                rightMarginPx: number('cfgPrinterRightMarginPx',0,0,64),
-                fontSizePx: number('cfgPrinterFontSizePx',20,14,32),
-                cutPaperMode: number('cfgPrinterCutPaperMode',0,0,2),
-                openDrawerMode: number('cfgPrinterOpenDrawerMode',0,0,2),
-                autoPrintAfterSave: document.getElementById('cfgPrinterAutoPrintAfterSave')?.checked === true,
-                footer: String(document.getElementById('cfgReceiptFooter')?.value || '').trim()
-            };
-        }
-
-        function anasRefreshPrinterPreview() {
-            const paper = document.getElementById('cfgPrinterWidth')?.value || '58mm';
-            const label = document.getElementById('anasPrinterPreviewPaper');
-            if (label) label.textContent = paper;
-            const status = document.getElementById('anasPrinterCapabilityStatus');
-            if (status) {
-                const transport = document.getElementById('cfgPrinterTransport')?.value || 'auto';
-                const labels = {auto:'تلقائي',android:'جسر Android',bluetooth:'Bluetooth LE',rawbt:'RawBT',usb:'USB',network:'شبكة',system:'طباعة النظام'};
-                const supported = transport === 'system' || transport === 'auto' ||
-                    (transport === 'android' && !!(window.Android || window.AnasPrintBridge || window.AnasPrinterBridge)) ||
-                    (transport === 'bluetooth' && !!navigator.bluetooth) ||
-                    (transport === 'usb' && !!navigator.usb) ||
-                    (transport === 'rawbt' && /Android/i.test(navigator.userAgent || '')) ||
-                    (transport === 'network' && !!String(document.getElementById('cfgPrinterGatewayUrl')?.value || '').trim());
-                status.innerHTML = '<span class="aps-dot" style="background:' + (supported ? '#16a34a' : '#f59e0b') + '"></span><span>' +
-                    (supported ? 'وسيلة الاتصال المختارة: ' : 'تحتاج هذه الوسيلة إلى إعداد أو إذن: ') + labels[transport] + '</span>';
-            }
-        }
-
-        function anasSavePrinterSettingsOnly() {
-            const previous = AppData.storeConfig || {};
-            const thermal = window.ANASArabicEscPos;
-            const previousThermal = thermal?.getSettings?.() || {};
-            let thermalUpdated = false;
-            try {
-                const settings = anasReadPrinterFormSettings();
-                if (!thermal?.saveSettings) throw new Error('محرك الطباعة غير جاهز؛ لم يتم حفظ أي تغيير.');
-                // Persist the printer-engine configuration first; commit ERP settings only after it validates.
-                thermal.saveSettings(settings);
-                thermalUpdated = true;
-                const next = {
-                    ...previous,
-                    printerWidth: settings.paper, printerTransport: settings.transport,
-                    printerGatewayUrl: settings.networkUrl,
-                    printerBleServiceUuid: settings.serviceUuid,
-                    printerBleCharacteristicUuid: settings.characteristicUuid,
-                    printerBleChunkSize: settings.chunkSize,
-                    rightMarginPx: settings.rightMarginPx, fontSizePx: settings.fontSizePx,
-                    cutPaperMode: settings.cutPaperMode, openDrawerMode: settings.openDrawerMode,
-                    autoPrintAfterSave: settings.autoPrintAfterSave, footer: settings.footer
-                };
-                AppData.storeConfig = next;
-                if (saveDB() !== true) throw new Error('تعذر حفظ إعدادات الطابعة في قاعدة بيانات التطبيق.');
-                const output = document.getElementById('anasPrinterTestStatus');
-                if (output) output.textContent = 'تم حفظ إعدادات الطابعة بنجاح.';
-                anasRefreshPrinterPreview();
-                return true;
-            } catch (error) {
-                AppData.storeConfig = previous;
-                if (thermalUpdated) {
-                    try { thermal.saveSettings(previousThermal); }
-                    catch (rollbackError) { console.error('Printer settings rollback failed:', rollbackError); }
-                }
-                alert(String(error?.message || error));
-                return false;
-            }
-        }
-
-        async function anasTestPrinterNow() {
-            const output = document.getElementById('anasPrinterTestStatus');
-            const button = document.querySelector('#anasPrinterStudio button[onclick="anasTestPrinterNow()"]');
-            if (button) button.disabled = true;
-            if (output) output.textContent = 'جارٍ تجهيز الإيصال التجريبي...';
-            try {
-                const settings = anasReadPrinterFormSettings();
-                if (!window.ANASArabicEscPos?.buildTestPrint || !window.ANASArabicEscPos?.printDocument) throw new Error('محرك الطباعة غير جاهز.');
-                if (!anasSavePrinterSettingsOnly()) throw new Error('لم تحفظ الإعدادات؛ أُوقف الاختبار.');
-                const doc = window.ANASArabicEscPos.buildTestPrint(settings.paper);
-                const result = await window.ANASArabicEscPos.printDocument(doc, {
-                    printer: settings,
-                    idempotencyKey: 'ANAS-PRINTER-TEST-' + settings.paper + '-' + Date.now().toString(36)
-                });
-                if (result.status === 'PRINTED') {
-                    if (output) output.textContent = 'تم إرسال اختبار الطباعة بنجاح. تحقق من خروج الورقة فعلياً.';
-                    alert('نجح إرسال إيصال الاختبار. تحقق من الطابعة.');
-                } else if (result.status === 'HANDED_OFF') {
-                    const printed = window.confirm('أُرسلت بيانات الاختبار إلى وسيلة الطباعة. هل خرجت الورقة فعلياً؟');
-                    if (printed) {
-                        await window.ANASArabicEscPos.confirmPrinted(result.queuedId);
-                        if (output) output.textContent = 'تم تأكيد خروج ورقة الاختبار وتسجيلها.';
-                    } else if (output) output.textContent = 'لم تؤكد خروج الورقة؛ بقيت المهمة معلّقة لمنع التكرار.';
-                } else {
-                    if (output) output.textContent = 'لم تكتمل الطباعة. رقم المهمة: ' + String(result.queuedId || 'غير متاح') + ' — ' + String(result.error || result.status || '');
-                    alert('تعذر إتمام اختبار الطباعة: ' + String(result.error || result.status || 'حالة غير معروفة'));
-                }
-            } catch (error) {
-                if (output) output.textContent = 'فشل اختبار الطباعة: ' + String(error?.message || error);
-                alert('فشل اختبار الطباعة: ' + String(error?.message || error));
-            } finally {
-                if (button) button.disabled = false;
-                anasRefreshPrinterPreview();
-            }
         }
 
         function saveAppSettings() {

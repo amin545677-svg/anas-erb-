@@ -194,3 +194,16 @@ test('printer settings are rebuilt as a Micro POS-style responsive studio while 
   assert.match(html, /ANAS-PRINTER-TEST-/);
   assert.ok(html.includes('confirmPrinted(result.queuedId)'));
 });
+
+
+test('printer studio stays outside the pinned V42 HTML and is loaded by the existing thermal engine',()=>{
+ const html=readFileSync('index.html','utf8');
+ const engine=readFileSync('printing/arabic-escpos-engine.js','utf8');
+ const studio=readFileSync('printing/printer-studio-ui.js','utf8');
+ assert.doesNotMatch(html,/anasPrinterStudio/);
+ assert.match(engine,/printer-studio-ui\.js/);
+ assert.match(studio,/id="anasPrinterStudio"/);
+ assert.match(studio,/buildTestPrint\(w\.value\)/);
+ assert.match(studio,/confirmPrinted\(result\.queuedId\)/);
+ assert.match(studio,/saveAppSettings/);
+});
