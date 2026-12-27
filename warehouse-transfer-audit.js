@@ -102,26 +102,12 @@ if (typeof window !== 'undefined') {
   import('./printing/arabic-escpos-engine.js').then(function(){
     function installThermalPrinterPanel(){
       if(!document||!window.ANASArabicEscPos||document.getElementById('anasThermalPrinterPanel'))return;
-      var main=document.querySelector('main.main-container'),dashboardGrid=document.querySelector('#view-dashboard .dashboard-grid-8');
-      if(!main||!dashboardGrid)return;
-      var view=document.getElementById('view-printer');
-      if(!view){
-        view=document.createElement('section');view.id='view-printer';view.className='page-view';
-        main.appendChild(view);
-      }
-      view.innerHTML='<div class="sub-header-bar"><button class="btn-arrow-back" type="button" data-printer-back aria-label="العودة">‹</button><div class="sub-header-title">إعدادات الطابعة</div><span aria-hidden="true">🖨️</span></div>';
-      view.querySelector('[data-printer-back]').addEventListener('click',function(){if(typeof window.openView==='function')window.openView('dashboard');});
-      var dashboardActions=dashboardGrid.parentElement.querySelector('.anas-dashboard-alerts-row');
-      if(!dashboardActions){
-        dashboardActions=document.createElement('div');dashboardActions.className='anas-dashboard-alerts-row';
-        dashboardGrid.parentElement.appendChild(dashboardActions);
-      }
-      if(!dashboardActions.querySelector('[data-erp-module="printer"]')){
-        var entry=document.createElement('button');entry.type='button';entry.className='menu-action-card anas-dashboard-printer-entry';entry.setAttribute('data-erp-module','printer');entry.setAttribute('aria-label','الطابعة');
-        entry.innerHTML='<span aria-hidden="true">🖨️</span><span>الطابعة</span>';
-        entry.addEventListener('click',function(){if(typeof window.openView==='function')window.openView('printer');});
-        dashboardActions.appendChild(entry);
-      }
+      var view=document.getElementById('view-settings');
+      if(!view)return;
+      /* Printer is a settings subsection, never a dashboard shortcut or a separate page. */
+      var settingsHeader=view.querySelector('.sub-header-bar');
+      if(!settingsHeader)return;
+      if(document.getElementById('anasThermalPrinterPanel'))return;
       ['cfgPrinterWidth','cfgPrinterTransport','cfgPrinterBleServiceUuid','cfgPrinterBleCharacteristicUuid','cfgPrinterBleChunkSize','cfgPrinterRightMarginPx','cfgPrinterFontSizePx','cfgPrinterCutPaperMode','cfgPrinterOpenDrawerMode','cfgPrinterAutoPrintAfterSave','cfgPrinterGatewayUrl','cfgReceiptFooter'].forEach(function(id){var field=document.getElementById(id);if(field){var group=field.closest('.field-group');if(group)group.hidden=true;}});
       var engine=window.ANASArabicEscPos,panel=document.createElement('section');
       panel.id='anasThermalPrinterPanel';panel.dir='rtl';
@@ -138,7 +124,7 @@ if (typeof window !== 'undefined') {
         '<div class="pt-card"><h3>معاينة وصل الاختبار</h3><div id="anasThermalPreview" class="pt-preview"><div style="text-align:center;font-weight:900;font-size:17px">ANAS ERP</div><div style="text-align:center">اختبار الطابعة</div><hr><div class="pt-preview-line"><span>رقم الوصل</span><b>TEST-001</b></div><div class="pt-preview-line"><span>الإجمالي</span><b>0.00 دج</b></div><hr><div style="text-align:center;font-size:11px">شكراً لتعاملكم معنا</div></div><div class="pt-grid"><button type="button" class="pt-btn" id="anasThermalPreviewRefresh">تحديث المعاينة</button><button type="button" class="pt-btn" id="anasThermalShare">مشاركة صورة الاختبار</button></div></div>'+
         '<div class="pt-actions"><button type="button" class="pt-btn pt-primary" id="anasThermalSave">حفظ الإعدادات</button><button type="button" class="pt-btn" id="anasThermalTest">اختبار الطباعة</button><button type="button" class="pt-btn" id="anasThermalRetry">إعادة محاولة المهام</button><button type="button" class="pt-btn" id="anasThermalConfirm">تأكيد خروج الورقة</button></div>';
       panel.innerHTML+='</div></details>';
-      view.appendChild(panel);
+      settingsHeader.insertAdjacentElement('afterend',panel);
       var $=function(id){return panel.querySelector('#'+id);},status=$('anasThermalStatus'),bridge=window.AnasPrinterBridge||window.AnasPrintBridge||window.Android;
       var saved=engine.getSettings(),selectedPaper=saved.paper||'58mm',lastQueuedId=null;
       $('anasThermalTransport').value=saved.transport||'auto';$('anasThermalRawbtFallback').checked=saved.allowRawBTFallback===true;

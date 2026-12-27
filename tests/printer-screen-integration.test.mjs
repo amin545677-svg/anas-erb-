@@ -13,26 +13,18 @@ test("printer integration script has valid JavaScript syntax", () => {
   assert.equal(result.status, 0, result.stderr || result.stdout || "node --check failed");
 });
 
-test("printer has a dedicated dashboard entry and independent Micro POS page", () => {
-  assert.match(source, /view\.id\s*=\s*['"]view-printer['"]/);
-  assert.match(source, /data-erp-module['"],\s*['"]printer['"]/);
-  assert.match(source, /className='menu-action-card anas-dashboard-printer-entry'/);
-  assert.match(source, /dashboardActions\.appendChild\(entry\)/);
-  assert.doesNotMatch(source, /dashboardGrid\.appendChild\(entry\)/);
-  assert.match(source, /window\.openView\('printer'\)/);
-  assert.match(source, /view\.appendChild\(panel\)/);
-  assert.match(source, /إعدادات الطابعة/);
+test("printer is embedded in Settings and removed from the dashboard", () => {
+  assert.match(source, /document\.getElementById\('view-settings'\)/);
+  assert.match(source, /settingsHeader\.insertAdjacentElement\('afterend',panel\)/);
+  assert.doesNotMatch(source, /view-printer/);
+  assert.doesNotMatch(source, /anas-dashboard-printer-entry/);
+  assert.doesNotMatch(source, /dashboardActions\.appendChild\(entry\)/);
   assert.match(source, /<details id="anasThermalDetails"><summary class="pt-disclosure"/);
   assert.match(source, /اضغط لعرض جميع معلومات وإعدادات الطباعة/);
-  assert.match(source, /panel\.innerHTML\+='<\/div><\/details>'/);
   assert.match(source, /anasThermalAndroidPrinter/);
   assert.match(source, /anasThermalPreview/);
-});
-
-test("printer navigation uses event listeners and a real back control", () => {
-  assert.match(source, /data-printer-back/);
-  assert.match(source, /querySelector\('\[data-printer-back\]'\)\.addEventListener/);
-  assert.doesNotMatch(source, /onclick=["']window\.openView/);
+  assert.match(source, /anasThermalSave/);
+  assert.match(source, /anasThermalTest/);
 });
 
 test("printer connection errors expose actionable Android bridge diagnostics", () => {
