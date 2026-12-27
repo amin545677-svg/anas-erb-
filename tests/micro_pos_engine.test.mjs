@@ -171,28 +171,42 @@ test('Hasib product picker preserves a configured zero price and rejects invalid
 });
 
 
-test('printer is a Micro POS-style disclosure inside Settings and preserves legacy settings contract', () => {
+test('printer is a three-card progressive-disclosure section inside Settings and preserves legacy settings contract', () => {
   const page = readFileSync('warehouse-transfer-audit.js', 'utf8');
   const engine = readFileSync('printing/arabic-escpos-engine.js', 'utf8');
   assert.ok(page.includes("document.getElementById('view-settings')"));
   assert.ok(page.includes("settingsHeader.insertAdjacentElement('afterend',panel)"));
-  assert.ok(page.includes('<details id="anasThermalDetails"><summary class="pt-disclosure"'));
-  assert.ok(page.includes('اضغط لعرض جميع معلومات وإعدادات الطباعة'));
-  assert.doesNotMatch(page, /view-printer|anas-dashboard-printer-entry|dashboardActions\.appendChild\(entry\)/);
+  assert.ok(page.includes('<details class="pt-card pt-advanced" id="anasThermalAdvanced">'));
+  assert.ok(page.includes('3. إعدادات متقدمة وسجل التشخيص'));
+  assert.doesNotMatch(page, /view-printer|anas-dashboard-printer-entry|dashboardActions\\.appendChild\\(entry\\)/);
   assert.ok(page.includes('إعدادات الطابعة'));
-  assert.ok(page.includes('<details class="pt-subsection"><summary>⚙️ إعدادات الاتصال المتقدمة</summary>'));
-  assert.ok(page.includes('<details class="pt-subsection"><summary>🧾 تنسيق الفاتورة</summary>'));
-  assert.ok(page.includes('<details class="pt-subsection"><summary>👁️ معاينة وصل الاختبار</summary>'));
+  assert.ok(page.includes('id="anasThermalNetworkFields" hidden'));
+  assert.ok(page.includes('id="anasThermalBleFields" hidden'));
+  assert.ok(page.includes('id="anasThermalDiagnostic"'));
+  assert.ok(page.includes('Chunks: '));
   assert.ok(page.includes('@media(max-width:420px)'));
-  assert.ok(page.includes('pt-fields{grid-template-columns:1fr}'));
-  for (const id of ['anasThermalPaper','anasThermalTransport','anasThermalAndroidPrinter','anasThermalGateway','anasThermalService','anasThermalCharacteristic','anasThermalFont','anasThermalMargin','anasThermalCut','anasThermalDrawer','anasThermalAuto','anasThermalFooter','anasThermalPreview','anasThermalSave','anasThermalTest','anasThermalRetry']) {
+  assert.ok(page.includes('min-height:46px'));
+  assert.ok(page.includes('flex-direction:column'));
+  for (const id of ['anasThermalPaper','anasThermalTransport','anasThermalAndroidPrinter','anasThermalGateway','anasThermalService','anasThermalCharacteristic','anasThermalChunk','anasThermalFont','anasThermalMargin','anasThermalCopies','anasThermalCut','anasThermalDrawer','anasThermalAuto','anasThermalFooter','anasThermalPreview','anasThermalSave','anasThermalTest','anasThermalRetry','anasThermalConfirm']) {
     assert.ok(page.includes(id), 'settings printer disclosure must include ' + id);
   }
+  assert.equal((page.match(/id="anasThermalSave"/g) || []).length, 1);
+  assert.equal((page.match(/id="anasThermalTest"/g) || []).length, 1);
+  assert.match(page, /تم حفظ إعدادات الطابعة بنجاح/);
+  assert.doesNotMatch(page, /alert\\s*\\(/);
+  assert.doesNotMatch(page, /saveAppSettings/);
   for (const id of ['cfgPrinterWidth','cfgPrinterTransport','cfgPrinterGatewayUrl','cfgPrinterBleServiceUuid','cfgPrinterBleCharacteristicUuid','cfgPrinterBleChunkSize','cfgPrinterRightMarginPx','cfgPrinterFontSizePx','cfgPrinterCutPaperMode','cfgPrinterOpenDrawerMode','cfgPrinterAutoPrintAfterSave','cfgReceiptFooter']) {
     assert.ok(page.includes(id), 'legacy settings must be synchronized: ' + id);
   }
-  assert.match(page, /engine\.saveSettings\(s\)/);
-  assert.ok(page.includes('saveAppSettings'));
+  assert.match(page, /engine\\.saveSettings\\(s\\)/);
+  assert.match(page, /window\\.saveDB\\(\\)/);
+  assert.match(page, /printerCopies:s\\.copies/);
+  assert.match(page, /printer:s/);
+  for (const field of ['rightMarginPx','fontSizePx','cutPaperMode','openDrawerMode','autoPrintAfterSave']) {
+    assert.ok(engine.includes(field), 'ESC/POS engine must consume ' + field);
+  }
+  assert.match(engine, /copies:settings\\.copies\\?\\?1/);
+  assert.match(engine, /INVALID_PRINTER_COPIES/);
   assert.ok(page.includes('getPairedPrinters'));
   assert.ok(page.includes('setDefaultPrinter'));
   assert.ok(page.includes('confirmPrinted'));
