@@ -40,7 +40,7 @@ assert.equal(stagingIndexBlob, EXPECTED_STAGING_INDEX_BLOB, 'Staging index.html 
 // Reviewed 2026-12-27: apply saved invoice display toggles to A4 and thermal output; preserve the production main fingerprint.
 // Reviewed 2026-12-27: MicroPOS-aligned printer settings panel, durable save/test actions, and printer display/ESC-POS option wiring; main remains pinned independently.
 // Reviewed 2026-12-28: shared A4/thermal invoice display model, explicit previous-debt default, and verified staging shell pins.
-const EXPECTED_CANDIDATE_INDEX_BLOB = '6f530422bcfbdf74546056eac2ebd8b6c1478292';
+const EXPECTED_CANDIDATE_INDEX_BLOB = '3006fbb49eac0ea341d2e9097769ae1d859678e2';
 const EXPECTED_CANDIDATE_UI_CSS_BLOB = '53be26706c43589e8c79078c89e873ed2c443e17';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
