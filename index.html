@@ -6444,7 +6444,9 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                         }else alert('تعذر الاتصال المباشر بالطابعة ولم تتوفر قائمة طباعة بديلة. حُفظت المهمة لإعادة المحاولة: '+result.queuedId+' — السبب: '+(result.error||'غير محدد'));
                     }
                     else if(result.status==='SENT'){alert('أُرسلت بيانات ESC/POS إلى مقبس Bluetooth SPP. هذه الحالة لا تؤكد خروج الورقة؛ تحقق من الطابعة فعلياً.');}
-                    else if(result.status==='HANDED_OFF'){alert('تم تسليم المهمة إلى وسيط خارجي فقط؛ لم تُسجل كطباعة ناجحة.');}\n                    else if(result.status!=='PRINTED')alert('حالة الطباعة: '+String(result.status||'غير معروفة'));\n                    return result;
+                    else if(result.status==='HANDED_OFF'){alert('تم تسليم المهمة إلى وسيط خارجي فقط؛ لم تُسجل كطباعة ناجحة.');}
+                    else if(result.status!=='PRINTED')alert('حالة الطباعة: '+String(result.status||'غير معروفة'));
+                    return result;
                 }catch(error){alert('تعذرت الطباعة الحرارية: '+String(error?.message||error));return null;}
             }
             if(window.__ANAS_ANDROID_NATIVE__===true){alert('محرك ESC/POS غير متاح؛ أُوقفت الطباعة الحرارية دون تحويلها إلى A4.');return null;}
