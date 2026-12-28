@@ -17,12 +17,13 @@ function invoice(d){
  const display=d.displaySettings||{},opts={...DISPLAY_DEFAULTS,...display};
  const showPreviousDebt=opts.showCustomerPreviousDebt===true;
  if(balance<0n)throw Error("PAID_EXCEEDS_BALANCE");
- const fields=[["رقم الفاتورة",d.invoiceNumber||"—"],["التاريخ",d.date||"—"],["العميل",d.customerName||"—"]];
- if(opts.showCustomerAddressPhone===true){if(d.customerAddress)fields.push(["العنوان",d.customerAddress]);if(d.customerPhone)fields.push(["الهاتف",d.customerPhone]);}
+ const labels=resolveInvoiceLabels(d.invoiceLabels);
+ const fields=[[labels.number,d.invoiceNumber||"—"],[labels.date,d.date||"—"],[labels.customer,d.customerName||"—"]];
+ if(opts.showCustomerAddressPhone===true){if(d.customerAddress)fields.push([labels.address,d.customerAddress]);if(d.customerPhone)fields.push([labels.phone,d.customerPhone]);}
  if(opts.showTaxQr===true&&d.taxQr)fields.push(["QR الضريبة",String(d.taxQr)]);
  const rows=[];
  for(const x of d.items||[]){
-  if(opts.printProductNameSeparateRow===true){rows.push([x.name||""]);rows.push(["الكمية: "+String(x.quantity??""),"السعر: "+money(x.unitPriceMinor),"الإجمالي: "+money(x.totalMinor)]);}
+  if(opts.printProductNameSeparateRow===true){rows.push([x.name||""]);rows.push([labels.quantity+": "+String(x.quantity??""),labels.price+": "+money(x.unitPriceMinor),"الإجمالي: "+money(x.totalMinor)]);}
   else rows.push([x.name||"",String(x.quantity??""),money(x.unitPriceMinor),money(x.totalMinor)]);
   if(opts.showProductDescription===true&&x.description)rows.push(["الوصف: "+x.description]);
  }
@@ -30,7 +31,7 @@ function invoice(d){
  if(showPreviousDebt)totals.push(["الدين السابق",money(old)]);
  totals.push(["الفاتورة الحالية",money(total)],["المدفوع",money(paid)],["الرصيد الجديد",money(balance)]);
  if(showPreviousDebt)totals.push(["المعادلة",money(old)+" + "+money(total)+" - "+money(paid)+" = "+money(balance)]);
- return{template:"invoice",business:d.businessName||"ANAS ERP",title:"وصل فاتورة بيع",fields,rows,totals,footer:d.footer||opts.footerText||"شكراً لثقتكم"};
+ return{template:"invoice",business:d.businessName||"ANAS ERP",title:labels.salesInvoice,labels,fields,rows,totals,footer:d.footer||opts.footerText||"شكراً لثقتكم"};
 }
 function buildA4InvoiceDisplay(d={}){
  const opts={...DISPLAY_DEFAULTS,...(d.displaySettings||{})};
@@ -42,8 +43,12 @@ function buildA4InvoiceDisplay(d={}){
   description:opts.showProductDescription===true?String(item.description||""):"",
   image:opts.showProductImage===true?imageSource(item.imageUrl||item.imageDataUrl||item.image):""
  }));
+ const rawMargins=d.a4Margins||opts.a4Margins||{right:10,left:10,top:30,bottom:30};
+ const margins={right:Number(rawMargins.right??10),left:Number(rawMargins.left??10),top:Number(rawMargins.top??30),bottom:Number(rawMargins.bottom??30)};
+ for(const value of Object.values(margins)){if(!Number.isInteger(value)||value<0||value>100)throw Error("INVALID_A4_MARGIN");}
  return{showCustomerAddressPhone:opts.showCustomerAddressPhone===true,showCustomerPreviousDebt:opts.showCustomerPreviousDebt===true,
   previousDebt:opts.showCustomerPreviousDebt===true?String(d.previousDebt??0):"",showTaxQr:opts.showTaxQr===true&&!!d.taxQr,taxQr:opts.showTaxQr===true?String(d.taxQr||""):"",
+  labels:resolveInvoiceLabels(d.invoiceLabels||opts.invoiceLabels),margins,
   items,a4FooterText:String(d.a4FooterText??opts.a4FooterText??""),footerTopOffset:Number(opts.footerTopOffset??10),
   selectA4OnSend:opts.selectA4OnSend===true,autoPrintAfterSave:opts.autoPrintAfterSave===true};
 }
@@ -206,7 +211,9 @@ function isPhysicalPrinterConnected(){
  return Promise.all(probes).then(values=>values.some(Boolean));
 }
 const DISPLAY_DEFAULTS={showCustomerAddressPhone:true,showCustomerPreviousDebt:false,printProductNameSeparateRow:false,showExpiryInA4:false,showProductCodeInA4:false,showProductDescription:false,selectA4OnSend:false,autoPrintAfterSave:false,showTaxQr:false,showProductImage:false};
-function normalizeSettings(s={}){const paper=s.paperWidthMm==="80mm"||s.paper==="80mm"?"80mm":"58mm",rightMarginPx=Number(s.rightMarginPx??s.marginRight??0),fontSizePx=Number(s.fontSizePx??s.receiptFontScale??20),cutPaperMode=Number(s.cutPaperMode??0),openDrawerMode=Number(s.openDrawerMode??0),copies=Number(s.copies??1),bottomMarginLines=Number(s.bottomMarginLines??Math.ceil(Number(s.bottomMarginPx??0)/Math.max(1,fontSizePx*1.55))),footerTopOffset=Number(s.footerTopOffset??10);if(!Number.isInteger(rightMarginPx)||rightMarginPx<0||rightMarginPx>64)throw Error("INVALID_RIGHT_MARGIN");if(!Number.isInteger(fontSizePx)||fontSizePx<14||fontSizePx>32)throw Error("INVALID_FONT_SIZE");if(![0,1,2].includes(cutPaperMode)||![0,1,2].includes(openDrawerMode))throw Error("INVALID_PRINTER_COMMAND_MODE");if(!Number.isInteger(copies)||copies<1||copies>3)throw Error("INVALID_PRINTER_COPIES");if(!Number.isInteger(bottomMarginLines)||bottomMarginLines<0||bottomMarginLines>255)throw Error("INVALID_BOTTOM_MARGIN");if(!Number.isFinite(footerTopOffset)||footerTopOffset<0||footerTopOffset>200)throw Error("INVALID_FOOTER_OFFSET");return{...DISPLAY_DEFAULTS,...s,paper,paperWidthMm:paper,widthDots:WIDTHS[paper],rightMarginPx,fontSizePx,cutPaperMode,openDrawerMode,copies,bottomMarginLines,footerTopOffset,autoPrintAfterSave:s.autoPrintAfterSave===true,invoiceTemplate:s.invoiceTemplate||"نموذج 1",a4Template:s.a4Template||"نموذج 1",printerModel:Number(s.printerModel??1)};}
+const INVOICE_LABEL_DEFAULTS={salesInvoice:"فاتورة مبيعات",salesReturnInvoice:"فاتورة مرتجع مبيعات",quotation:"عرض سعر",type:"النوع:",number:"الرقم:",date:"التاريخ:",time:"الوقت:",customer:"اسم العميل",phone:"رقم الهاتف",address:"عنوان العميل",product:"المنتج",quantity:"الكمية",price:"السعر"};
+function resolveInvoiceLabels(labels={}){const out={};for(const [key,value] of Object.entries(INVOICE_LABEL_DEFAULTS)){const candidate=String(labels?.[key]??"").trim();out[key]=candidate||value;}return out;}
+function normalizeSettings(s={}){const paper=s.paperWidthMm==="80mm"||s.paper==="80mm"?"80mm":"58mm",rightMarginPx=Number(s.rightMarginPx??s.marginRight??0),fontSizePx=Number(s.fontSizePx??s.receiptFontScale??20),cutPaperMode=Number(s.cutPaperMode??0),openDrawerMode=Number(s.openDrawerMode??0),copies=Number(s.copies??1),bottomMarginLines=Number(s.bottomMarginLines??Math.ceil(Number(s.bottomMarginPx??0)/Math.max(1,fontSizePx*1.55))),footerTopOffset=Number(s.footerTopOffset??10);if(!Number.isInteger(rightMarginPx)||rightMarginPx<0||rightMarginPx>64)throw Error("INVALID_RIGHT_MARGIN");if(!Number.isInteger(fontSizePx)||fontSizePx<14||fontSizePx>32)throw Error("INVALID_FONT_SIZE");if(![0,1,2].includes(cutPaperMode)||![0,1,2].includes(openDrawerMode))throw Error("INVALID_PRINTER_COMMAND_MODE");if(!Number.isInteger(copies)||copies<1||copies>3)throw Error("INVALID_PRINTER_COPIES");if(!Number.isInteger(bottomMarginLines)||bottomMarginLines<0||bottomMarginLines>255)throw Error("INVALID_BOTTOM_MARGIN");if(!Number.isFinite(footerTopOffset)||footerTopOffset<0||footerTopOffset>200)throw Error("INVALID_FOOTER_OFFSET");return{...DISPLAY_DEFAULTS,...s,paper,paperWidthMm:paper,widthDots:WIDTHS[paper],rightMarginPx,fontSizePx,cutPaperMode,openDrawerMode,copies,bottomMarginLines,footerTopOffset,autoPrintAfterSave:s.autoPrintAfterSave===true,invoiceTemplate:s.invoiceTemplate||"نموذج 1",a4Template:s.a4Template||"نموذج 1",printerModel:Number(s.printerModel??1),barcodePrinterModel:Number(s.barcodePrinterModel??1),a4Margins:{right:Number(s.a4Margins?.right??10),left:Number(s.a4Margins?.left??10),top:Number(s.a4Margins?.top??30),bottom:Number(s.a4Margins?.bottom??30)},invoiceLabels:resolveInvoiceLabels(s.invoiceLabels)};}
 function saveSettings(s){if(!root.localStorage)throw Error("LOCAL_SETTINGS_UNAVAILABLE");const normalized=normalizeSettings(s);root.localStorage.setItem(SETTINGS,JSON.stringify(normalized));try{const durable=root.ANASResilientStorage;if(durable&&typeof durable.setItem==="function"){const pending=durable.setItem(SETTINGS,normalized);if(pending&&typeof pending.catch==="function")pending.catch(error=>console.warn("Printer settings IndexedDB mirror failed",error));}}catch(error){console.warn("Printer settings IndexedDB mirror failed",error);}return normalized;}
 function getSettings(){try{const s=root.localStorage?JSON.parse(root.localStorage.getItem(SETTINGS)||"{}"):{};return normalizeSettings(s);}catch(_){return normalizeSettings({});}}
 async function discoverBluetoothPrinter(settings={}){

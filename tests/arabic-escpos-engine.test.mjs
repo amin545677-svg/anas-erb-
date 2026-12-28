@@ -282,3 +282,6 @@ test("bottom margin and copies change rendered canvas and ESC/POS bytes",()=>{
  const one=engine.canvasToEscPos(bitmap,{copies:1,bottomMarginLines:0}).payload;const two=engine.canvasToEscPos(bitmap,{copies:2,bottomMarginLines:4}).payload;
  assert.ok(two.length>one.length);assert.ok(Array.from(two).some((v,i,a)=>v===0x1b&&a[i+1]===0x64&&a[i+2]===4));assert.equal(engine.canvasToEscPos(bitmap,{copies:2}).copies,2);
 });
+
+
+test("thermal receipt accepts configured title and field labels",()=>{const r=engine.buildInvoiceReceipt({invoiceTotalMinor:0n,paidMinor:0n,invoiceLabels:{salesInvoice:"مبيعات",number:"رقم:",date:"تاريخ:",customer:"عميل"}});assert.equal(r.title,"مبيعات");assert.equal(r.fields[0][0],"رقم:");assert.equal(engine.buildInvoiceReceipt({invoiceTotalMinor:0n,paidMinor:0n,invoiceLabels:{}}).title,"فاتورة مبيعات");});
