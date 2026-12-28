@@ -206,7 +206,7 @@ test("native printer selection uses the paired Bluetooth list and persists the a
  assert.match(html,/typeof devices==='string'\)\{try\{devices=JSON\.parse\(devices\)/);
  assert.match(html,/printerDeviceId:chosen\.address/);
  assert.match(html,/bridge\.setDefaultPrinter\(chosen\.address\)!==true/);
- assert.match(html,/id="cfgPrinterDeviceName" dir="ltr"/);
+ assert.match(html,/id="cfgPrinterDeviceList" dir="ltr"/);assert.match(html,/id="cfgPrinterDeviceName" type="text"/);
 });
 
 test("printer errors are localized and Web Bluetooth guidance points to RawBT or Android",()=>{
