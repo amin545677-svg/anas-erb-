@@ -1,63 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import fs from "node:fs";
-
-const sourcePath = fileURLToPath(new URL("../warehouse-transfer-audit.js", import.meta.url));
-const source = fs.readFileSync(sourcePath, "utf8");
-const enginePath = fileURLToPath(new URL("../printing/arabic-escpos-engine.js", import.meta.url));
-const engine = fs.readFileSync(enginePath, "utf8");
-const installerStart = source.indexOf("    function installThermalPrinterPanel(){");
-const installerEnd = source.indexOf("    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installThermalPrinterPanel,{once:true});else installThermalPrinterPanel();", installerStart);
-assert.ok(installerStart >= 0 && installerEnd > installerStart, "printer installer must be present");
-const installer = "(function(){\n" + source.slice(installerStart, installerEnd) +
-  "\nif(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installThermalPrinterPanel,{once:true});else installThermalPrinterPanel();\n})();";
-
-test("printer integration script has valid JavaScript syntax", () => {
-  const result = spawnSync(process.execPath, ["--check", sourcePath], { encoding: "utf8" });
-  assert.equal(result.status, 0, result.stderr || result.stdout || "node --check failed");
+import { readFileSync } from "node:fs";
+const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+const legacy=readFileSync(new URL("../warehouse-transfer-audit.js",import.meta.url),"utf8");
+const section=(id)=>{const start=html.indexOf('<section id="'+id+'"');assert.ok(start>=0);const re=/<section\b[^>]*>|<\/section>/gi;re.lastIndex=start;let depth=0,m;while((m=re.exec(html))){if(/^<section\b/i.test(m[0]))depth++;else depth--;if(depth===0)return html.slice(start,re.lastIndex);}throw Error("unclosed "+id);};
+const settings=section("view-settings"),screen=section("view-printer-settings"),panel=section("anasPrinterSettings");
+test("MicroPOS printer settings are isolated and the legacy injected duplicate is removed",()=>{
+ assert.equal((html.match(/id="anasPrinterSettings"/g)||[]).length,1);
+ assert.match(screen,/id="anasPrinterSettings"/);
+ assert.doesNotMatch(settings,/cfgPrinter(FontSizePx|RightMarginPx|Copies|DeviceName|Width|Transport)/);
+ assert.doesNotMatch(legacy,/الاتصال والورق|إعدادات الإيصال|إعدادات متقدمة وسجل التشخيص|anasThermalPrinterPanel/);
+ assert.match(panel,/onclick="anasDiscoverPrinterFromSettings\(\)">بحث/);
+ assert.match(html,/async function anasDiscoverPrinterFromSettings\(\)[\s\S]{0,900}getPairedPrinters/);
+ assert.match(html,/async function anasDiscoverPrinterFromSettings\(\)[\s\S]{0,1500}setDefaultPrinter/);
+ assert.match(html,/async function savePrinterSettings\(\)[\s\S]{0,1300}saveDBDurably\(\)/);
+ assert.equal((panel.match(/onclick="savePrinterSettings\(\)">حفظ/g)||[]).length,1);
+ assert.equal((panel.match(/onclick="anasTestPrinterSettings\(\)">اختبار الطباعة/g)||[]).length,1);
+ assert.match(panel,/position:fixed;left:0;right:0;bottom:0/);
 });
-
-test("printer is embedded in Settings with exactly three cards and one sticky two-action footer", () => {
-  assert.match(source, /document\.getElementById\('view-settings'\)/);
-  assert.match(source, /settingsHeader\.insertAdjacentElement\('afterend',panel\)/);
-  assert.doesNotMatch(source, /view-printer/);
-  assert.doesNotMatch(source, /anas-dashboard-printer-entry/);
-  assert.doesNotMatch(source, /dashboardActions\.appendChild\(entry\)/);
-  assert.match(source, /<details class="pt-card pt-advanced" id="anasThermalAdvanced">/);
-  assert.match(source, /Bluetooth Classic — Android/);
-  assert.match(source, /<option value="bluetooth">BLE<\/option>/);
-  assert.match(source, /id="anasThermalRefreshPrinters"/);
-  assert.match(source, /id="anasThermalSelectPrinter"/);
-  assert.match(source, /id="anasThermalSave"[^>]*>حفظ الإعدادات/);
-  assert.match(source, /id="anasThermalTest"[^>]*>اختبار الطباعة/);
-  assert.equal((source.match(/id="anasThermalSave"/g) || []).length, 1);
-  assert.equal((source.match(/id="anasThermalTest"/g) || []).length, 1);
-  assert.match(source, /تم حفظ إعدادات الطابعة بنجاح/);
-  assert.doesNotMatch(installer, /\balert\s*\(/, "printer UI must not call browser alert()");
-});
-
-test("the five receipt controls are persisted through the ESC/POS engine and application store", () => {
-  for (const field of ["rightMarginPx", "fontSizePx", "cutPaperMode", "openDrawerMode", "autoPrintAfterSave"]) {
-    assert.match(source, new RegExp(field));
-    assert.match(engine, new RegExp(field));
-  }
-  assert.match(installer, /engine\.saveSettings\(s\)/);
-  assert.match(installer, /window\.saveDBDurably\(\)/);
-  assert.match(installer, /printerCopies:s\.copies/);
-  assert.match(installer, /printer:s/);
-  assert.match(engine, /function saveSettings\(/);
-  assert.match(engine, /copies:settings\.copies\?\?1/);
-  assert.match(engine, /INVALID_PRINTER_COPIES/);
-});
-
-test("advanced network and BLE fields stay hidden unless the matching transport or advanced disclosure is selected", () => {
-  assert.match(installer, /id="anasThermalAdvanced"/);
-  assert.match(installer, /id="anasThermalNetworkFields" hidden/);
-  assert.match(installer, /id="anasThermalBleFields" hidden/);
-  assert.match(installer, /mode==='network'/);
-  assert.match(installer, /mode==='bluetooth'/);
-  assert.match(installer, /id="anasThermalDiagnostic"/);
-  assert.match(installer, /Chunks: /);
+test("independent printer navigation exists in More and Settings",()=>{
+ assert.match(settings,/onclick="openView\('printer-settings'\)">🖨️ إعدادات الطابعة/);
+ assert.match(html,/data-secondary-module="printer-settings" onclick="openView\('printer-settings'\)"/);
+ assert.match(screen,/onclick="openView\('settings'\)"/);
 });

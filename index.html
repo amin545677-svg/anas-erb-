@@ -2251,6 +2251,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 <button type="button" class="anas-more-card" data-secondary-module="warehouse-stock" onclick="openView('warehouse-stock')"><span class="anas-more-icon" aria-hidden="true">🏬</span><span class="anas-more-label">أرصدة المستودعات</span></button>
                 <button type="button" class="anas-more-card" data-secondary-module="users" onclick="openView('users')"><span class="anas-more-icon" aria-hidden="true">👤</span><span class="anas-more-label">المستخدمون والصلاحيات</span></button>
                 <button type="button" class="anas-more-card" data-secondary-module="settings" onclick="openView('settings')"><span class="anas-more-icon" aria-hidden="true">⚙️</span><span class="anas-more-label">الإعدادات</span></button>
+                <button type="button" class="anas-more-card" data-secondary-module="printer-settings" onclick="openView('printer-settings')"><span class="anas-more-icon" aria-hidden="true">🖨️</span><span class="anas-more-label">إعدادات الطابعة</span></button>
                 <button type="button" class="anas-more-card" data-secondary-module="sync" onclick="openView('sync')"><span class="anas-more-icon" aria-hidden="true">🔄</span><span class="anas-more-label">المزامنة والسحابة</span></button>
                 <button type="button" class="anas-more-card" data-secondary-module="ai-excel-hub" onclick="openView('ai-excel-hub')"><span class="anas-more-icon" aria-hidden="true">🤖</span><span class="anas-more-label">مركز الملفات الذكي</span></button>
             </div>
@@ -2773,7 +2774,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 <div class="sub-header-title">الإعدادات العامة والجبائية</div>
                 <div>⚙️</div>
             </div>
-
+            <button type="button" class="btn-full-submit" style="margin:12px;background:#0f766e;width:calc(100% - 24px)" onclick="openView('printer-settings')">🖨️ إعدادات الطابعة</button>
             <div class="panel-card-form">
                 <div class="field-group">
                     <label>اسم التطبيق:</label>
@@ -2828,7 +2829,45 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <button class="pill-select-btn" style="margin-top:4px; width:100%;" onclick="detectStoreGPS()">📍 التقاط الموقع الجغرافي الحالي تلقائياً</button>
                 </div>
 
-                <section id="anasPrinterSettings" dir="rtl" style="margin:14px 0 18px;padding:12px;border:1px solid var(--mp-border,#d1d5db);border-radius:14px;background:var(--mp-card-bg,#fff);">
+                
+
+                <div class="field-group" style="margin-top:18px;padding:14px;border:2px solid #2563eb;border-radius:12px;background:#eff6ff;">
+                    <h3 style="margin:0 0 8px;color:#1d4ed8;">☁️ ربط خادم الذكاء الاصطناعي</h3>
+                    <p style="font-size:13px;line-height:1.7;margin:0 0 10px;">الصق هنا رابط Cloudflare Worker الذي ينتهي بـ workers.dev. لا تضع مفتاح Gemini هنا.</p>
+                    <label for="anasAiGateway">رابط خادم الذكاء الاصطناعي</label>
+                    <input type="url" id="anasAiGateway" class="field-input" dir="ltr" style="text-align:left" placeholder="https://اسم-الخادم.اسم-الحساب.workers.dev">
+                    <button type="button" class="pill-select-btn" style="width:100%;margin-top:8px" onclick="anasSaveAiGateway()">💾 حفظ رابط الخادم</button>
+                    <button type="button" class="pill-select-btn" style="width:100%;margin-top:8px" onclick="anasTestAiGateway()">🔌 اختبار الاتصال</button>
+                    <div id="anasAiGatewayStatus" style="font-size:13px;margin-top:8px;overflow-wrap:anywhere"></div>
+                </div>
+
+                <div id="aboutAppCard" class="panel-card-form" style="margin-top:16px;border:1px solid var(--mp-border);">
+                    <h3 style="margin:0 0 10px;color:var(--mp-navy);">ℹ️ حول التطبيق</h3>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div style="padding:10px;border-radius:10px;background:var(--mp-bg,#f3f4f6);">
+                            <div style="font-size:12px;color:var(--mp-text-muted);">اسم التطبيق</div>
+                            <strong id="aboutAppName">Anas ERP</strong>
+                        </div>
+                        <div style="padding:10px;border-radius:10px;background:var(--mp-bg,#f3f4f6);">
+                            <div style="font-size:12px;color:var(--mp-text-muted);">الإصدار</div>
+                            <strong>نسخة تطويرية</strong>
+                        </div>
+                    </div>
+                    <p id="anasBuildStamp" dir="ltr" style="margin:8px 0 0;padding:8px 10px;border:1px solid var(--mp-border);border-radius:8px;font:700 11px/1.6 ui-monospace,monospace;overflow-wrap:anywhere;color:var(--mp-text-muted);">Build SHA: __ANAS_BUILD_SHA__ | SW: r26 | Env: Staging</p>
+                    <p style="line-height:1.8;font-size:13px;margin:12px 0 6px;">نظام لإدارة المبيعات والمشتريات والعملاء والموردين والمخزون والديون والصندوق والتقارير، مع أدوات الاستيراد والنسخ الاحتياطي بحسب الوظائف المتاحة في هذه النسخة.</p>
+                    <p style="line-height:1.8;font-size:12px;color:var(--mp-text-muted);margin:0;">تُحفظ البيانات والإعدادات وفق آلية التخزين المفعّلة في التطبيق. احتفظ بنسخة احتياطية منتظمة من بياناتك.</p>
+                </div>
+
+                <button type="button" class="btn-full-submit" id="anasSafeUpdateButton" onclick="safeUpdateAppUI()">🔄 تحديث الواجهة مع حفظ البيانات</button>
+                <p id="anasSafeUpdateStatus" role="status" aria-live="polite" style="margin:8px 0 12px;color:var(--mp-text-muted);font-size:12px;line-height:1.6;">يحدّث ملفات التطبيق دون مسح بياناتك المحلية.</p>
+                <button class="btn-full-submit" onclick="saveAppSettings()">💾 حفظ الإعدادات</button>
+            </div>
+        </section>
+
+
+        <section id="view-printer-settings" class="page-view" style="padding:0 0 calc(100px + env(safe-area-inset-bottom));">
+          <div class="sub-header-bar"><button class="btn-arrow-back" type="button" onclick="openView('settings')" aria-label="العودة إلى الإعدادات">‹</button><div class="sub-header-title">إعدادات الطابعة</div><div aria-hidden="true">🖨️</div></div>
+          <section id="anasPrinterSettings" dir="rtl" style="margin:14px 0 18px;padding:12px;border:1px solid var(--mp-border,#d1d5db);border-radius:14px;background:var(--mp-card-bg,#fff);">
                   <h3 style="margin:0 0 12px;font-size:19px;text-align:center;">إعدادات الطابعة</h3>
                   <style>
                     #anasPrinterSettings .mp-pr-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--mp-border,#ddd)}
@@ -2840,7 +2879,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     #anasPrinterSettings .mp-pr-switch{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:42px}
                     #anasPrinterSettings button{min-height:44px;border:0;border-radius:8px;padding:8px 14px;background:#d1d5db;color:#111;font-weight:800}
                     #anasPrinterSettings .mp-pr-wide{grid-column:1/-1}
-                    #anasPrinterSettings .mp-pr-sticky{position:sticky;bottom:0;z-index:30;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px;margin:12px -12px -12px;background:var(--mp-card-bg,#f8fafc);border:1px solid var(--mp-border,#ccc);box-shadow:0 -4px 12px #0001}
+                    #anasPrinterSettings .mp-pr-sticky{position:fixed;left:0;right:0;bottom:0;z-index:1000;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px;margin:0;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:var(--mp-card-bg,#f8fafc);border:1px solid var(--mp-border,#ccc);box-shadow:0 -4px 12px #0001}
                     #anasPrinterSettings .mp-pr-sticky button{min-height:50px;font-size:16px}
                     @media(max-width:350px){#anasPrinterSettings .mp-pr-row{gap:7px}#anasPrinterSettings .mp-pr-row>label{font-size:14px}}
                   </style>
@@ -2884,38 +2923,6 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                   <div id="anasPrinterToast" role="status" aria-live="polite" style="display:none;padding:9px;margin-top:8px;border-radius:8px;background:#ecfdf5;color:#166534"></div>
                   <div class="mp-pr-sticky"><button type="button" onclick="savePrinterSettings()">حفظ</button><button type="button" onclick="anasTestPrinterSettings()">اختبار الطباعة</button></div>
                 </section>
-
-                <div class="field-group" style="margin-top:18px;padding:14px;border:2px solid #2563eb;border-radius:12px;background:#eff6ff;">
-                    <h3 style="margin:0 0 8px;color:#1d4ed8;">☁️ ربط خادم الذكاء الاصطناعي</h3>
-                    <p style="font-size:13px;line-height:1.7;margin:0 0 10px;">الصق هنا رابط Cloudflare Worker الذي ينتهي بـ workers.dev. لا تضع مفتاح Gemini هنا.</p>
-                    <label for="anasAiGateway">رابط خادم الذكاء الاصطناعي</label>
-                    <input type="url" id="anasAiGateway" class="field-input" dir="ltr" style="text-align:left" placeholder="https://اسم-الخادم.اسم-الحساب.workers.dev">
-                    <button type="button" class="pill-select-btn" style="width:100%;margin-top:8px" onclick="anasSaveAiGateway()">💾 حفظ رابط الخادم</button>
-                    <button type="button" class="pill-select-btn" style="width:100%;margin-top:8px" onclick="anasTestAiGateway()">🔌 اختبار الاتصال</button>
-                    <div id="anasAiGatewayStatus" style="font-size:13px;margin-top:8px;overflow-wrap:anywhere"></div>
-                </div>
-
-                <div id="aboutAppCard" class="panel-card-form" style="margin-top:16px;border:1px solid var(--mp-border);">
-                    <h3 style="margin:0 0 10px;color:var(--mp-navy);">ℹ️ حول التطبيق</h3>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                        <div style="padding:10px;border-radius:10px;background:var(--mp-bg,#f3f4f6);">
-                            <div style="font-size:12px;color:var(--mp-text-muted);">اسم التطبيق</div>
-                            <strong id="aboutAppName">Anas ERP</strong>
-                        </div>
-                        <div style="padding:10px;border-radius:10px;background:var(--mp-bg,#f3f4f6);">
-                            <div style="font-size:12px;color:var(--mp-text-muted);">الإصدار</div>
-                            <strong>نسخة تطويرية</strong>
-                        </div>
-                    </div>
-                    <p id="anasBuildStamp" dir="ltr" style="margin:8px 0 0;padding:8px 10px;border:1px solid var(--mp-border);border-radius:8px;font:700 11px/1.6 ui-monospace,monospace;overflow-wrap:anywhere;color:var(--mp-text-muted);">Build SHA: __ANAS_BUILD_SHA__ | SW: r26 | Env: Staging</p>
-                    <p style="line-height:1.8;font-size:13px;margin:12px 0 6px;">نظام لإدارة المبيعات والمشتريات والعملاء والموردين والمخزون والديون والصندوق والتقارير، مع أدوات الاستيراد والنسخ الاحتياطي بحسب الوظائف المتاحة في هذه النسخة.</p>
-                    <p style="line-height:1.8;font-size:12px;color:var(--mp-text-muted);margin:0;">تُحفظ البيانات والإعدادات وفق آلية التخزين المفعّلة في التطبيق. احتفظ بنسخة احتياطية منتظمة من بياناتك.</p>
-                </div>
-
-                <button type="button" class="btn-full-submit" id="anasSafeUpdateButton" onclick="safeUpdateAppUI()">🔄 تحديث الواجهة مع حفظ البيانات</button>
-                <p id="anasSafeUpdateStatus" role="status" aria-live="polite" style="margin:8px 0 12px;color:var(--mp-text-muted);font-size:12px;line-height:1.6;">يحدّث ملفات التطبيق دون مسح بياناتك المحلية.</p>
-                <button class="btn-full-submit" onclick="saveAppSettings()">💾 حفظ الإعدادات</button>
-            </div>
         </section>
 
         <!-- 12. شاشة المستخدمين والصلاحيات -->

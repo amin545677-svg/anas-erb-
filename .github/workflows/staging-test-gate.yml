@@ -236,6 +236,8 @@ jobs:
         run: npm install --no-save --package-lock=false playwright@1.56.1 @firebase/rules-unit-testing@4.0.1 firebase@11.0.2
       - name: Install headless Chromium and system dependencies
         run: npx playwright install chromium
+      - name: Verify isolated MicroPOS printer screen at 360px and 412px
+        run: node --test tests/printer-screen-integration.test.mjs tests/printer-settings-mobile-chromium.test.mjs
       - name: Verify multilingual language switching and persistence in Chromium
         run: node --test tests/i18n_chromium.test.mjs
       - name: Run full truck POS, airplane hard reload, single replay and HTTP 409 conflict acceptance
