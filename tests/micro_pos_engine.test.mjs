@@ -171,48 +171,23 @@ test('Hasib product picker preserves a configured zero price and rejects invalid
 });
 
 
-test('printer is a three-card progressive-disclosure section inside Settings and preserves legacy settings contract', () => {
-  const page = readFileSync('warehouse-transfer-audit.js', 'utf8');
-  const engine = readFileSync('printing/arabic-escpos-engine.js', 'utf8');
-  assert.ok(page.includes("document.getElementById('view-settings')"));
-  assert.ok(page.includes("settingsHeader.insertAdjacentElement('afterend',panel)"));
-  assert.ok(page.includes('<details class="pt-card pt-advanced" id="anasThermalAdvanced">'));
-  assert.ok(page.includes('3. إعدادات متقدمة وسجل التشخيص'));
-  assert.doesNotMatch(page, /view-printer|anas-dashboard-printer-entry|dashboardActions\.appendChild\(entry\)/);
-  assert.ok(page.includes('إعدادات الطابعة'));
-  assert.ok(page.includes('id="anasThermalNetworkFields" hidden'));
-  assert.ok(page.includes('id="anasThermalBleFields" hidden'));
-  assert.ok(page.includes('id="anasThermalDiagnostic"'));
-  assert.ok(page.includes('Chunks: '));
-  assert.ok(page.includes('@media(max-width:420px)'));
-  assert.ok(page.includes('min-height:46px'));
-  assert.ok(page.includes('flex-direction:column'));
-  for (const id of ['anasThermalPaper','anasThermalTransport','anasThermalAndroidPrinter','anasThermalGateway','anasThermalService','anasThermalCharacteristic','anasThermalChunk','anasThermalFont','anasThermalMargin','anasThermalCopies','anasThermalCut','anasThermalDrawer','anasThermalAuto','anasThermalFooter','anasThermalPreview','anasThermalSave','anasThermalTest','anasThermalRetry','anasThermalConfirm']) {
-    assert.ok(page.includes(id), 'settings printer disclosure must include ' + id);
-  }
-  assert.equal((page.match(/id="anasThermalSave"/g) || []).length, 1);
-  assert.equal((page.match(/id="anasThermalTest"/g) || []).length, 1);
-  assert.match(page, /تم حفظ إعدادات الطابعة بنجاح/);
-  assert.doesNotMatch(page, /alert\s*\(/);
-  assert.doesNotMatch(page, /saveAppSettings/);
-  for (const id of ['cfgPrinterWidth','cfgPrinterTransport','cfgPrinterGatewayUrl','cfgPrinterBleServiceUuid','cfgPrinterBleCharacteristicUuid','cfgPrinterBleChunkSize','cfgPrinterRightMarginPx','cfgPrinterFontSizePx','cfgPrinterCutPaperMode','cfgPrinterOpenDrawerMode','cfgPrinterAutoPrintAfterSave','cfgReceiptFooter']) {
-    assert.ok(page.includes(id), 'legacy settings must be synchronized: ' + id);
-  }
-  assert.match(page, /engine\.saveSettings\(s\)/);
-  assert.match(page, /window\.saveDBDurably\(\)/);
-  assert.match(page, /printerCopies:s\.copies/);
-  assert.match(page, /printer:s/);
-  for (const field of ['rightMarginPx','fontSizePx','cutPaperMode','openDrawerMode','autoPrintAfterSave']) {
-    assert.ok(engine.includes(field), 'ESC/POS engine must consume ' + field);
-  }
-  assert.match(engine, /copies:settings\.copies\?\?1/);
-  assert.match(engine, /INVALID_PRINTER_COPIES/);
-  assert.ok(page.includes('getPairedPrinters'));
-  assert.ok(page.includes('setDefaultPrinter'));
-  assert.ok(page.includes('confirmPrinted'));
-  assert.doesNotMatch(engine, /anas-printer-studio-module/);
+test('canonical MicroPOS printer settings are isolated and use the durable print engine',()=>{
+ const html=readFileSync('index.html','utf8');
+ const legacy=readFileSync('warehouse-transfer-audit.js','utf8');
+ const engine=readFileSync('printing/arabic-escpos-engine.js','utf8');
+ assert.match(html,/id="view-printer-settings"/);
+ assert.match(html,/id="anasPrinterSettings"/);
+ assert.match(html,/onclick="anasDiscoverPrinterFromSettings\(\)">بحث/);
+ assert.match(html,/async function anasDiscoverPrinterFromSettings\(\)[\s\S]{0,1500}getPairedPrinters/);
+ assert.match(html,/async function anasDiscoverPrinterFromSettings\(\)[\s\S]{0,1800}setDefaultPrinter/);
+ assert.match(html,/async function savePrinterSettings\(\)[\s\S]{0,1300}saveDBDurably\(\)/);
+ assert.doesNotMatch(legacy,/anasThermalPrinterPanel|group\.hidden=true/);
+ assert.doesNotMatch(legacy,/إعدادات الطابعة/);
+ for(const field of ['rightMarginPx','fontSizePx','cutPaperMode','openDrawerMode','autoPrintAfterSave'])assert.ok(engine.includes(field));
+ assert.match(engine,/copies:settings\.copies\?\?1/);
+ assert.match(engine,/INVALID_PRINTER_COPIES/);
 });
-test('legacy printer fields are hidden in general settings, not duplicated as another screen',()=>{
- const page=readFileSync('warehouse-transfer-audit.js','utf8');
- assert.match(page,/group\.hidden=true/);
+test('legacy printer injector and field-hiding side effects are absent',()=>{
+ const legacy=readFileSync('warehouse-transfer-audit.js','utf8');
+ assert.doesNotMatch(legacy,/anasThermalPrinterPanel|anasThermalSave|anasThermalTest|group\.hidden=true/);
 });

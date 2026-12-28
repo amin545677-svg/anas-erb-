@@ -9,7 +9,7 @@ test("MicroPOS printer settings are isolated and the legacy injected duplicate i
  assert.equal((html.match(/id="anasPrinterSettings"/g)||[]).length,1);
  assert.match(screen,/id="anasPrinterSettings"/);
  assert.doesNotMatch(settings,/cfgPrinter(FontSizePx|RightMarginPx|Copies|DeviceName|Width|Transport)/);
- assert.doesNotMatch(legacy,/الاتصال والورق|إعدادات الإيصال|إعدادات متقدمة وسجل التشخيص|anasThermalPrinterPanel/);
+ assert.doesNotMatch(legacy,/anasThermalPrinterPanel|anasThermalSave|anasThermalTest/);
  assert.match(panel,/onclick="anasDiscoverPrinterFromSettings\(\)">بحث/);
  assert.match(html,/async function anasDiscoverPrinterFromSettings\(\)[\s\S]{0,900}getPairedPrinters/);
  assert.match(html,/async function anasDiscoverPrinterFromSettings\(\)[\s\S]{0,1500}setDefaultPrinter/);
