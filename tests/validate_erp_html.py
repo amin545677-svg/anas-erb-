@@ -93,7 +93,7 @@ def main():
     more_end = source.find('<!-- 3. شاشة المبيعات', more_start)
     more_markup = source[more_start:more_end] if more_start >= 0 and more_end > more_start else ""
     secondary_modules = ["trucks", "warehouse-transfer", "warehouse-stock",
-                         "users", "settings", "sync", "ai-excel-hub"]
+                         "users", "settings", "printer-settings", "sync", "ai-excel-hub"]
     missing_secondary = [module for module in secondary_modules
                          if f'data-secondary-module="{module}"' not in more_markup]
     if not ai_hub_drawer_entry:
@@ -107,11 +107,11 @@ def main():
         errors.append("r40 dashboard must keep secondary logistics and child actions outside primary navigation")
     else:
         print("PASS: r39 dashboard exposes all eight primary modules without secondary or child-action duplication")
-    if len(re.findall(r'<button\b[^>]*class="anas-more-card"[^>]*>', more_markup)) != 7 or missing_secondary:
-        errors.append("More workspace must expose seven secondary tools; missing: " +
+    if len(re.findall(r'<button\b[^>]*class="anas-more-card"[^>]*>', more_markup)) != 8 or missing_secondary:
+        errors.append("More workspace must expose eight secondary tools; missing: " +
                       ", ".join(missing_secondary or ["expected exactly eight secondary cards"]))
     else:
-        print("PASS: More workspace retains seven secondary operational tools")
+        print("PASS: More workspace retains eight secondary operational tools")
     # Guard the mobile interaction/accessibility CSS used by the semantic dashboard button.
     touch_interaction_guards = [
         'button, [role="button"], .grid-card-item, .menu-action-card {',
