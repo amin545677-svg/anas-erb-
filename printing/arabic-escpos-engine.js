@@ -104,6 +104,7 @@ function createQueue({storage,send,now=()=>new Date().toISOString()}={}){
     const q=await read(),item=q.find(value=>value.id===key);
     if(!item)throw Error("PRINT_JOB_NOT_FOUND");
     if(item.status==="PRINTED")return{id:item.id,status:"PRINTED",duplicate:true};
+    if(item.status==="SENT")return{id:item.id,status:"SENT",physicalOutputConfirmed:false,duplicate:true};
     if(item.status==="HANDED_OFF")return{id:item.id,status:"HANDED_OFF",confirmationRequired:true,duplicate:true};
     item.attempts++;
     try{

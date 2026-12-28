@@ -30,7 +30,7 @@ test("native Android print bridge is resolved using the exact AnasPrintBridge We
 
 test("RawBT handoff is not falsely recorded as printed and requires explicit confirmation",async()=>{const values=new Map(),storage={getItem:k=>values.get(k)||null,setItem:async(k,v)=>values.set(k,v),flushDurableItems:async()=>{}};const q=engine.createPrintQueue({storage,send:async()=>({status:"RAWBT_HANDOFF_REQUESTED"}),now:()=>"2026-12-22T00:00:00.000Z"});const enq=await q.enqueue(new Uint8Array([1]),{idempotencyKey:"rawbt-1"});const handoff=await q.retry(enq.id);assert.equal(handoff.status,"HANDED_OFF");assert.equal((await q.list())[0].status,"HANDED_OFF");assert.equal((await q.retry(enq.id)).confirmationRequired,true);assert.equal((await q.confirmPrinted(enq.id)).status,"PRINTED");});
 
-test("invoice thermal routing uses ESC/POS for configured or connected transports and system printing as fallback",()=>{const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");assert.match(html,/if\s*\(!thermal\s*\|\|\s*!window\.ANASResilientStorage\s*\|\|\s*typeof thermal\.printDocument\s*!==\s*'function'\)\s*\{\s*return printThermalReceipt\(invoice,\s*paper\)/);assert.match(html,/if\s*\(transport\s*!==\s*'auto'\s*\|\|\s*networkUrl\)\s*\{\s*return printThermalReceiptWithEngine\(invoice,\s*paper\)/);assert.match(html,/connected === true\s*\?\s*printThermalReceiptWithEngine\(invoice,\s*paper\)\s*:\s*printThermalReceipt\(invoice,\s*paper\)/);assert.match(html,/return printThermalReceiptWithEngine\(inv,paper\)/);assert.match(html,/if\(transport==='system'\)\{return printThermalReceipt\(inv,paper\)\|\|\{status:'SYSTEM_PRINT_DIALOG'\};\}/);});
+test("invoice thermal routing uses ESC/POS on native Android and reserves system printing for explicit A4/system selection",()=>{const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");assert.match(html,/window\.__ANAS_ANDROID_NATIVE__===true\)\{alert\('محرك ESC\/POS غير متاح داخل تطبيق ANAS ERP/);assert.match(html,/if\s*\(transport\s*!==\s*'auto'\s*\|\|\s*networkUrl\)\s*\{\s*return printThermalReceiptWithEngine\(invoice,\s*paper\)/);assert.match(html,/connected === true\s*\?\s*printThermalReceiptWithEngine\(invoice,\s*paper\)\s*:\s*printThermalReceipt\(invoice,\s*paper\)/);assert.match(html,/return printThermalReceiptWithEngine\(inv,paper\)/);assert.match(html,/if\(transport==='system'\)\{return printThermalReceipt\(inv,paper\)\|\|\{status:'SYSTEM_PRINT_DIALOG'\};\}/);});
 
 test("automatic transport falls back to USB bulk OUT after Bluetooth and Android are unavailable",async()=>{const oldNavigator=Object.getOwnPropertyDescriptor(globalThis,"navigator"),oldAndroid=globalThis.Android;let transferred="";const device={vendorId:1234,productId:5678,serialNumber:"USB-1",configurations:[{configurationValue:1,interfaces:[{interfaceNumber:2,alternates:[{alternateSetting:0,endpoints:[{direction:"out",type:"bulk",endpointNumber:3}]}]}]}],configuration:null,open:async()=>{},selectConfiguration:async()=>{device.configuration=device.configurations[0];},claimInterface:async()=>{},transferOut:async(_endpoint,data)=>{transferred=Buffer.from(data).toString("hex");return{status:"ok",bytesWritten:data.length};},close:async()=>{}};Object.defineProperty(globalThis,"navigator",{configurable:true,value:{usb:{getDevices:async()=>[],requestDevice:async()=>device}}});delete globalThis.Android;try{const result=await engine.sendPreferred(new Uint8Array([0x1d,0x76,0x30]),{transport:"auto",allowRawBTFallback:false});assert.equal(result.transport,"usb");assert.equal(transferred,"1d7630");}finally{if(oldNavigator)Object.defineProperty(globalThis,"navigator",oldNavigator);else delete globalThis.navigator;if(oldAndroid===undefined)delete globalThis.Android;else globalThis.Android=oldAndroid;}});
 test("network adapter posts raw ESC POS bytes to an explicitly configured HTTP gateway",async()=>{const oldFetch=globalThis.fetch;let request=null;globalThis.fetch=async(url,options)=>{request={url,options};return{ok:true,status:202};};try{const bytes=new Uint8Array([0x1b,0x40]);const result=await engine.sendViaNetwork(bytes,{networkUrl:"https://print-gateway.example/print"});assert.equal(result.status,"SENT_TO_GATEWAY");assert.equal(request.options.method,"POST");assert.equal(request.options.credentials,"omit");assert.deepEqual(Array.from(request.options.body),[0x1b,0x40]);}finally{globalThis.fetch=oldFetch;}});
@@ -89,17 +89,15 @@ test("custom report XLSX export neutralizes formula cells and sanitizes Unicode 
 });
 
 
-test("explicit Bluetooth selection hands off to RawBT when Web Bluetooth is unavailable",async()=>{
+test("explicit Bluetooth transport never falls back to RawBT when Web Bluetooth is unavailable",async()=>{
  const oldLocation=Object.getOwnPropertyDescriptor(globalThis,"location"),oldNavigator=Object.getOwnPropertyDescriptor(globalThis,"navigator"),oldAndroid=globalThis.Android;
  let href="";
  Object.defineProperty(globalThis,"location",{configurable:true,value:{set href(value){href=value;},get href(){return href;}}});
  Object.defineProperty(globalThis,"navigator",{configurable:true,value:{}});
  delete globalThis.Android;
  try{
-  const result=await engine.sendPreferred(new Uint8Array([0x1d,0x76,0x30]),{transport:"bluetooth"});
-  assert.equal(result.status,"RAWBT_HANDOFF_REQUESTED");
-  assert.match(href,/^rawbt:base64,/);
-  await assert.rejects(()=>engine.sendPreferred(new Uint8Array([1]),{transport:"bluetooth",allowRawBTFallback:false}),/WEB_BLUETOOTH_UNAVAILABLE/);
+  await assert.rejects(()=>engine.sendPreferred(new Uint8Array([0x1d,0x76,0x30]),{transport:"bluetooth"}),/WEB_BLUETOOTH_UNAVAILABLE/);
+  assert.equal(href,"","explicit Bluetooth failure must not launch RawBT");
  }finally{
   if(oldLocation)Object.defineProperty(globalThis,"location",oldLocation);else delete globalThis.location;
   if(oldNavigator)Object.defineProperty(globalThis,"navigator",oldNavigator);else delete globalThis.navigator;
@@ -203,9 +201,12 @@ test("Bluetooth first-time discovery persists the selected device before queuein
  }
 });
 
-test("explicit Bluetooth mode keeps RawBT fallback when Web Bluetooth is unavailable",()=>{
+test("native printer selection uses the paired Bluetooth list and persists the approved MAC",()=>{
  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
- assert.match(html,/transport==='bluetooth'&&window.navigator\?\.bluetooth\?\.requestDevice/);
+ assert.match(html,/typeof devices==='string'\)\{try\{devices=JSON\.parse\(devices\)/);
+ assert.match(html,/printerDeviceId:chosen\.address/);
+ assert.match(html,/bridge\.setDefaultPrinter\(chosen\.address\)!==true/);
+ assert.match(html,/id="cfgPrinterDeviceName" dir="ltr"/);
 });
 
 test("printer errors are localized and Web Bluetooth guidance points to RawBT or Android",()=>{
@@ -285,3 +286,24 @@ test("bottom margin and copies change rendered canvas and ESC/POS bytes",()=>{
 
 
 test("thermal receipt accepts configured title and field labels",()=>{const r=engine.buildInvoiceReceipt({invoiceTotalMinor:0n,paidMinor:0n,invoiceLabels:{salesInvoice:"مبيعات",number:"رقم:",date:"تاريخ:",customer:"عميل"}});assert.equal(r.title,"مبيعات");assert.equal(r.fields[0][0],"رقم:");assert.equal(engine.buildInvoiceReceipt({invoiceTotalMinor:0n,paidMinor:0n,invoiceLabels:{}}).title,"فاتورة مبيعات");});
+
+test("SPP socket submission is SENT, never PRINTED, and retry does not resend",async()=>{
+ const values=new Map(),storage={getItem:k=>values.get(k)||null,setItem:async(k,v)=>values.set(k,v),flushDurableItems:async()=>{}};
+ let sends=0;const q=engine.createPrintQueue({storage,send:async()=>{sends++;return{transport:"android-spp",status:"SENT_TO_BLUETOOTH_SOCKET"};}});
+ const job=await q.enqueue(new Uint8Array([1,2,3]),{idempotencyKey:"spp-sent-no-confirm"});
+ const sent=await q.retry(job.id);assert.equal(sent.status,"SENT");assert.equal(sent.physicalOutputConfirmed,false);
+ const repeated=await q.retry(job.id);assert.equal(repeated.status,"SENT");assert.equal(repeated.duplicate,true);assert.equal(sends,1);
+ assert.equal((await q.list())[0].status,"SENT");
+});
+test("paired Android bridge discovery parses JSON string and requires valid selected MAC before saving",()=>{
+ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ assert.match(html,/if\(typeof devices==='string'\)\{try\{devices=JSON\.parse\(devices\)/);
+ assert.match(html,/printerMac=String\(printerSelect\?\.value\|\|''\)\.trim\(\)\.toUpperCase\(\)/);
+ assert.match(html,/printerDeviceId:next\.printerMac/);
+ assert.match(html,/setDefaultPrinter\(chosen\.address\)!==true/);
+});
+test("Android native printer approval persists the selected MAC and name synchronously",()=>{
+ const native=readFileSync(new URL("../android/app/src/main/java/dz/anaserp/mobile/MainActivity.kt",import.meta.url),"utf8");
+ assert.match(native,/putString\("printer_mac", device\.address\.uppercase\(\)\)[\s\S]*?\.commit\(\)/);
+ assert.match(native,/putString\("printer_name", device\.name/);
+});
