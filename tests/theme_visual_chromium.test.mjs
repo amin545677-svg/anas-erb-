@@ -66,22 +66,18 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
     assert.equal(initial.printerShortcut, false, 'printer must not appear on the dashboard');
     assert.equal(initial.overflow, false, 'dashboard must not overflow at 390px');
     await page.evaluate(() => window.openView('settings'));
-    await page.locator('#view-settings #anasThermalPrinterPanel').waitFor({ state: 'attached', timeout: 10000 });
-    assert.equal(await page.locator('#view-settings #anasThermalAdvanced').evaluate(el => el.open), false,
-      'advanced printer settings must be collapsed by default');
-    await page.locator('#view-settings details#anasThermalAdvanced > summary').click();
-    await page.locator('#view-settings #anasThermalAdvanced[open]').waitFor({ state: 'attached' });
-    await page.locator('#view-settings details#anasThermalAdvanced > summary').click();
-    assert.equal(await page.locator('#view-settings #anasThermalAdvanced').evaluate(el => el.open), false,
-      'advanced printer settings must be closable and remain collapsed by default');
-    assert.equal(await page.locator('#view-settings #anasThermalPrinterPanel').isVisible(), true,
-      'printer disclosure must be available inside Settings');
-    assert.equal(await page.locator('#view-settings #anasThermalPaper').isVisible(), true,
-      'printer details must expand inside Settings');
-    const printerSettings = page.locator('#view-settings #anasPrinterSettings');
-    assert.equal(await printerSettings.count(), 1, 'printer settings screen must exist exactly once');
-    assert.equal(await printerSettings.locator('.mp-pr-sticky button').count(), 2, 'one sticky save/test action pair must be rendered');
+    await page.locator('#view-settings').getByText('🖨️ إعدادات الطابعة').click();
+    await page.locator('#view-printer-settings #anasPrinterSettings').waitFor({ state: 'visible', timeout: 10000 });
+    const printerSettings = page.locator('#view-printer-settings #anasPrinterSettings');
+    assert.equal(await printerSettings.count(), 1, 'canonical MicroPOS printer settings must exist exactly once');
+    assert.equal(await printerSettings.locator('.mp-pr-sticky button').count(), 2, 'one fixed save/test action pair must be rendered');
     assert.equal(await printerSettings.locator('details').first().evaluate(el => el.open), false, 'advanced printer settings must be collapsed by default');
+    await printerSettings.locator('details > summary').first().click();
+    assert.equal(await printerSettings.locator('details').first().evaluate(el => el.open), true, 'advanced printer settings must open on demand');
+    await printerSettings.locator('details > summary').first().click();
+    assert.equal(await printerSettings.locator('details').first().evaluate(el => el.open), false, 'advanced printer settings must close on demand');
+    assert.equal(await printerSettings.locator('#cfgPrinterDeviceName').isVisible(), true, 'MicroPOS printer selection must be visible in its dedicated screen');
+    assert.equal(await printerSettings.locator('#cfgPrinterFontSizePx').isVisible(), true, 'MicroPOS font control must be visible in its dedicated screen');
 
     // The settings screen hides the dashboard. Restore it before measuring dashboard geometry.
     await page.evaluate(() => window.openView('dashboard'));
