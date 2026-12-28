@@ -24,7 +24,7 @@ test("MicroPOS printer screen is isolated and responsive at 360px and 412px",asy
   await page.locator("#view-printer-settings .btn-arrow-back").click();
   assert.equal(await page.locator("#view-settings").isVisible(),true);
   await page.evaluate(()=>window.openView("more"));
-  await page.locator("#view-more").getByText("🖨️ إعدادات الطابعة").click();
+  await page.locator("#view-more [data-secondary-module="printer-settings"]").click();
   assert.equal(await page.locator("#view-printer-settings").isVisible(),true);
   await page.close();
  }}finally{await browser.close();}
