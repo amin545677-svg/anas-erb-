@@ -114,7 +114,8 @@ test('real Chromium theme acceptance: eight-module dashboard, purchase OCR, sett
     for (const width of [360, 412]) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate(() => window.openView('settings'));
-      const printer = page.locator('#view-settings #anasPrinterSettings');
+      await page.locator('#view-settings').getByText('🖨️ إعدادات الطابعة').click();
+      const printer = page.locator('#view-printer-settings #anasPrinterSettings');
       const layout = await printer.evaluate(el => ({ clientWidth: el.clientWidth, scrollWidth: el.scrollWidth, rows: [...el.querySelectorAll('.mp-pr-row')].map(row => ({ width: row.clientWidth, scrollWidth: row.scrollWidth, columns: getComputedStyle(row).gridTemplateColumns.split(' ').length })) }));
       assert.equal(layout.scrollWidth <= layout.clientWidth, true, 'printer settings must not overflow at ' + width + 'px');
       assert.ok(layout.rows.length > 10 && layout.rows.every(row => row.width >= 0 && row.scrollWidth <= row.width + 1 && row.columns === 2), 'MicroPOS rows must remain two-column and unclipped at ' + width + 'px');
