@@ -453,3 +453,13 @@ test('report audit skips malformed preferred dates and uses a valid createdAt fa
   assert.equal(day, '2026-11-27');
   assert.equal(h.window.anasGetReportRecordDate({ date: 'not-a-date', createdAt: 'also-invalid' }), null);
 });
+
+test('runtime status bar verifies the canonical r49 staging worker identity', () => {
+  const h = harness({ value: { revision: 1 } }, { revision: 1 });
+  h.buildStamp.textContent = 'Build SHA: abcdef0 | SW: r49 | Env: Staging';
+  h.document.dispatchEvent({ type: 'DOMContentLoaded' });
+  assert.equal(h.bar.dataset.buildIdentityState, 'verified');
+  assert.equal(h.bar.dataset.buildVersion, 'r49');
+  assert.equal(h.bar.dataset.buildSha, 'abcdef0');
+  assert.equal(h.versionBadge.textContent, 'SW: r49 | Build SHA: abcdef0');
+});
