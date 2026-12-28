@@ -131,9 +131,13 @@ function createQueue({storage,send,now=()=>new Date().toISOString()}={}){
    const key=String(id),q=await read(),item=q.find(value=>value.id===key);
    if(!item)throw Error("PRINT_JOB_NOT_FOUND");
    if(item.status==="PRINTED")return{id:item.id,status:"PRINTED",duplicate:true};
-   if(item.status!=="HANDED_OFF")throw Error("PRINT_JOB_NOT_AWAITING_CONFIRMATION");
-   item.status="PRINTED";item.printedAt=now();item.confirmedByUser=true;await saveQueue(storage,q);
-   return{id:item.id,status:"PRINTED",confirmed:true};
+   // Explicit user confirmation may close a PENDING job after Android's
+   // system-print fallback; this path never sends the queued payload again.
+   if(!["HANDED_OFF","PENDING"].includes(item.status))throw Error("PRINT_JOB_NOT_AWAITING_CONFIRMATION");
+   const confirmationSource=item.status==="HANDED_OFF"?"transport-handoff":"user-confirmed-system-dialog";
+   item.status="PRINTED";item.printedAt=now();item.confirmedByUser=true;item.confirmationSource=confirmationSource;
+   await saveQueue(storage,q);
+   return{id:item.id,status:"PRINTED",confirmed:true,confirmationSource};
   },
   async list(){return(await read()).map(item=>({id:item.id,status:item.status,attempts:item.attempts,metadata:item.metadata,lastError:item.lastError||null}));}
  });
