@@ -1480,7 +1480,7 @@ test('ESC/POS invoice, payment and statement receipts reconcile exact balances, 
   const windowObject = { localStorage:{ getItem:()=>null, setItem:()=>{} }, navigator:{} };
   const moduleObject = { exports:{} }; new Function('window', 'module', engineSource)(windowObject, moduleObject);
   const thermal = moduleObject.exports;
-  const invoice = thermal.buildInvoiceReceipt({ businessName:'ANAS ERP', invoiceNumber:'INV-١٢٣', date:'2026-۱۱-۲۴', oldDebtMinor:10000n, invoiceTotalMinor:25000n, paidMinor:15000n, items:[] });
+  const invoice = thermal.buildInvoiceReceipt({ businessName:'ANAS ERP', invoiceNumber:'INV-١٢٣', date:'2026-۱۱-۲۴', oldDebtMinor:10000n, invoiceTotalMinor:25000n, paidMinor:15000n, displaySettings:{ showCustomerPreviousDebt:true }, items:[] });
   const payment = thermal.buildPaymentReceipt({ businessName:'ANAS ERP', receiptNumber:'RC-٤٥٦', date:'2026-۱۱-۲۴', debtBeforeMinor:20000n, amountMinor:5000n });
   const statement = thermal.buildCustomerStatementReceipt({ businessName:'ANAS ERP', customerName:'عميل اختبار', openingBalanceMinor:10000n, invoiceTotalMinor:25000n, paidMinor:15000n, returnCreditMinor:0n, adjustmentDebitMinor:0n, adjustmentCreditMinor:0n, closingBalanceMinor:20000n, rows:[] });
   assert.ok(invoice.totals.some(row=>row[1]==='100.00 + 250.00 - 150.00 = 200.00'));
