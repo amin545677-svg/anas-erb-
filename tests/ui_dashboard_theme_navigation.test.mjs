@@ -101,10 +101,10 @@ test('invoice action buttons and AI import category controls have theme-safe con
 });
 
 
-test('More workspace contains seven secondary tools without duplicating primary modules', () => {
+test('More workspace contains eight secondary tools without duplicating primary modules', () => {
   const more = html.slice(html.indexOf('<section id="view-more"'), html.indexOf('<!-- 3. شاشة المبيعات'));
-  assert.equal((more.match(/class="anas-more-card"/g) || []).length, 7);
-  for (const action of ["trucks","warehouse-transfer","warehouse-stock","users","settings","sync","ai-excel-hub"]) {
+  assert.equal((more.match(/class="anas-more-card"/g) || []).length, 8);
+  for (const action of ["trucks","warehouse-transfer","warehouse-stock","users","settings","printer-settings","sync","ai-excel-hub"]) {
     assert.ok(more.includes('data-secondary-module="' + action + '"'), "More workspace is missing " + action);
     assert.ok(more.includes("openView('" + action + "')"), "More workspace route is missing " + action);
   }
@@ -113,7 +113,7 @@ test('More workspace contains seven secondary tools without duplicating primary 
   }
   assert.ok(html.includes('data-nav-view="more"'));
   assert.ok(html.includes("onclick=\"openView('more')\""));
-  for (const view of ["expenses","trucks","warehouse-transfer","warehouse-stock","users","settings","sync","ai-excel-hub"]) {
+  for (const view of ["expenses","trucks","warehouse-transfer","warehouse-stock","users","settings","printer-settings","sync","ai-excel-hub"]) {
     assert.ok(html.includes('id="view-' + view + '"'), "Missing destination view " + view);
   }
 });
