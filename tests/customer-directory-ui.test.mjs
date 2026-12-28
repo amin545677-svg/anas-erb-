@@ -43,5 +43,5 @@ test('staging shell, build manifest and service worker all load and cache the di
   assert.match(index, /<script src="\.\/customer-directory-ui\.js" defer><\/script>/);
   assert.match(build, /'customer-directory-ui\.js'/);
   assert.match(worker, /'\.\/customer-directory-ui\.js'/);
-  assert.match(worker, /const APP_VERSION = 'r48'/);
+  assert.match(worker, /const APP_VERSION = 'r49'/);
 });
