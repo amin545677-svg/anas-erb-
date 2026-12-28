@@ -371,7 +371,7 @@ class MainActivity : FragmentActivity() {
             return try {
                 val device = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.firstOrNull { it.address.equals(address.trim(), true) }
                     ?: run { lastPrintError = "الطابعة المحددة غير موجودة ضمن الأجهزة المقترنة. أعد الاقتران ثم اخترها مجدداً."; return false }
-                printerPrefs.edit().putString("printer_mac", device.address.uppercase()).putString("printer_name", device.name ?: "Bluetooth printer").apply()
+                if (!printerPrefs.edit().putString("printer_mac", device.address.uppercase()).putString("printer_name", device.name ?: "Bluetooth printer").commit()) { lastPrintError = "تعذر حفظ الطابعة المعتمدة في Android."; return false }
                 lastPrintError = "تم اعتماد الطابعة (" + device.address + ")."; true
             } catch (error: SecurityException) { lastPrintError = "رفض Android الوصول إلى قائمة Bluetooth. تحقق من الأذونات."; false }
         }

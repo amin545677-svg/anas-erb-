@@ -2892,7 +2892,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <label><input type="radio" name="cfgPrinterTransportChoice" value="network"> WIFI — 58/80mm</label>
                     <label><input type="radio" name="cfgPrinterTransportChoice" value="usb"> USB — 58/80mm</label>
                   </div><select id="cfgPrinterTransport" hidden><option value="auto">تلقائي</option><option value="system">طباعة النظام</option><option value="android">Bluetooth</option><option value="network">WIFI</option><option value="usb">USB</option><option value="rawbt">RawBT</option></select></div>
-                  <div class="mp-pr-row"><label for="cfgPrinterDeviceName">اختيار الطابعة / العنوان</label><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px"><input id="cfgPrinterDeviceName" type="text" value="0" dir="ltr"><button type="button" onclick="anasDiscoverPrinterFromSettings()">بحث</button></div></div>
+                  <div class="mp-pr-row"><label for="cfgPrinterDeviceName">اختيار الطابعة / العنوان</label><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px"><select id="cfgPrinterDeviceName" dir="ltr" aria-label="الطابعة المقترنة"><option value="">اضغط بحث لاكتشاف الطابعات المقترنة</option></select><button type="button" onclick="anasDiscoverPrinterFromSettings()">بحث</button></div></div>
                   <div class="mp-pr-row"><label>حجم ورق الطابعة الحرارية</label><div class="mp-pr-radio"><label><input type="radio" name="cfgPrinterPaper" value="80mm">80mm</label><label><input type="radio" name="cfgPrinterPaper" value="58mm" checked>58mm</label></div><select id="cfgPrinterWidth" hidden><option value="58mm">58mm</option><option value="80mm">80mm</option></select></div>
                   <div class="mp-pr-row"><label for="cfgInvoiceTemplate">نموذج الفاتورة</label><select id="cfgInvoiceTemplate"><option value="نموذج 1">نموذج 1</option></select></div>
                   <div class="mp-pr-row"><label for="cfgA4Template">نموذج فاتورة A4</label><select id="cfgA4Template"><option value="نموذج 1">نموذج 1</option></select></div>
@@ -6429,7 +6429,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                         }
                     }
                     let result=await thermal.printDocument(doc,{printer:printerOptions,idempotencyKey:'ANAS-SALE-'+String(inv.id)+'-'+paper+'-'+attemptSuffix});
-                    if(result.status==='QUEUED_FOR_RETRY'){
+                    if(result.status==='QUEUED_FOR_RETRY'){\n                        if(window.__ANAS_ANDROID_NATIVE__===true&&transport==='android'){alert('فشل اتصال Bluetooth SPP: '+(result.error||'سبب غير محدد')+'\\nلم يتم فتح RawBT أو قائمة طباعة بديلة.');return result;}
                         // A failed ESC/POS transport must not end the user's print attempt.
                         // Open the existing Android/browser print dialog as a safe fallback;
                         // keep the queued job pending until the user confirms physical output.
@@ -6442,12 +6442,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                             }else alert('لم يتم تأكيد خروج الورقة. بقيت المهمة معلّقة لمنع تكرار الفاتورة.');
                         }else alert('تعذر الاتصال المباشر بالطابعة ولم تتوفر قائمة طباعة بديلة. حُفظت المهمة لإعادة المحاولة: '+result.queuedId+' — السبب: '+(result.error||'غير محدد'));
                     }
-                    else if(result.status==='HANDED_OFF'){
-                        const physicallyPrinted=window.confirm('تم إرسال بيانات الوصل إلى وسيلة الطباعة ('+String(result.transportResult||'')+'). هل خرجت الورقة فعلياً من الطابعة؟\n\nموافق: تأكيد خروج الورقة.\nإلغاء: إبقاء المهمة معلّقة لمنع تكرار الفاتورة.');
-                        if(physicallyPrinted){try{await thermal.confirmPrinted(result.queuedId);result={...result,status:'PRINTED',confirmedByUser:true};alert('تم تأكيد خروج الوصل وتحديث سجل الطباعة.');}catch(confirmError){alert('خرجت الورقة لكن تعذر تحديث سجل التأكيد: '+String(confirmError?.message||confirmError));}}
-                        else alert('لم يتم تأكيد الطباعة. بقيت المهمة معلّقة ولن يعاد إرسالها تلقائياً.');
-                    }else if(result.status!=='PRINTED')alert('حالة الطباعة: '+String(result.status||'غير معروفة'));
-                    return result;
+                    else if(result.status==='SENT'){alert('أُرسلت بيانات ESC/POS إلى مقبس Bluetooth SPP. هذه الحالة لا تؤكد خروج الورقة؛ تحقق من الطابعة فعلياً.');}\n                    else if(result.status==='HANDED_OFF'){alert('تم تسليم المهمة إلى وسيط خارجي فقط؛ لم تُسجل كطباعة ناجحة.');}\n                    else if(result.status!=='PRINTED')alert('حالة الطباعة: '+String(result.status||'غير معروفة'));\n                    return result;
                 }catch(error){alert('تعذرت الطباعة الحرارية: '+String(error?.message||error));return null;}
             }
             return printThermalReceipt(inv);
@@ -11686,7 +11681,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             const checked=id=>document.getElementById(id)?.checked===true;
             const paper=document.querySelector('input[name="cfgPrinterPaper"]:checked')?.value||'58mm';
             const transport=document.querySelector('input[name="cfgPrinterTransportChoice"]:checked')?.value||'android';
-            return {paper,paperWidthMm:paper,transport:transport==='android'?'android':transport,deviceName:val('cfgPrinterDeviceName').trim(),
+            const printerSelect=document.getElementById('cfgPrinterDeviceName');const printerMac=String(printerSelect?.value||'').trim().toUpperCase();const printerOption=printerSelect?.selectedOptions?.[0];\n            return {paper,paperWidthMm:paper,transport:transport==='android'?'android':transport,deviceId:printerMac,printerDeviceId:printerMac,printerMac,deviceName:printerOption?.dataset?.printerName||'',
               footerText:val('cfgReceiptFooter').trim(),footer:val('cfgReceiptFooter').trim(),a4FooterText:val('cfgA4FooterText').trim(),
               footerTopOffset:Number(val('cfgFooterTopOffset')||10),invoiceTemplate:val('cfgInvoiceTemplate')||'نموذج 1',a4Template:val('cfgA4Template')||'نموذج 1',
               copies:Number(val('cfgPrinterCopies')||1),printerModel:Number(val('cfgPrinterModel')||1),barcodePrinterModel:Number(val('cfgBarcodePrinterModel')||1),a4Margins:AppData.storeConfig?.a4Margins||{right:10,left:10,top:30,bottom:30},invoiceLabels:AppData.storeConfig?.invoiceLabels||{},bottomMarginLines:Number(val('cfgPrinterBottomMarginLines')||0),
@@ -11707,7 +11702,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
               const next=anasPrinterFormSettings();
               if(!thermal?.saveSettings)throw new Error('محرك الطباعة غير متاح.');
               const normalized=thermal.saveSettings(next);
-              AppData.storeConfig={...(AppData.storeConfig||{}),printerWidth:next.paper,printerTransport:next.transport,printerGatewayUrl:next.printerGatewayUrl,
+              AppData.storeConfig={...(AppData.storeConfig||{}),printerWidth:next.paper,printerTransport:next.transport,printerDeviceId:next.printerMac||'',printerDeviceName:next.deviceName||'',printerGatewayUrl:next.printerGatewayUrl,
                 printerBleServiceUuid:next.printerBleServiceUuid,printerBleCharacteristicUuid:next.printerBleCharacteristicUuid,printerBleChunkSize:next.printerBleChunkSize,
                 rightMarginPx:normalized.rightMarginPx,fontSizePx:normalized.fontSizePx,cutPaperMode:normalized.cutPaperMode,openDrawerMode:normalized.openDrawerMode,
                 autoPrintAfterSave:normalized.autoPrintAfterSave,footer:next.footerText,...next};
@@ -11722,21 +11717,29 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             }
         }
         async function anasDiscoverPrinterFromSettings(){
-            const bridge=window.AnasPrintBridge;
+            const bridge=window.AnasPrintBridge,select=document.getElementById('cfgPrinterDeviceName');
             try{
-              if(bridge&&typeof bridge.getPairedPrinters==='function'){
-                const devices=await bridge.getPairedPrinters();const list=Array.isArray(devices)?devices:(devices?.printers||[]);
-                if(!list.length){anasPrinterToast('لا توجد طابعات مقترنة. اقترن بالطابعة من إعدادات Bluetooth أولاً.',true);return;}
-                const chosen=list.find(x=>String(x.name||'').includes('Printer001'))||list[0];
-                document.getElementById('cfgPrinterDeviceName').value=[chosen.name,chosen.address||chosen.mac].filter(Boolean).join(' — ');
-                if(typeof bridge.setDefaultPrinter==='function')await bridge.setDefaultPrinter(chosen.address||chosen.mac||chosen.name);
-                anasPrinterToast('تم اختيار الطابعة: '+String(chosen.name||chosen.address||'Bluetooth'));
-                return;
+              if(!bridge||typeof bridge.getPairedPrinters!=='function')throw new Error('جسر Bluetooth الأصلي غير متاح. افتح تطبيق ANAS ERP المثبّت.');
+              let devices=bridge.getPairedPrinters();
+              if(typeof devices==='string'){try{devices=JSON.parse(devices);}catch(_){throw new Error('استجابة Android لقائمة الطابعات ليست JSON صالحاً.');}}
+              const list=Array.isArray(devices)?devices:(Array.isArray(devices?.printers)?devices.printers:[]);
+              const valid=list.map(item=>({name:String(item?.name||'Bluetooth printer').trim(),address:String(item?.address||item?.mac||'').trim().toUpperCase()}))
+                .filter(item=>/^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/.test(item.address));
+              if(!valid.length)throw new Error('لم يعثر Android على طابعة مقترنة بعنوان MAC صالح. تحقق من الاقتران وإذن الأجهزة القريبة.');
+              select.replaceChildren();
+              valid.forEach(item=>{const option=document.createElement('option');option.value=item.address;option.textContent=item.name+' — '+item.address;option.dataset.printerName=item.name;select.appendChild(option);});
+              const preferred=valid.findIndex(item=>/Printer001/i.test(item.name));select.selectedIndex=preferred>=0?preferred:0;
+              const chosen=valid[select.selectedIndex];
+              if(typeof bridge.setDefaultPrinter!=='function'||bridge.setDefaultPrinter(chosen.address)!==true){
+                const reason=typeof bridge.getLastPrintError==='function'?String(bridge.getLastPrintError()||'تعذر اعتماد الطابعة.'): 'Android لم يؤكد اعتماد الطابعة.';
+                throw new Error(reason);
               }
-              const thermal=window.ANASArabicEscPos;
-              if(thermal?.discoverBluetoothPrinter){const device=await thermal.discoverBluetoothPrinter({transport:'bluetooth'});document.getElementById('cfgPrinterDeviceName').value=device.deviceName||device.deviceId;anasPrinterToast('تم العثور على طابعة Bluetooth LE.');return;}
-              anasPrinterToast('اكتشاف الطابعة غير متاح في هذا الجهاز.',true);
-            }catch(error){anasPrinterToast('تعذر البحث: '+String(error?.message||error),true);}
+              const previous=AppData.storeConfig||{};
+              AppData.storeConfig={...previous,printerDeviceId:chosen.address,printerMac:chosen.address,printerDeviceName:chosen.name,printerTransport:'android'};
+              if(typeof saveDB!=='function'||saveDB()!==true||typeof saveDBDurably!=='function'||await saveDBDurably()!==true){AppData.storeConfig=previous;throw new Error('تعذر حفظ اسم الطابعة وعنوان MAC في التخزين الدائم.');}
+              window.ANASArabicEscPos?.saveSettings?.({...window.ANASArabicEscPos.getSettings(),transport:'android',deviceId:chosen.address,deviceName:chosen.name});
+              anasPrinterToast('تم اعتماد وحفظ '+chosen.name+' — '+chosen.address);
+            }catch(error){anasPrinterToast('تعذر البحث/الاعتماد: '+String(error?.message||error),true);}
         }
         function anasEditA4Margins(){
  const prior={right:10,left:10,top:30,bottom:30,...(AppData.storeConfig?.a4Margins||{})},modal=document.createElement('div');
@@ -11766,7 +11769,7 @@ function anasEditInvoiceLabels(){
             const selectedTransport=document.querySelector('input[name="cfgPrinterTransportChoice"]:checked')?.value||'android';
             const selectedDevice=String(document.getElementById('cfgPrinterDeviceName')?.value||'').trim();
             const paired=!!(window.ANASArabicEscPos?.getSettings?.().deviceId||AppData.storeConfig?.printerDeviceId);
-            if(selectedTransport==='android'&&!paired&&(!selectedDevice||selectedDevice==='0')){anasPrinterToast('اختر طابعة البلوتوث أولاً',true);return;}
+            if(selectedTransport==='android'&&!/^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/.test(selectedDevice.toUpperCase())){anasPrinterToast('ابحث عن طابعة مقترنة واخترها من القائمة أولاً.',true);return;}\n            if(selectedTransport==='android'&&window.AnasPrintBridge?.setDefaultPrinter?.(selectedDevice.toUpperCase())!==true){anasPrinterToast(window.AnasPrintBridge?.getLastPrintError?.()||'تعذر اعتماد عنوان MAC للطابعة.',true);return;}
             if(!(await savePrinterSettings()))return;
             const paper=document.querySelector('input[name="cfgPrinterPaper"]:checked')?.value||'58mm';
             const sample={id:'TEST-'+Date.now(),date:new Date().toLocaleDateString('en-CA'),customerName:'اختبار الطابعة',oldDebt:0,total:0,paid:0,items:[{name:'اختبار الطباعة — ANAS ERP',qty:1,price:0,total:0}]};
