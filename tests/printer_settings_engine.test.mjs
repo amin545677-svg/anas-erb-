@@ -58,8 +58,8 @@ test('copies change payload size and invoice display flags change document conte
   assert.ok(two.payload.length > one.payload.length);
   const base = engine.buildInvoiceReceipt({ invoiceTotalMinor: 100, paidMinor: 0, oldDebtMinor: 20, displaySettings: { showCustomerPreviousDebt: true }, customerName: 'Client', customerAddress: 'Street', customerPhone: '0550000000', items: [{ name: 'Tea', description: 'Green tea', quantity: 1, unitPriceMinor: 100, totalMinor: 100 }] });
   const hidden = engine.buildInvoiceReceipt({ invoiceTotalMinor: 100, paidMinor: 0, oldDebtMinor: 20, customerName: 'Client', customerAddress: 'Street', customerPhone: '0550000000', items: [{ name: 'Tea', description: 'Green tea', quantity: 1, unitPriceMinor: 100, totalMinor: 100 }], displaySettings: { showCustomerAddressPhone: false, showCustomerPreviousDebt: false, showProductDescription: false, printProductNameSeparateRow: true } });
-  assert.ok(base.fields.some(row => row[0] === 'العنوان'));
-  assert.ok(!hidden.fields.some(row => row[0] === 'العنوان'));
+  assert.ok(base.fields.some(row => row[0] === 'عنوان العميل'));
+  assert.ok(!hidden.fields.some(row => row[0] === 'عنوان العميل'));
   assert.ok(base.totals.some(row => row[0] === 'الدين السابق'));
   assert.ok(!hidden.totals.some(row => row[0] === 'الدين السابق'));
   assert.ok(hidden.rows.length > 0 && hidden.rows[0].length === 1);
@@ -79,8 +79,8 @@ test('all ten invoice display settings alter thermal, A4 or post-save output mod
   const input = { invoiceTotalMinor: 100, paidMinor: 0, oldDebtMinor: 20, customerName: 'Client', customerAddress: 'Street', customerPhone: '0550000000', taxQr: 'TAX-QR', items: [{ name: 'Tea', code: 'T-01', expiryDate: '2027-01-01', description: 'Green tea', imageUrl: 'https://example.com/tea.png', quantity: 1, unitPriceMinor: 100, totalMinor: 100 }] };
   const off = engine.buildInvoiceReceipt({ ...input, displaySettings: { showCustomerAddressPhone: false, showCustomerPreviousDebt: false, printProductNameSeparateRow: false, showProductDescription: false, showTaxQr: false } });
   const on = engine.buildInvoiceReceipt({ ...input, displaySettings: { showCustomerAddressPhone: true, showCustomerPreviousDebt: true, printProductNameSeparateRow: true, showProductDescription: true, showTaxQr: true } });
-  assert.equal(off.fields.some(row => row[0] === 'العنوان' || row[0] === 'الهاتف'), false);
-  assert.equal(on.fields.some(row => row[0] === 'العنوان'), true);
+  assert.equal(off.fields.some(row => row[0] === 'عنوان العميل' || row[0] === 'رقم الهاتف'), false);
+  assert.equal(on.fields.some(row => row[0] === 'عنوان العميل'), true);
   assert.equal(on.fields.some(row => row[0] === 'QR الضريبة'), true);
   assert.equal(off.totals.some(row => row[0] === 'الدين السابق'), false);
   assert.equal(on.totals.some(row => row[0] === 'الدين السابق'), true);
