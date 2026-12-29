@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const legacy=readFileSync(new URL("../warehouse-transfer-audit.js",import.meta.url),"utf8");
+const native=readFileSync(new URL("../android/app/src/main/java/dz/anaserp/mobile/MainActivity.kt",import.meta.url),"utf8");
+const manifest=readFileSync(new URL("../android/app/src/main/AndroidManifest.xml",import.meta.url),"utf8");
+const engine=readFileSync(new URL("../printing/arabic-escpos-engine.js",import.meta.url),"utf8");
 const section=(id)=>{const start=html.indexOf('<section id="'+id+'"');assert.ok(start>=0);const re=/<section\b[^>]*>|<\/section>/gi;re.lastIndex=start;let depth=0,m;while((m=re.exec(html))){if(/^<section\b/i.test(m[0]))depth++;else depth--;if(depth===0)return html.slice(start,re.lastIndex);}throw Error("unclosed "+id);};
 const settings=section("view-settings"),screen=section("view-printer-settings"),panel=section("anasPrinterSettings");
 test("MicroPOS printer settings are isolated and the legacy injected duplicate is removed",()=>{
@@ -15,7 +18,10 @@ test("MicroPOS printer settings are isolated and the legacy injected duplicate i
  assert.match(html,/async function anasDiscoverPrinterFromSettings\(\)[\s\S]{0,3000}setDefaultPrinter/);
  assert.match(html,/const bluetoothRadio=document\.querySelector\(\x27input\[name="cfgPrinterTransportChoice"\]\[value="android"\]\x27\)/);
  assert.match(html,/printerTransport:\x27android\x27/);
- assert.match(html,/const transport=String\(sc\.printerTransport\|\|printer\.transport\|\|\x27android\x27\)/);
+ assert.match(html,/const transport=\(window\.__ANAS_ANDROID_NATIVE__===true\?\x27android\x27: String\(sc\.printerTransport\|\|printer\.transport\|\|\x27android\x27\)\)/);
+ assert.match(panel,/min-width:64px;white-space:nowrap;flex-shrink:0/);
+ assert.match(html,/result\?\.status===\x27HANDED_OFF\x27/);
+ assert.match(html,/result\?\.errorCode\|\|result\?\.nativeCode/);
  assert.match(html,/async function savePrinterSettings\(\)[\s\S]{0,1300}saveDBDurably\(\)/);
  assert.equal((panel.match(/onclick="savePrinterSettings\(\)">حفظ/g)||[]).length,1);
  assert.equal((panel.match(/onclick="anasTestPrinterSettings\(\)">اختبار الطباعة/g)||[]).length,1);
@@ -25,4 +31,19 @@ test("independent printer navigation exists in More and Settings",()=>{
  assert.match(settings,/onclick="openView\('printer-settings'\)">🖨️ إعدادات الطابعة/);
  assert.match(html,/data-secondary-module="printer-settings" onclick="openView\('printer-settings'\)"/);
  assert.match(screen,/onclick="openView\('settings'\)"/);
+});
+
+test("Android Bluetooth SPP requires both Android 12 runtime permissions and reports native errors",()=>{
+ assert.match(manifest,/android\.permission\.BLUETOOTH_CONNECT/);
+ assert.match(manifest,/android\.permission\.BLUETOOTH_SCAN/);
+ assert.match(native,/hasBluetoothPermissions\(\)/);
+ assert.match(native,/Manifest\.permission\.BLUETOOTH_CONNECT/);
+ assert.match(native,/Manifest\.permission\.BLUETOOTH_SCAN/);
+ assert.match(native,/createRfcommSocketToServiceRecord\(sppUuid\)/);
+ assert.match(native,/output\.write\(bytes\); output\.flush\(\)/);
+ assert.match(native,/lastPrintErrorCode = when \(error\)/);
+ assert.match(native,/IOException: read failed/);
+ assert.match(native,/DEVICE_NOT_CONNECTED/);
+ assert.match(engine,/getLastPrintErrorCode/);
+ assert.match(engine,/error\.code=nativeCode/);
 });
