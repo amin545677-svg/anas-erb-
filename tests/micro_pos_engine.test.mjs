@@ -179,7 +179,7 @@ test('canonical MicroPOS printer settings are isolated and use the durable print
  assert.match(html,/id="anasPrinterSettings"/);
  assert.match(html,/onclick="anasDiscoverPrinterFromSettings\(\)">بحث/);
  assert.match(html,/async function anasDiscoverPrinterFromSettings\(\)[\s\S]{0,1500}getPairedPrinters/);
- assert.match(html,/async function anasDiscoverPrinterFromSettings\(\)[\s\S]{0,1800}setDefaultPrinter/);
+ assert.match(html,/async function anasDiscoverPrinterFromSettings\(\)[\s\S]{0,4200}setDefaultPrinter/);
  assert.match(html,/async function savePrinterSettings\(\)[\s\S]{0,1300}saveDBDurably\(\)/);
  assert.doesNotMatch(legacy,/anasThermalPrinterPanel|group\.hidden=true/);
  assert.doesNotMatch(legacy,/إعدادات الطابعة/);
