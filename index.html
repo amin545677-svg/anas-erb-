@@ -11788,23 +11788,29 @@ function anasEditInvoiceLabels(){
 }
 
         async function anasTestPrinterSettings(){
-            const selectedTransport=document.querySelector('input[name="cfgPrinterTransportChoice"]:checked')?.value||'android';
-            const selectedDevice=String(document.getElementById('cfgPrinterDeviceList')?.value||'').trim();
-            const paired=!!(window.ANASArabicEscPos?.getSettings?.().deviceId||AppData.storeConfig?.printerDeviceId);
-            if(selectedTransport==='android'&&!/^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/.test(selectedDevice.toUpperCase())){anasPrinterToast('ابحث عن طابعة مقترنة واخترها من القائمة أولاً.',true);return;}
-            if(selectedTransport==='android'&&window.AnasPrintBridge?.setDefaultPrinter?.(selectedDevice.toUpperCase())!==true){anasPrinterToast(window.AnasPrintBridge?.getLastPrintError?.()||'تعذر اعتماد عنوان MAC للطابعة.',true);return;}
-            if(!(await savePrinterSettings()))return;
-            const paper=document.querySelector('input[name="cfgPrinterPaper"]:checked')?.value||'58mm';
-            const sample={id:'TEST-'+Date.now(),date:new Date().toLocaleDateString('en-CA'),customerName:'اختبار الطابعة',oldDebt:0,total:0,paid:0,items:[{name:'اختبار الطباعة — ANAS ERP',qty:1,price:0,total:0}]};
-            const result=await printThermalReceiptWithEngine(sample,paper);
-            if(result===true||result?.status==='SENT'||result?.status==='PRINTED'){
-              anasPrinterToast('تم إرسال بيانات ESC/POS عبر المسار المحدد. تحقق من خروج الورقة فعلياً.');
-            }else if(result?.status==='HANDED_OFF'){
-              anasPrinterToast('تم تسليم المهمة إلى وسيط خارجي فقط؛ لم يثبت اتصال Bluetooth SPP أو خروج الورقة.',true);
-            }else{
-              const code=String(result?.errorCode||result?.nativeCode||result?.status||'PRINT_FAILED');
-              const detail=String(result?.error||result?.message||'لم يؤكد Android إرسال ESC/POS عبر SPP.');
-              anasPrinterToast('فشل اختبار Bluetooth SPP ['+code+']: '+detail,true);
+            anasPrinterToast('جاري الاتصال بالطابعة...',false);
+            try {
+                const selectedTransport=document.querySelector('input[name="cfgPrinterTransportChoice"]:checked')?.value||'android';
+                const selectedDevice=String(document.getElementById('cfgPrinterDeviceList')?.value||'').trim();
+                if(selectedTransport==='android'&&!/^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/.test(selectedDevice.toUpperCase())){anasPrinterToast('ابحث عن طابعة مقترنة واخترها من القائمة أولاً.',true);return;}
+                if(selectedTransport==='android'&&window.AnasPrintBridge?.setDefaultPrinter?.(selectedDevice.toUpperCase())!==true){anasPrinterToast(window.AnasPrintBridge?.getLastPrintError?.()||'تعذر اعتماد عنوان MAC للطابعة.',true);return;}
+                if(!(await savePrinterSettings()))return;
+                const paper=document.querySelector('input[name="cfgPrinterPaper"]:checked')?.value||'58mm';
+                const sample={id:'TEST-'+Date.now(),date:new Date().toLocaleDateString('en-CA'),customerName:'اختبار الطابعة',oldDebt:0,total:0,paid:0,items:[{name:'اختبار الطباعة — ANAS ERP',qty:1,price:0,total:0}]};
+                const result=await printThermalReceiptWithEngine(sample,paper);
+                if(result===true||result?.status==='SENT'||result?.status==='PRINTED'){
+                  anasPrinterToast('تم إرسال بيانات ESC/POS عبر المسار المحدد. تحقق من خروج الورقة فعلياً.');
+                }else if(result?.status==='HANDED_OFF'){
+                  anasPrinterToast('تم تسليم المهمة إلى وسيط خارجي فقط؛ لم يثبت اتصال Bluetooth SPP أو خروج الورقة.',true);
+                }else{
+                  const code=String(result?.errorCode||result?.nativeCode||result?.status||'PRINT_FAILED');
+                  const detail=String(result?.error||result?.message||'لم يؤكد Android إرسال ESC/POS عبر SPP.');
+                  anasPrinterToast('فشل اختبار Bluetooth SPP ['+code+']: '+detail,true);
+                }
+            } catch (error) {
+                const detail=String(error?.message||error||'خطأ غير معروف أثناء اختبار الطابعة');
+                anasPrinterToast('فشل اختبار الطابعة: '+detail,true);
+                console.error('[ANAS printer test] failed:',error);
             }
         }
 
