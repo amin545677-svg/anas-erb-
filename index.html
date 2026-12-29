@@ -11668,9 +11668,20 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             setValue('cfgPrinterBottomMarginLines',printer.bottomMarginLines??0);
             const paper=printer.paperWidthMm||printer.paper||sc.printerWidth||'58mm';
             document.querySelectorAll('input[name="cfgPrinterPaper"]').forEach(el=>el.checked=el.value===paper);
-            const transport=printer.transport||sc.printerTransport||'android';
-            const transportRadio=document.querySelector('input[name="cfgPrinterTransportChoice"][value="'+(transport==='bluetooth'?'android':transport)+'"]');
+            const transport=String(sc.printerTransport||printer.transport||'android').toLowerCase();
+            const normalizedTransport=transport==='bluetooth'?'android':transport;
+            const transportRadio=document.querySelector('input[name="cfgPrinterTransportChoice"][value="'+normalizedTransport+'"]');
             if(transportRadio)transportRadio.checked=true;
+            setValue('cfgPrinterTransport',normalizedTransport);
+            const savedMac=String(sc.printerMac||sc.printerDeviceId||printer.printerMac||printer.deviceId||'').trim().toUpperCase();
+            const savedName=String(sc.printerDeviceName||printer.deviceName||'').trim();
+            const deviceList=document.getElementById('cfgPrinterDeviceList');
+            if(deviceList&&/^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/.test(savedMac)){
+              let savedOption=Array.from(deviceList.options).find(option=>option.value===savedMac);
+              if(!savedOption){savedOption=document.createElement('option');savedOption.value=savedMac;savedOption.dataset.printerName=savedName||'Bluetooth printer';savedOption.textContent=(savedName||'Bluetooth printer')+' — '+savedMac;deviceList.appendChild(savedOption);}
+              deviceList.value=savedMac;
+              setValue('cfgPrinterDeviceName',(savedName||'Bluetooth printer')+' — '+savedMac);
+            }
             ['showCustomerAddressPhone','showCustomerPreviousDebt','printProductNameSeparateRow','showExpiryInA4','showProductCodeInA4','showProductDescription','selectA4OnSend','autoPrintAfterSave','showTaxQr','showProductImage'].forEach(key=>{
               const id='cfg'+key.charAt(0).toUpperCase()+key.slice(1);setChecked(id,printer[key]===true||(key==='showCustomerAddressPhone'&&printer[key]!==false));
             });
@@ -11736,14 +11747,19 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
               valid.forEach(item=>{const option=document.createElement('option');option.value=item.address;option.textContent=item.name+' — '+item.address;option.dataset.printerName=item.name;select.appendChild(option);});
               const preferred=valid.findIndex(item=>/Printer001/i.test(item.name));select.selectedIndex=preferred>=0?preferred:0;
               const chosen=valid[select.selectedIndex];nameField.value=chosen.name+' — '+chosen.address;
+              const bluetoothRadio=document.querySelector('input[name="cfgPrinterTransportChoice"][value="android"]');
+              if(bluetoothRadio)bluetoothRadio.checked=true;
+              const transportSelect=document.getElementById('cfgPrinterTransport');if(transportSelect)transportSelect.value='android';
               if(typeof bridge.setDefaultPrinter!=='function'||bridge.setDefaultPrinter(chosen.address)!==true){
                 const reason=typeof bridge.getLastPrintError==='function'?String(bridge.getLastPrintError()||'تعذر اعتماد الطابعة.'): 'Android لم يؤكد اعتماد الطابعة.';
                 throw new Error(reason);
               }
               const previous=AppData.storeConfig||{};
               AppData.storeConfig={...previous,printerDeviceId:chosen.address,printerMac:chosen.address,printerDeviceName:chosen.name,printerTransport:'android'};
-              if(typeof saveDB!=='function'||saveDB()!==true||typeof saveDBDurably!=='function'||await saveDBDurably()!==true){AppData.storeConfig=previous;throw new Error('تعذر حفظ اسم الطابعة وعنوان MAC في التخزين الدائم.');}
-              window.ANASArabicEscPos?.saveSettings?.({...window.ANASArabicEscPos.getSettings(),transport:'android',deviceId:chosen.address,deviceName:chosen.name});
+              const thermal=window.ANASArabicEscPos;
+              if(!thermal?.saveSettings)throw new Error('محرك الطباعة غير متاح لحفظ إعداد Bluetooth.');
+              thermal.saveSettings({...thermal.getSettings(),transport:'android',deviceId:chosen.address,printerMac:chosen.address,deviceName:chosen.name});
+              if(typeof saveDB!=='function'||saveDB()!==true||typeof saveDBDurably!=='function'||await saveDBDurably()!==true){AppData.storeConfig=previous;throw new Error('تعذر حفظ اسم الطابعة وعنوان MAC ونوع Bluetooth في التخزين الدائم.');}
               anasPrinterToast('تم اعتماد وحفظ '+chosen.name+' — '+chosen.address);
             }catch(error){anasPrinterToast('تعذر البحث/الاعتماد: '+String(error?.message||error),true);}
         }
