@@ -18,7 +18,7 @@ test("MicroPOS printer settings are isolated and the legacy injected duplicate i
  assert.match(html,/async function anasDiscoverPrinterFromSettings\(\)[\s\S]{0,3000}setDefaultPrinter/);
  assert.match(html,/const bluetoothRadio=document\.querySelector\(\x27input\[name="cfgPrinterTransportChoice"\]\[value="android"\]\x27\)/);
  assert.match(html,/printerTransport:\x27android\x27/);
- assert.match(html,/const transport=\(window\.__ANAS_ANDROID_NATIVE__===true\?\x27android\x27: String\(sc\.printerTransport\|\|printer\.transport\|\|\x27android\x27\)\)/);
+ assert.match(html,/const transport=\(window\.__ANAS_ANDROID_NATIVE__===true\?\x27android\x27:String\(sc\.printerTransport\|\|printer\.transport\|\|\x27android\x27\)\)/);
  assert.match(panel,/min-width:64px;white-space:nowrap;flex-shrink:0/);
  assert.match(html,/result\?\.status===\x27HANDED_OFF\x27/);
  assert.match(html,/result\?\.errorCode\|\|result\?\.nativeCode/);
