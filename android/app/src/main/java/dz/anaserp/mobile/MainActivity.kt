@@ -360,14 +360,18 @@ class MainActivity : FragmentActivity() {
         private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         private val printerPrefs by lazy { getSharedPreferences("anas_printer", MODE_PRIVATE) }
         @Volatile private var lastPrintError: String = "لم يتم اعتماد طابعة Bluetooth."
+        @Volatile private var lastPrintErrorCode: String = "PRINTER_NOT_APPROVED"
         @JavascriptInterface fun getLastPrintError(): String = lastPrintError
-        private fun hasBluetoothConnectPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        @JavascriptInterface fun getLastPrintErrorCode(): String = lastPrintErrorCode
+        private fun hasBluetoothPermissions(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
+             ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED)
         @JavascriptInterface fun getPairedPrinters(): String {
-            if (!hasBluetoothConnectPermission()) { runOnUiThread { requestBluetoothConnectPermission() }; return "[]" }
-            return try { val adapter = BluetoothAdapter.getDefaultAdapter() ?: return "[]"; org.json.JSONArray().apply { adapter.bondedDevices.orEmpty().forEach { device -> put(org.json.JSONObject().put("name", device.name ?: "Bluetooth printer").put("address", device.address)) } }.toString() } catch (error: SecurityException) { android.util.Log.e("ANAS-PRINT", "Bluetooth list denied", error); "[]" }
+            if (!hasBluetoothPermissions()) { lastPrintErrorCode = "BLUETOOTH_PERMISSION_REQUIRED"; lastPrintError = "يلزم منح إذني BLUETOOTH_CONNECT وBLUETOOTH_SCAN."; runOnUiThread { requestBluetoothPermissions() }; return "[]" }
+            return try { val adapter = BluetoothAdapter.getDefaultAdapter() ?: return "[]"; org.json.JSONArray().apply { adapter.bondedDevices.orEmpty().forEach { device -> put(org.json.JSONObject().put("name", device.name ?: "Bluetooth printer").put("address", device.address)) } }.toString() } catch (error: SecurityException) { lastPrintErrorCode = "SecurityException"; lastPrintError = "Bluetooth permission denied: " + (error.message ?: "SecurityException"); android.util.Log.e("ANAS-PRINT", "Bluetooth list denied", error); "[]" }
         }
         @JavascriptInterface fun setDefaultPrinter(address: String): Boolean {
-            if (!hasBluetoothConnectPermission()) { lastPrintError = "يلزم منح إذن Bluetooth لاعتماد الطابعة."; runOnUiThread { requestBluetoothConnectPermission() }; return false }
+            if (!hasBluetoothPermissions()) { lastPrintErrorCode = "BLUETOOTH_PERMISSION_REQUIRED"; lastPrintError = "يلزم منح إذني BLUETOOTH_CONNECT وBLUETOOTH_SCAN لاعتماد الطابعة."; runOnUiThread { requestBluetoothPermissions() }; return false }
             return try {
                 val device = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.firstOrNull { it.address.equals(address.trim(), true) }
                     ?: run { lastPrintError = "الطابعة المحددة غير موجودة ضمن الأجهزة المقترنة. أعد الاقتران ثم اخترها مجدداً."; return false }
@@ -376,20 +380,20 @@ class MainActivity : FragmentActivity() {
             } catch (error: SecurityException) { lastPrintError = "رفض Android الوصول إلى قائمة Bluetooth. تحقق من الأذونات."; false }
         }
         @JavascriptInterface fun printEscPosBase64(payload: String): Boolean {
-            if (payload.isBlank() || payload.length > 2000000) return false
-            if (!hasBluetoothConnectPermission()) { lastPrintError = "يلزم منح إذن Bluetooth للاتصال بالطابعة."; runOnUiThread { requestBluetoothConnectPermission() }; return false }
+            if (payload.isBlank() || payload.length > 2000000) { lastPrintErrorCode = "INVALID_ESC_POS_PAYLOAD"; lastPrintError = "بيانات ESC/POS فارغة أو تتجاوز الحجم المسموح."; return false }
+            if (!hasBluetoothPermissions()) { lastPrintErrorCode = "BLUETOOTH_PERMISSION_REQUIRED"; lastPrintError = "يلزم منح إذني BLUETOOTH_CONNECT وBLUETOOTH_SCAN للاتصال بالطابعة."; runOnUiThread { requestBluetoothPermissions() }; return false }
             val bytes = try { Base64.decode(payload, Base64.DEFAULT) } catch (error: IllegalArgumentException) { lastPrintError = "بيانات الطباعة غير صالحة."; return false }
-            if (bytes.isEmpty() || bytes.size > 1500000) { lastPrintError = "حجم بيانات الطباعة غير صالح."; return false }
+            if (bytes.isEmpty() || bytes.size > 1500000) { lastPrintErrorCode = "INVALID_ESC_POS_SIZE"; lastPrintError = "حجم بيانات الطباعة غير صالح."; return false }
             val device = try {
                 val adapter = BluetoothAdapter.getDefaultAdapter() ?: run { lastPrintError = "Bluetooth غير مدعوم في هذا الهاتف."; return false }
-                if (!adapter.isEnabled) { lastPrintError = "Bluetooth متوقف. فعّله ثم أعد الطباعة."; return false }
+                if (!adapter.isEnabled) { lastPrintErrorCode = "BLUETOOTH_DISABLED"; lastPrintError = "Bluetooth متوقف. فعّله ثم أعد الطباعة."; return false }
                 val bonded = adapter.bondedDevices.orEmpty()
                 val saved = printerPrefs.getString("printer_mac", null)
                 val approved = resolveApprovedPrinterAddress(saved, bonded.map { it.address }.toSet())
-                    ?: run { lastPrintError = "لم تعتمد طابعة بعد، أو أن الطابعة المعتمدة غير مقترنة. اختر طابعة مقترنة واضغط «اعتماد الطابعة المحددة»."; return false }
+                    ?: run { lastPrintErrorCode = "DEVICE_NOT_CONNECTED"; lastPrintError = "DEVICE_NOT_CONNECTED: لم تعتمد طابعة مقترنة بعنوان MAC محفوظ."; return false }
                 bonded.firstOrNull { it.address.equals(approved, true) }
                     ?: run { lastPrintError = "الطابعة المعتمدة (" + approved + ") غير متاحة ضمن الأجهزة المقترنة."; return false }
-            } catch (error: SecurityException) { lastPrintError = "رفض Android الوصول إلى Bluetooth. تحقق من إذن الأجهزة القريبة."; return false }
+            } catch (error: SecurityException) { lastPrintErrorCode = "SecurityException"; lastPrintError = "SecurityException: " + (error.message ?: "رفض Android الوصول إلى Bluetooth."); return false }
             // @JavascriptInterface methods already run off the UI thread. Stop discovery
             // before RFCOMM connect; active discovery commonly causes SPP connection failures.
             // Try secure SPP first, then insecure SPP for paired ESC/POS printers that expose
@@ -420,17 +424,28 @@ class MainActivity : FragmentActivity() {
                 val connectedSocket = socket ?: throw (lastConnectionError ?: IllegalStateException("تعذر إنشاء اتصال Bluetooth SPP."))
                 connectedSocket.outputStream.use { output -> output.write(bytes); output.flush() }
                 android.util.Log.i("ANAS-PRINT", "ESC/POS payload delivered to approved Bluetooth socket (" + device.address + ", " + bytes.size + " bytes)")
-                lastPrintError = "تم إرسال البيانات إلى الطابعة المعتمدة (" + device.address + ")."
+                lastPrintErrorCode = "SPP_BYTES_FLUSHED"; lastPrintError = "تم تمرير " + bytes.size + " بايت عبر RFCOMM SPP إلى " + device.address + " (flush مكتمل؛ تحقق من خروج الورقة)."
                 true
             } catch (error: Exception) {
                 android.util.Log.e("ANAS-PRINT", "Bluetooth SPP print failed for " + device.address, error)
-                lastPrintError = "فشل الاتصال بالطابعة (" + device.address + "): " + (error.localizedMessage ?: "تحقق من تشغيل الطابعة والاقتران.")
+                lastPrintErrorCode = when (error) {
+                    is SecurityException -> "SecurityException"
+                    is java.io.IOException -> if ((error.message ?: "").contains("read failed", true)) "IOException: read failed" else "IOException: " + (error.message ?: "I/O failure")
+                    else -> error.javaClass.simpleName.ifBlank { "SPP_CONNECTION_FAILED" }
+                }
+                lastPrintError = lastPrintErrorCode + " — " + (error.localizedMessage ?: "فشل RFCOMM SPP مع " + device.address)
                 false
             } finally {
                 try { socket?.close() } catch (_: Exception) { }
             }
         }
-        private fun requestBluetoothConnectPermission() { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 4102) }
+        private fun requestBluetoothPermissions() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val missing = arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+                    .filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
+                if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this@MainActivity, missing.toTypedArray(), 4102)
+            }
+        }
         @JavascriptInterface
         fun printCurrentPage() {
             runOnUiThread {
