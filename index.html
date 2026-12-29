@@ -2892,7 +2892,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <label><input type="radio" name="cfgPrinterTransportChoice" value="network"> WIFI — 58/80mm</label>
                     <label><input type="radio" name="cfgPrinterTransportChoice" value="usb"> USB — 58/80mm</label>
                   </div><select id="cfgPrinterTransport" hidden><option value="auto">تلقائي</option><option value="system">طباعة النظام</option><option value="android">Bluetooth</option><option value="network">WIFI</option><option value="usb">USB</option><option value="rawbt">RawBT</option></select></div>
-                  <div class="mp-pr-row"><label for="cfgPrinterDeviceName">اختيار الطابعة / العنوان</label><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px"><input id="cfgPrinterDeviceName" type="text" value="" dir="ltr" readonly aria-label="الطابعة المعتمدة"><select id="cfgPrinterDeviceList" dir="ltr" aria-label="قائمة الطابعات المقترنة"><option value="">اضغط بحث لاكتشاف الطابعات المقترنة</option></select><button type="button" onclick="anasDiscoverPrinterFromSettings()">بحث</button></div></div>
+                  <div class="mp-pr-row"><label for="cfgPrinterDeviceName">اختيار الطابعة / العنوان</label><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px"><input id="cfgPrinterDeviceName" type="text" value="" dir="ltr" readonly aria-label="الطابعة المعتمدة"><select id="cfgPrinterDeviceList" dir="ltr" aria-label="قائمة الطابعات المقترنة"><option value="">اضغط بحث لاكتشاف الطابعات المقترنة</option></select><button type="button" style="min-width:64px;white-space:nowrap;flex-shrink:0" onclick="anasDiscoverPrinterFromSettings()">بحث</button></div></div>
                   <div class="mp-pr-row"><label>حجم ورق الطابعة الحرارية</label><div class="mp-pr-radio"><label><input type="radio" name="cfgPrinterPaper" value="80mm">80mm</label><label><input type="radio" name="cfgPrinterPaper" value="58mm" checked>58mm</label></div><select id="cfgPrinterWidth" hidden><option value="58mm">58mm</option><option value="80mm">80mm</option></select></div>
                   <div class="mp-pr-row"><label for="cfgInvoiceTemplate">نموذج الفاتورة</label><select id="cfgInvoiceTemplate"><option value="نموذج 1">نموذج 1</option></select></div>
                   <div class="mp-pr-row"><label for="cfgA4Template">نموذج فاتورة A4</label><select id="cfgA4Template"><option value="نموذج 1">نموذج 1</option></select></div>
@@ -11668,7 +11668,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
             setValue('cfgPrinterBottomMarginLines',printer.bottomMarginLines??0);
             const paper=printer.paperWidthMm||printer.paper||sc.printerWidth||'58mm';
             document.querySelectorAll('input[name="cfgPrinterPaper"]').forEach(el=>el.checked=el.value===paper);
-            const transport=String(sc.printerTransport||printer.transport||'android').toLowerCase();
+            const transport=(window.__ANAS_ANDROID_NATIVE__===true?'android':String(sc.printerTransport||printer.transport||'android').toLowerCase());
             const normalizedTransport=transport==='bluetooth'?'android':transport;
             const transportRadio=document.querySelector('input[name="cfgPrinterTransportChoice"][value="'+normalizedTransport+'"]');
             if(transportRadio)transportRadio.checked=true;
@@ -11797,7 +11797,15 @@ function anasEditInvoiceLabels(){
             const paper=document.querySelector('input[name="cfgPrinterPaper"]:checked')?.value||'58mm';
             const sample={id:'TEST-'+Date.now(),date:new Date().toLocaleDateString('en-CA'),customerName:'اختبار الطابعة',oldDebt:0,total:0,paid:0,items:[{name:'اختبار الطباعة — ANAS ERP',qty:1,price:0,total:0}]};
             const result=await printThermalReceiptWithEngine(sample,paper);
-            anasPrinterToast(result?'تم إرسال اختبار الطباعة. تحقق من خروج الورقة.':'تعذر إرسال اختبار الطباعة.',!result);
+            if(result===true||result?.status==='SENT'||result?.status==='PRINTED'){
+              anasPrinterToast('تم إرسال بيانات ESC/POS عبر المسار المحدد. تحقق من خروج الورقة فعلياً.');
+            }else if(result?.status==='HANDED_OFF'){
+              anasPrinterToast('تم تسليم المهمة إلى وسيط خارجي فقط؛ لم يثبت اتصال Bluetooth SPP أو خروج الورقة.',true);
+            }else{
+              const code=String(result?.errorCode||result?.nativeCode||result?.status||'PRINT_FAILED');
+              const detail=String(result?.error||result?.message||'لم يؤكد Android إرسال ESC/POS عبر SPP.');
+              anasPrinterToast('فشل اختبار Bluetooth SPP ['+code+']: '+detail,true);
+            }
         }
 
         function saveAppSettings() {
