@@ -17,7 +17,7 @@ test("MicroPOS printer screen is isolated and responsive at 360px and 412px",asy
   assert.equal(await page.locator("#view-printer-settings").isVisible(),true);
   assert.equal(await page.locator("#view-settings #anasPrinterSettings").count(),0);
   assert.equal(await page.locator("#view-printer-settings #anasPrinterSettings").count(),1);
-  for(const sel of ["#cfgPrinterFontSizePx","#cfgPrinterRightMarginPx","#cfgPrinterCopies",".mp-pr-sticky button[onclick='savePrinterSettings()']",".mp-pr-sticky button[onclick='anasTestPrinterSettings()']"])assert.equal(await page.locator("#view-printer-settings "+sel).count(),1,sel);
+  for(const sel of ["#cfgPrinterFontSizePx","#cfgPrinterRightMarginPx","#cfgPrinterCopies",".mp-pr-sticky button[onclick='savePrinterSettings()']","#anasPrinterTestButton[onclick="window.anasPrinterTestClick(event)"]"])assert.equal(await page.locator("#view-printer-settings "+sel).count(),1,sel);
   assert.equal(await page.locator("#view-printer-settings .mp-pr-sticky button").count(),2);
   const m=await page.locator("#anasPrinterSettings").evaluate(e=>({w:e.getBoundingClientRect().width,sw:e.scrollWidth,pos:getComputedStyle(e.querySelector(".mp-pr-sticky")).position,l:e.querySelector(".mp-pr-sticky").getBoundingClientRect().left,r:e.querySelector(".mp-pr-sticky").getBoundingClientRect().right}));
   assert.ok(m.w<=width&&m.sw<=m.w,JSON.stringify(m));assert.equal(m.pos,"fixed");assert.ok(m.l>=0&&m.r<=width,JSON.stringify(m));
