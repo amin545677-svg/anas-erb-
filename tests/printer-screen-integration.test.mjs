@@ -35,10 +35,10 @@ test("independent printer navigation exists in More and Settings",()=>{
 
 test("paired-device Android Bluetooth SPP uses CONNECT permission and guards optional discovery cancellation",()=>{
  assert.match(manifest,/android\.permission\.BLUETOOTH_CONNECT/);
- assert.match(manifest,/android\.permission\.BLUETOOTH_SCAN/);
- assert.match(native,/hasBluetoothPermissions\(\)/);
+ assert.doesNotMatch(manifest,/android\.permission\.BLUETOOTH_SCAN/);
+ assert.match(native,/hasBluetoothConnectPermission\(\)/);
  assert.match(native,/Manifest\.permission\.BLUETOOTH_CONNECT/);
- assert.match(native,/Manifest\.permission\.BLUETOOTH_SCAN/);
+ assert.match(native,/Manifest\.permission\.BLUETOOTH_SCAN/);\n assert.match(native,/cancelDiscovery\(\)/);\n assert.match(native,/checkSelfPermission\(this@MainActivity, Manifest\.permission\.BLUETOOTH_SCAN\)/);
  assert.match(native,/createRfcommSocketToServiceRecord\(sppUuid\)/);
  assert.match(native,/output\.write\(bytes\); output\.flush\(\)/);
  assert.match(native,/lastPrintErrorCode = when \(error\)/);
