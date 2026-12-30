@@ -363,15 +363,14 @@ class MainActivity : FragmentActivity() {
         @Volatile private var lastPrintErrorCode: String = "PRINTER_NOT_APPROVED"
         @JavascriptInterface fun getLastPrintError(): String = lastPrintError
         @JavascriptInterface fun getLastPrintErrorCode(): String = lastPrintErrorCode
-        private fun hasBluetoothPermissions(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
-             ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED)
+        private fun hasBluetoothConnectPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
         @JavascriptInterface fun getPairedPrinters(): String {
-            if (!hasBluetoothPermissions()) { lastPrintErrorCode = "BLUETOOTH_PERMISSION_REQUIRED"; lastPrintError = "يلزم منح إذني BLUETOOTH_CONNECT وBLUETOOTH_SCAN."; runOnUiThread { requestBluetoothPermissions() }; return "[]" }
+            if (!hasBluetoothConnectPermission()) { lastPrintErrorCode = "BLUETOOTH_PERMISSION_REQUIRED"; lastPrintError = "يلزم منح إذن الأجهزة القريبة (BLUETOOTH_CONNECT) لعرض الطابعات المقترنة."; runOnUiThread { requestBluetoothPermissions() }; return "[]" }
             return try { val adapter = BluetoothAdapter.getDefaultAdapter() ?: return "[]"; org.json.JSONArray().apply { adapter.bondedDevices.orEmpty().forEach { device -> put(org.json.JSONObject().put("name", device.name ?: "Bluetooth printer").put("address", device.address)) } }.toString() } catch (error: SecurityException) { lastPrintErrorCode = "SecurityException"; lastPrintError = "Bluetooth permission denied: " + (error.message ?: "SecurityException"); android.util.Log.e("ANAS-PRINT", "Bluetooth list denied", error); "[]" }
         }
         @JavascriptInterface fun setDefaultPrinter(address: String): Boolean {
-            if (!hasBluetoothPermissions()) { lastPrintErrorCode = "BLUETOOTH_PERMISSION_REQUIRED"; lastPrintError = "يلزم منح إذني BLUETOOTH_CONNECT وBLUETOOTH_SCAN لاعتماد الطابعة."; runOnUiThread { requestBluetoothPermissions() }; return false }
+            if (!hasBluetoothConnectPermission()) { lastPrintErrorCode = "BLUETOOTH_PERMISSION_REQUIRED"; lastPrintError = "يلزم منح إذن الأجهزة القريبة (BLUETOOTH_CONNECT) لاعتماد الطابعة."; runOnUiThread { requestBluetoothPermissions() }; return false }
             return try {
                 val device = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.firstOrNull { it.address.equals(address.trim(), true) }
                     ?: run { lastPrintError = "الطابعة المحددة غير موجودة ضمن الأجهزة المقترنة. أعد الاقتران ثم اخترها مجدداً."; return false }
@@ -381,7 +380,7 @@ class MainActivity : FragmentActivity() {
         }
         @JavascriptInterface fun printEscPosBase64(payload: String): Boolean {
             if (payload.isBlank() || payload.length > 2000000) { lastPrintErrorCode = "INVALID_ESC_POS_PAYLOAD"; lastPrintError = "بيانات ESC/POS فارغة أو تتجاوز الحجم المسموح."; return false }
-            if (!hasBluetoothPermissions()) { lastPrintErrorCode = "BLUETOOTH_PERMISSION_REQUIRED"; lastPrintError = "يلزم منح إذني BLUETOOTH_CONNECT وBLUETOOTH_SCAN للاتصال بالطابعة."; runOnUiThread { requestBluetoothPermissions() }; return false }
+            if (!hasBluetoothConnectPermission()) { lastPrintErrorCode = "BLUETOOTH_PERMISSION_REQUIRED"; lastPrintError = "يلزم منح إذن الأجهزة القريبة (BLUETOOTH_CONNECT) للاتصال بالطابعة."; runOnUiThread { requestBluetoothPermissions() }; return false }
             val bytes = try { Base64.decode(payload, Base64.DEFAULT) } catch (error: IllegalArgumentException) { lastPrintError = "بيانات الطباعة غير صالحة."; return false }
             if (bytes.isEmpty() || bytes.size > 1500000) { lastPrintErrorCode = "INVALID_ESC_POS_SIZE"; lastPrintError = "حجم بيانات الطباعة غير صالح."; return false }
             val device = try {
@@ -441,8 +440,12 @@ class MainActivity : FragmentActivity() {
         }
         private fun requestBluetoothPermissions() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val missing = arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
-                    .filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
+                val permission = Manifest.permission.BLUETOOTH_CONNECT
+                val missing = if (ContextCompat.checkSelfPermission(this@MainActivity, permission) == PackageManager.PERMISSION_GRANTED) {
+                    emptyArray()
+                } else {
+                    arrayOf(permission)
+                }
                 if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this@MainActivity, missing.toTypedArray(), 4102)
             }
         }
