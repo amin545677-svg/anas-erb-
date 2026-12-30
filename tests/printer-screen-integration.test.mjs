@@ -49,3 +49,35 @@ test("paired-device Android Bluetooth SPP uses CONNECT permission and guards opt
  assert.match(engine,/getLastPrintErrorCode/);
  assert.match(engine,/error\.code=nativeCode/);
 });
+
+
+test("Bluetooth SPP native failure preserves Android error code and never falls through to PrintManager or RawBT", async () => {
+ const previousBridge=globalThis.AnasPrintBridge;
+ try {
+  globalThis.AnasPrintBridge={
+   printEscPosBase64(){return false;},
+   getLastPrintError(){return "IOException: read failed — RFCOMM SPP connection failed";},
+   getLastPrintErrorCode(){return "IOException: read failed";}
+  };
+  globalThis.__ANAS_ANDROID_NATIVE__=true;
+  await import("../printing/arabic-escpos-engine.js");
+  const engine=globalThis.ANASArabicEscPos;
+  await assert.rejects(
+   engine.sendPreferred(new Uint8Array([0x1b,0x40]),{transport:"android"}),
+   error=>error.code==="IOException: read failed"&&error.nativeCode==="IOException: read failed"
+  );
+  const nativeSource=readFileSync(new URL("../android/app/src/main/java/dz/anaserp/mobile/MainActivity.kt",import.meta.url),"utf8");
+  const start=nativeSource.indexOf("fun printEscPosBase64(payload: String): Boolean");
+  const end=nativeSource.indexOf("private fun requestBluetoothPermissions()",start);
+  assert.ok(start>=0&&end>start,"native SPP method boundaries must exist");
+  const spp=nativeSource.slice(start,end);
+  assert.doesNotMatch(spp,/printHtmlDocument|printCurrentPage|PrintManager|PRINT_SERVICE/);
+  assert.doesNotMatch(spp,/rawbt|RawBT/i);
+  assert.match(nativeSource,/val missing: Array<String> = if/);
+  const resultCatch=readFileSync(new URL("../printing/arabic-escpos-engine.js",import.meta.url),"utf8");
+  assert.match(resultCatch,/error\?\.nativeCode\|\|error\?\.code\|\|error\?\.name/);
+ } finally {
+  if(previousBridge===undefined)delete globalThis.AnasPrintBridge;else globalThis.AnasPrintBridge=previousBridge;
+  delete globalThis.__ANAS_ANDROID_NATIVE__;
+ }
+});

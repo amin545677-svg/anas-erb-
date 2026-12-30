@@ -448,7 +448,7 @@ class MainActivity : FragmentActivity() {
         private fun requestBluetoothPermissions() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val permission = Manifest.permission.BLUETOOTH_CONNECT
-                val missing = if (ContextCompat.checkSelfPermission(this@MainActivity, permission) == PackageManager.PERMISSION_GRANTED) {
+                val missing: Array<String> = if (ContextCompat.checkSelfPermission(this@MainActivity, permission) == PackageManager.PERMISSION_GRANTED) {
                     emptyArray()
                 } else {
                     arrayOf(permission)
