@@ -238,6 +238,8 @@ jobs:
         run: npx playwright install chromium
       - name: Verify isolated MicroPOS printer screen at 360px and 412px
         run: node --test tests/printer-screen-integration.test.mjs tests/printer-settings-mobile-chromium.test.mjs
+      - name: Verify printer test button click and visible diagnostics in Chromium
+        run: node --test tests/printer-button-chromium.test.mjs
       - name: Verify multilingual language switching and persistence in Chromium
         run: node --test tests/i18n_chromium.test.mjs
       - name: Run full truck POS, airplane hard reload, single replay and HTTP 409 conflict acceptance
