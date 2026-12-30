@@ -70,7 +70,10 @@ test('real 360x800 printer settings button is topmost, receives taps, and keeps 
     assert.equal(await page.locator('#anasPrinterToast').getAttribute('data-error'),'true');
     const visible=await page.locator('#anasPrinterToast').evaluate(el=>({display:getComputedStyle(el).display,position:getComputedStyle(el).position,zIndex:Number(getComputedStyle(el).zIndex),bottom:el.getBoundingClientRect().bottom,text:el.textContent}));
     assert.equal(visible.display,'block');assert.equal(visible.position,'fixed');assert.ok(visible.zIndex>1000000);assert.ok(visible.bottom<=800);assert.match(visible.text,/CHROMIUM_REAL_UI_SENTINEL/);
-    await page.addScriptTag({content:'throw new Error("CHROMIUM_LOAD_ERROR_SENTINEL")'});
+    // Dispatch a deterministic browser error event: addScriptTag rejection timing differs across Chromium builds.
+    await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', {
+      message: 'CHROMIUM_LOAD_ERROR_SENTINEL'
+    })));
     await page.waitForFunction(()=>(window.__ANAS_RUNTIME_DIAGNOSTICS||[]).some(x=>/CHROMIUM_LOAD_ERROR_SENTINEL/.test(x.detail)));
     assert.ok(await page.evaluate(()=>window.__ANAS_RUNTIME_DIAGNOSTICS.some(x=>/CHROMIUM_LOAD_ERROR_SENTINEL/.test(x.detail))));
   } finally { await browser.close(); }
