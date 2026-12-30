@@ -517,8 +517,8 @@ export async function buildStagingHosting(options = {}) {
     "'date','invoiceDate','createdAt','created_at','timestamp','updatedAt','updated_at','time','day','invoice_date','dateCreated','created',...(Array.isArray(dateKeys)?dateKeys:[])",
     'report date fallback keys');
   stagedHtml = replaceStagingOnce(stagedHtml,
-    "id: invoiceId, date: new Date().toLocaleString('ar-DZ'), customer: cust.name,",
-    "id: invoiceId, date: new Date().toLocaleString('ar-DZ'), createdAt: new Date().toISOString(), customer: cust.name,",
+    "id: invoiceId, date: new Date().toLocaleString('ar-DZ'), createdAtISO: new Date().toISOString(), dateISO: new Date().toISOString(), customer: cust.name,",
+    "id: invoiceId, date: new Date().toLocaleString('ar-DZ'), createdAt: new Date().toISOString(), createdAtISO: new Date().toISOString(), dateISO: new Date().toISOString(), customer: cust.name,",
     'canonical invoice timestamp', 2);
   stagedHtml = replaceStagingOnce(stagedHtml,
     "const paidInput = document.getElementById('hasibPaidAmount');\n            if (paidInput && anasToCents(paidInput.value) > totalCents) paidInput.value = total.toFixed(2);\n            updatePaymentMethodFromAmount();",
