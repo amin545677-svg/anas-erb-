@@ -453,7 +453,7 @@ class MainActivity : FragmentActivity() {
                 } else {
                     arrayOf(permission)
                 }
-                if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this@MainActivity, missing.toTypedArray(), 4102)
+                if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this@MainActivity, missing, 4102)
             }
         }
         @JavascriptInterface
