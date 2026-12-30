@@ -40,6 +40,27 @@
         }
       })();
     </script>
+    <script id="anas-early-runtime-diagnostics">
+      (function(){
+        var list=window.__ANAS_RUNTIME_DIAGNOSTICS=window.__ANAS_RUNTIME_DIAGNOSTICS||[];
+        function record(kind,detail){
+          try{list.push({kind:String(kind),detail:String(detail||''),at:new Date().toISOString()});if(list.length>40)list.shift();}catch(_){}
+        }
+        window.onerror=function(message,source,line,column,error){
+          record('window.onerror',String(message||'')+' @ '+String(source||'')+':'+String(line||0)+':'+String(column||0)+(error&&error.stack?' '+error.stack:''));
+          return false;
+        };
+        window.addEventListener('error',function(event){
+          if(event&&event.target&&event.target.tagName==='SCRIPT')record('script-load',event.target.src||'(inline script)');
+          else if(event&&event.message)record('runtime-error',event.message);
+        },true);
+        window.addEventListener('unhandledrejection',function(event){record('unhandledrejection',event&&event.reason&&(event.reason.stack||event.reason.message)||event&&event.reason||'unknown');});
+        if(window.console&&typeof window.console.error==='function'){
+          var original=window.console.error.bind(window.console);
+          window.console.error=function(){try{record('console.error',Array.prototype.map.call(arguments,function(v){return v&&v.stack||v&&v.message||String(v);}).join(' '));}catch(_){}return original.apply(null,arguments);};
+        }
+      })();
+    </script>
 
     <title>Anas ERP v42 - إصلاح الربط السحابي</title>
     <style>
@@ -2920,8 +2941,8 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <div class="mp-pr-row"><label for="cfgPrinterBleChunkSize">BLE Chunks / Bytes</label><input type="number" id="cfgPrinterBleChunkSize" min="20" max="180" value="20"></div>
                     <div class="mp-pr-row"><label for="cfgPrinterGatewayUrl">رابط بوابة الشبكة</label><input id="cfgPrinterGatewayUrl" type="url" dir="ltr"></div>
                   </details>
-                  <div id="anasPrinterToast" role="status" aria-live="polite" style="display:none;padding:9px;margin-top:8px;border-radius:8px;background:#ecfdf5;color:#166534"></div>
-                  <div class="mp-pr-sticky"><button type="button" onclick="savePrinterSettings()">حفظ</button><button type="button" onclick="anasTestPrinterSettings()">اختبار الطباعة</button></div>
+                  <div id="anasPrinterToast" role="status" aria-live="assertive" aria-atomic="true" style="display:none;position:fixed;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:2147483647;box-sizing:border-box;padding:12px 14px;margin:0;border:2px solid #15803d;border-radius:12px;background:#f0fdf4;color:#14532d;box-shadow:0 8px 28px #0005;font:700 14px/1.6 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none"></div>
+                  <div class="mp-pr-sticky"><button type="button" onclick="savePrinterSettings()">حفظ</button><button id="anasPrinterTestButton" type="button" onclick="window.anasPrinterTestClick(event)">اختبار الطباعة</button></div>
                 </section>
         </section>
 
@@ -11689,8 +11710,9 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
 
         function anasPrinterToast(message,isError=false){
             const el=document.getElementById('anasPrinterToast');if(!el)return;
-            el.textContent=String(message||'');el.style.display='block';el.style.background=isError?'#fef2f2':'#ecfdf5';el.style.color=isError?'#991b1b':'#166534';
-            clearTimeout(window.__anasPrinterToastTimer);window.__anasPrinterToastTimer=setTimeout(()=>{el.style.display='none';},3500);
+            el.textContent=String(message||'');el.style.display='block';el.style.background=isError?'#fef2f2':'#ecfdf5';el.style.color=isError?'#991b1b':'#166534';el.style.borderColor=isError?'#b91c1c':'#15803d';
+            el.setAttribute('data-error',isError?'true':'false');
+            // Deliberately persistent: the user must be able to read the result after async printer work.
         }
         function anasPrinterFormSettings(){
             const val=id=>document.getElementById(id)?.value??'';
@@ -17334,5 +17356,51 @@ html[lang="ar"] .quick-product-btn, html[lang="ar"] .pill-select-btn {
 }
 </style>
 
+<script id="anas-printer-click-guard">
+(function(){
+  function show(message,isError){
+    var el=document.getElementById('anasPrinterToast');
+    if(!el)return;
+    el.textContent=String(message||'');
+    el.style.display='block';
+    el.style.background=isError?'#fef2f2':'#f0fdf4';
+    el.style.color=isError?'#991b1b':'#14532d';
+    el.style.borderColor=isError?'#b91c1c':'#15803d';
+    el.setAttribute('data-error',isError?'true':'false');
+  }
+  window.anasPrinterTestClick=function(event){
+    if(event&&typeof event.preventDefault==='function')event.preventDefault();
+    show('تم استقبال الضغط — جارٍ بدء اختبار الطابعة...',false);
+    try{
+      var fn=window.anasTestPrinterSettings;
+      if(typeof fn!=='function'){
+        var recent=(window.__ANAS_RUNTIME_DIAGNOSTICS||[]).slice(-8).map(function(x){return x.kind+': '+x.detail;}).join('\n');
+        show('تعذر تشغيل اختبار الطابعة: الدالة anasTestPrinterSettings غير معرّفة.\n'+(recent||'لم يُسجّل خطأ JavaScript سابق؛ افحص تحميل كتلة التطبيق.'),true);
+        return false;
+      }
+      var result=fn();
+      if(result&&typeof result.then==='function')result.catch(function(error){show('فشل تشغيل اختبار الطابعة: '+String(error&&error.message||error),true);});
+      return false;
+    }catch(error){
+      show('فشل تشغيل اختبار الطابعة: '+String(error&&error.message||error),true);
+      try{console.error('[ANAS printer click guard]',error);}catch(_){}
+      return false;
+    }
+  };
+  // Re-assert the global error hook after application scripts have loaded.
+  var prior=window.onerror;
+  window.onerror=function(message,source,line,column,error){
+    try{(window.__ANAS_RUNTIME_DIAGNOSTICS=window.__ANAS_RUNTIME_DIAGNOSTICS||[]).push({kind:'window.onerror',detail:String(message||'')+' @ '+String(source||'')+':'+String(line||0),at:new Date().toISOString()});}catch(_){}
+    return typeof prior==='function'?prior.apply(this,arguments):false;
+  };
+  var button=document.getElementById('anasPrinterTestButton');
+  if(button){
+    button.addEventListener('click',function(){
+      // If the wrapper is absent for any reason, the button still produces a visible diagnosis.
+      if(typeof window.anasPrinterTestClick!=='function')show('تم الضغط لكن معالج اختبار الطابعة غير جاهز.',true);
+    },true);
+  }
+})();
+</script>
 </body>
 </html>
