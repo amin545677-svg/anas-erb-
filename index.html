@@ -16596,16 +16596,17 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
       if(!navigator.onLine) throw Error('الجهاز غير متصل بالإنترنت. يلزم الاتصال لإكمال تسجيل الدخول.');
       await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       const provider=new firebase.auth.GoogleAuthProvider();
-      // Prefer the in-context popup on Android Chrome. Redirect is used only for the explicit popup-blocked error.
+      // Mobile browsers complete OAuth more reliably with a top-level redirect than a secondary popup.
+      const isMobileBrowser=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'');
+      if(isMobileBrowser){
+        status('سيتم تحويلك إلى Google لإكمال تسجيل الدخول الآمن…');
+        await auth.signInWithRedirect(provider);
+        return;
+      }
+      // Do not race the Firebase popup against an arbitrary short timer: OAuth may legitimately take longer.
       status('جارٍ فتح نافذة Google لتسجيل الدخول…');
       try{
-        let popupTimer;
-        try {
-          await Promise.race([
-            auth.signInWithPopup(provider),
-            new Promise((_, reject) => { popupTimer = setTimeout(() => { const timeoutError = new Error('انتهت مهلة تسجيل الدخول بعد 15 ثانية. أغلق النافذة العالقة ثم أعد المحاولة.'); timeoutError.code = 'auth/popup-timeout'; reject(timeoutError); }, 15000); })
-          ]);
-        } finally { if (popupTimer) clearTimeout(popupTimer); }
+        await auth.signInWithPopup(provider);
         status('تم تسجيل الدخول باستخدام Google بنجاح.',true);
         if(typeof window.anasAiUpdateAuthPanel==='function')window.anasAiUpdateAuthPanel();
       }catch(popupError){
