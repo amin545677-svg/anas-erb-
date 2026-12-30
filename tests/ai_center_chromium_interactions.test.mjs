@@ -94,6 +94,8 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   const context = await browser.newContext({ acceptDownloads: true });
   // Keep loopback HTTP available while presenting the browser as offline to the app.
   await context.addInitScript(() => {
+    // This is a local Staging build; prevent localhost from selecting the Production Worker.
+    window.__ANAS_ALLOW_V42_RUNTIME_ON_LOCALHOST__ = true;
     try { localStorage.removeItem('anasErpAiGatewayUrlV1'); } catch (_) {}
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
   });
