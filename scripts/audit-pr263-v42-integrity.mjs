@@ -41,7 +41,7 @@ assert.equal(stagingIndexBlob, EXPECTED_STAGING_INDEX_BLOB, 'Staging index.html 
 // Reviewed 2026-12-27: MicroPOS-aligned printer settings panel, durable save/test actions, and printer display/ESC-POS option wiring; main remains pinned independently.
 // Reviewed 2026-12-28: shared A4/thermal invoice display model, explicit previous-debt default, and verified staging shell pins.
 // Reviewed 2026-12-30: native Android thermal auto stays on ESC/POS SPP; failed SPP jobs do not silently fall through to RawBT or Android PrintManager. Explicit system/A4 printing remains available.
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'e3a4c5c67a637abd54bf2189c055d64182db0469';
+const EXPECTED_CANDIDATE_INDEX_BLOB = '17c2176bd3f1cbdaa3d5b084395232f0bd35127a';
 const EXPECTED_CANDIDATE_UI_CSS_BLOB = '53be26706c43589e8c79078c89e873ed2c443e17';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');

@@ -2507,133 +2507,9 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <span>›</span>
                 </div>
                 <div class="menu-action-card" onclick="openView('supp-debts')">
-                    <div class="card-lead"><span class="icon">⚙️</span><span>الأرصدة الافتتاحية والمبالغ النقدية للموردين</span></div>
+                    <div class="card-lead"><span class="icon">⚙️</span><span>أرصدة الموردين والتقارير</span></div>
                     <span>›</span>
                 </div>
-                <div class="menu-action-card" onclick="openView('supp-debts')">
-                    <div class="card-lead"><span class="icon">📦</span><span>المبالغ المتبقية للموردين من الفواتير الآجل</span></div>
-                    <span>›</span>
-                </div>
-                <div class="menu-action-card" onclick="openView('supp-debts')">
-                    <div class="card-lead"><span class="icon">📋</span><span>المبالغ المتبقية للموردين - تقرير</span></div>
-                    <span>›</span>
-                </div>
-                <div class="menu-action-card" onclick="openView('supp-debts')">
-                    <div class="card-lead"><span class="icon">📑</span><span>الموردين المتبقي عندهم أرصدة - تقرير</span></div>
-                    <span>›</span>
-                </div>
-                <div class="menu-action-card" onclick="openView('supp-debts')">
-                    <div class="card-lead"><span class="icon">🔍</span><span>فحص ارصدة الموردين</span></div>
-                    <span>›</span>
-                </div>
-                <div class="menu-action-card" onclick="openView('supp-debts')">
-                    <div class="card-lead"><span class="icon">🤝</span><span>عرض الموردين</span></div>
-                    <span>›</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- 7. شاشة الصندوق النقدية (مطابقة للفيديو) -->
-        <section id="view-cash" class="page-view">
-            <div class="sub-header-bar">
-                <button class="btn-arrow-back" onclick="openView('dashboard')">‹</button>
-                <div class="sub-header-title">الصندوق</div>
-                <div>🗄️</div>
-            </div>
-
-            <div class="panel-card-form">
-                <div class="pills-group-row">
-                    <div class="pill-select-btn active" id="optAddCash" onclick="selectCashOp('add')">اضافه للصندوق</div>
-                    <div class="pill-select-btn" id="optSubCash" onclick="selectCashOp('sub')">خصم من الصندوق</div>
-                </div>
-
-                <div class="pills-group-row" style="margin-bottom:10px;">
-                    <div class="pill-select-btn active" onclick="selectPayPill(this)">نقداً</div>
-                    <div class="pill-select-btn" onclick="selectPayPill(this)">بطاقه</div>
-                    <div class="pill-select-btn" onclick="selectPayPill(this)">شيك</div>
-                </div>
-
-                <div class="field-group">
-                    <label>ادخل المبلغ (د.ج)</label>
-                    <input type="number" id="cashAmountInput" class="field-input" value="0">
-                </div>
-
-                <div class="field-group">
-                    <label>البيان</label>
-                    <input type="text" id="cashDescInput" class="field-input" placeholder="اكتب البيان...">
-                </div>
-
-                <div style="margin:14px 0 8px;">
-                    <div class="toggle-switch-row">
-                        <span>اضافة مبالغ المبيعات والعملاء للصندوق</span>
-                        <input type="checkbox" checked>
-                    </div>
-                    <div class="toggle-switch-row">
-                        <span>خصم مبالغ المشتريات والموردين من الصندوق</span>
-                        <input type="checkbox" checked>
-                    </div>
-                    <div class="toggle-switch-row">
-                        <span>خصم مبالغ المصروفات من الصندوق</span>
-                        <input type="checkbox" checked>
-                    </div>
-                </div>
-
-                <button class="btn-full-submit" onclick="submitCashOperation()">أضافة المبلغ للصندوق</button>
-
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; padding-top:10px; border-top:1px solid #e2e8f0;">
-                    <span style="font-weight:800;">الرصيد:</span>
-                    <div class="box-total-green" id="cashCurrentBalanceDisplay">50,000.00 د.ج</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 8. شاشة المصروفات (مطابقة للفيديو) -->
-        <section id="view-expenses" class="page-view">
-            <div class="sub-header-bar">
-                <button class="btn-arrow-back" onclick="openView('dashboard')">‹</button>
-                <div class="sub-header-title">المصاريف</div>
-                <div>💼</div>
-            </div>
-
-            <div class="panel-card-form">
-                <div class="field-group">
-                    <label>الحساب</label>
-                    <input type="text" id="expAccountInput" class="field-input" placeholder="ابحث أو اكتب اسم الحساب...">
-                </div>
-
-                <div class="field-group">
-                    <label>البيان</label>
-                    <input type="text" id="expDescInput" class="field-input" placeholder="ابحث أو اكتب البيان...">
-                </div>
-
-                <div class="field-group">
-                    <label>ادخل المبلغ</label>
-                    <input type="number" id="expAmountInput" class="field-input" value="0">
-                </div>
-
-                <div class="field-group" style="margin:10px 0;">
-                    <label for="expPaymentMethod">طريقة الدفع</label>
-                    <select id="expPaymentMethod" class="field-input">
-                        <option value="cash">نقداً</option>
-                        <option value="card">بطاقة</option>
-                        <option value="cheque">شيك</option>
-                        <option value="driver_advance">عهدة / على الحساب (دون خصم من الصندوق)</option>
-                    </select>
-                </div>
-
-                <button class="btn-full-submit" style="background:var(--mp-navy);" onclick="submitExpenseOperation()">حفظ</button>
-            </div>
-        </section>
-
-        <!-- 9. شاشة إدارة وجرد المخزون التفاعلية (مطابقة للفيديو) -->
-        <section id="view-inventory" class="page-view">
-            <div class="sub-header-bar">
-                <button class="btn-arrow-back" onclick="openView('dashboard')">‹</button>
-                <div class="sub-header-title">المخزون</div>
-                <button class="btn-header-action" onclick="openAddProductModal()">➕</button>
-            </div>
-
-            <div class="action-menu-list">
                 <div class="menu-action-card" onclick="openAddProductModal()">
                     <div class="card-lead"><span class="icon">➕</span><span>اضافة منتج جديد</span></div>
                     <span>›</span>
@@ -4078,6 +3954,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             const mainHeader = document.getElementById('mainHeader');
             if (mainHeader) mainHeader.style.display = (viewName === 'dashboard') ? 'flex' : 'none';
 
+            try {
             if(viewName === 'reports') { applyReportDateRange(); renderAllStatistics(); }
             if (viewName === 'pos') setTimeout(() => { const f=document.getElementById('posSearchField'); if(f) f.focus({preventScroll:true}); }, 120);
             if (viewName === 'purchases' && typeof updatePurchaseDraftPreview === 'function') updatePurchaseDraftPreview();
@@ -4098,6 +3975,17 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 setSyncStatus('استخدم قسم Firebase Snapshot للنسخ الاحتياطي والاسترجاع الآمن. رابط Webhook العام متوقف لحماية البيانات.');
             }
             if(viewName === 'ai-excel-hub') { renderAiHub(); requestAnimationFrame(()=>{try{anasRefreshAiMorningBrief();anasRefreshAiProactiveInsights();anasRunLocalBusinessAudit();if(window.ANASHybridAI)window.ANASHybridAI.renderMetrics('anasAiHybridMetrics',window.AppData||AppData);}catch(e){console.warn('AI hub local refresh failed',e);}}); }
+            } catch (viewError) {
+                console.error('ANAS ERP view initialization failed:', viewName, viewError);
+                const box = document.createElement('div');
+                box.setAttribute('role', 'alert');
+                box.style.cssText = 'margin:16px;padding:18px;border:1px solid #dc2626;border-radius:12px;background:#fff7f7;color:#7f1d1d;direction:rtl';
+                const heading = document.createElement('strong'); heading.textContent = 'تعذر تحميل هذه الشاشة.';
+                const detail = document.createElement('p'); detail.style.overflowWrap = 'anywhere'; detail.textContent = String(viewError && viewError.message || viewError || 'خطأ غير معروف');
+                const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = 'إعادة المحاولة'; retry.style.cssText = 'min-height:44px;padding:8px 18px';
+                retry.addEventListener('click', () => openView(viewName, true), { once: true });
+                box.append(heading, detail, retry); target.replaceChildren(box); return false;
+            }
             window.scrollTo({ top: 0, behavior: 'instant' });
             return true;
         }
@@ -5577,7 +5465,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     total:anasCentsToCurrency(anasLineTotalCents(qtyUnits, priceCents))};
             });
             const invObj = {
-                id: invoiceId, date: new Date().toLocaleString('ar-DZ'), customer: cust.name,
+                id: invoiceId, date: new Date().toLocaleString('ar-DZ'), createdAtISO: new Date().toISOString(), dateISO: new Date().toISOString(), customer: cust.name,
                 customerObj: cust, items: normalizedItems,
                 subtotal: anasCentsToCurrency(subtotalCents), discount: anasCentsToCurrency(discountCents),
                 total, paid, remaining,
@@ -6024,7 +5912,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     total:anasCentsToCurrency(lineCents)};
             });
             const invObj = {
-                id: invoiceId, date: new Date().toLocaleString('ar-DZ'), customer: cust.name,
+                id: invoiceId, date: new Date().toLocaleString('ar-DZ'), createdAtISO: new Date().toISOString(), dateISO: new Date().toISOString(), customer: cust.name,
                 customerObj: cust, items: normalizedItems,
                 subtotal: anasCentsToCurrency(subtotalCents), discount: anasCentsToCurrency(discountCents),
                 total, paid, remaining,
@@ -6325,8 +6213,11 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             };
             const shareText = buildInvoiceShareText(inv);
             actions.append(
-                makeButton('🖨️ حراري 58mm', '#166534', '#fff', async () => printLastConfirmedInvoice('thermal58'), 'anasInvoicePrintBtn'),
-                makeButton('🖨️ حراري 80mm', '#0f766e', '#fff', async () => printLastConfirmedInvoice('thermal80'), 'anasInvoicePrint80Btn'),
+                makeButton('🖨️ طباعة حرارية (حسب مقاس الإعدادات)', '#166534', '#fff', async () => {
+                    const settings = window.ANASArabicEscPos?.getSettings?.() || {};
+                    const configured = String(settings.paperWidth || AppData.storeConfig?.printerWidth || document.querySelector('input[name="cfgPrinterPaper"]:checked')?.value || '58mm');
+                    return printLastConfirmedInvoice(configured === '80mm' ? 'thermal80' : 'thermal58');
+                }, 'anasInvoicePrintBtn'),
                 makeButton('📄 طباعة A4', '#334155', '#fff', () => printLastConfirmedInvoice('legalA4'), 'anasInvoiceA4Btn'),
                 makeButton('🟢 WhatsApp', '#16a34a', '#fff', () => {
                     const url = 'https://wa.me/?text=' + encodeURIComponent(shareText);
@@ -15281,7 +15172,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
         function reportItemInRange(item, dateKeys=['date','invoiceDate','createdAt','timestamp','time','day','created_at','invoice_date','dateCreated','created']) {
             const {from,to}=getReportRange();
             if(!from&&!to)return true;
-            const keys=['date','invoiceDate','createdAt','timestamp','time','day','created_at','invoice_date','dateCreated','created',...(Array.isArray(dateKeys)?dateKeys:[])];
+            const keys=['dateISO','createdAtISO','date','invoiceDate','createdAt','timestamp','time','day','created_at','invoice_date','dateCreated','created',...(Array.isArray(dateKeys)?dateKeys:[])];
             let d=null;
             for(const k of keys){
                 if(!item||item[k]===null||item[k]===undefined||item[k]==='')continue;
@@ -16604,7 +16495,13 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
       // Prefer the in-context popup on Android Chrome. Redirect is used only for the explicit popup-blocked error.
       status('جارٍ فتح نافذة Google لتسجيل الدخول…');
       try{
-        await auth.signInWithPopup(provider);
+        let popupTimer;
+        try {
+          await Promise.race([
+            auth.signInWithPopup(provider),
+            new Promise((_, reject) => { popupTimer = setTimeout(() => { const timeoutError = new Error('انتهت مهلة تسجيل الدخول بعد 15 ثانية. أغلق النافذة العالقة ثم أعد المحاولة.'); timeoutError.code = 'auth/popup-timeout'; reject(timeoutError); }, 15000); })
+          ]);
+        } finally { if (popupTimer) clearTimeout(popupTimer); }
         status('تم تسجيل الدخول باستخدام Google بنجاح.',true);
         if(typeof window.anasAiUpdateAuthPanel==='function')window.anasAiUpdateAuthPanel();
       }catch(popupError){
