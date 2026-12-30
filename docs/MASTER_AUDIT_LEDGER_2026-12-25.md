@@ -96,3 +96,33 @@ Candidate SHA: `880512f04e14fdb65b463e085e1c0eb6583e8f06`.
 - A local Git clone was attempted but the execution container could not resolve `github.com`; no local test suite was run in this session.
 - No code, production data, secrets, branch protection, PR state, or deployment settings were modified by this audit update.
 - All ten existing bug-register entries remain OPEN. Do not close any item until its specific acceptance evidence is captured.
+
+
+## 8. Follow-up video and repository investigation — 2026-12-30
+
+### Video-derived observations
+- The uploaded 6m30s Android screen recording shows a Google sign-in failure with `auth/popup-timeout`, Render deployment history, Google account selection, and a staging app stamp `SW: r49 | Build SHA: bfcba28`.
+- The video’s displayed build SHA predates commit `9d5750e164997961b06b487e8cfa138b5466a4a3`, which changed mobile Google authentication to a top-level Firebase redirect and removed the synthetic 15-second popup timeout.
+- The current candidate source contains the mobile redirect, desktop popup, LOCAL persistence, redirect-result restoration, and no synthetic popup timer. Static source-contract checks against current `index.html` all passed. This is source verification, not live-device login acceptance.
+- No exact-SHA Firebase Hosting deployment evidence for the mobile redirect commit was found in the inspected current run set. The video’s r49/bfcba28 stamp is not proof that the later auth fix is deployed.
+
+### Render recheck
+- Render service `srv-dcl1h87avr4c73e6hvc0` remains configured for branch `staging/unified-release-candidate`, root `functions`, with auto-deploy disabled.
+- The current latest deployment is `dep-dcmt73ek1f9s73f08r30`, commit `89e5aada37a41ba7fbf8387b1e107801da62104d`, status Live.
+- Environment-variable names currently present are only `ANAS_ALLOWED_ORIGINS`, `ANAS_ENVIRONMENT`, `FIREBASE_APP_ID`, and `FIREBASE_PROJECT_ID`. No credential variable or Render secret file was discovered.
+- Runtime logs on 2026-12-25 and 2026-12-26 repeatedly report `financialApiReady: false` because neither a valid Firebase service-account secret file nor valid GCP OIDC credentials are available. The service is running in intentional health-only mode; financial routes remain unavailable. Do not expose or paste credentials in chat.
+- The earlier `65fc766` deploy failure on 2026-12-22 (non-zero exit) was superseded by successful later deploys. The later successful deployment still did not enable the financial API.
+
+### Exact-SHA CI investigation and repair
+- Candidate branch HEAD before this follow-up was `e70761f255be804fda9b31385280f21705de4414`.
+- Staging Test Gate run `52671649585` on that SHA passed steps 1–36, including the persistent Firebase login contract, then failed at V42 integrity step 37 because the audit script still pinned candidate `index.html` blob `a5f97d5ed32ba0ab82761f875a649f7ec3baa517`.
+- Investigation of the index history confirmed that the only change after that reviewed blob was the reviewed mobile Google redirect/no-synthetic-timeout change; the current blob is `c3d2b5d7a8924a245499e023e07f118df07e2d7b`. The candidate CSS and `staging/index.html` pins still match their reviewed hashes.
+- Updated the read-only integrity audit pin and recorded the reviewed mobile-auth delta in commit `77c24fe8b4a3a5532b4e2f10cd27ced571451623`, using a force-with-lease update with expected previous branch HEAD `e70761f255be804fda9b31385280f21705de4414`.
+- Re-read the current candidate index and audit file after the update: the candidate blob matches the new pin. Manual static checks for LOCAL persistence, mobile redirect, desktop popup, redirect-result restoration, popup-blocked fallback, and absence of the synthetic timeout all passed.
+- No new GitHub Actions run was returned for commit `77c24fe8b4a3a5532b4e2f10cd27ced571451623`. Therefore the repaired audit gate is **not yet CI-verified**; do not mark the Staging Test Gate green.
+
+### Governance and release decision
+- PR #263 is already merged (2026-12-01); it cannot be restored to Draft. No attempt was made to unmerge or revert it.
+- Current `main/index.html` remains at blob `52eafcb842959312b1ef7e7850d2be89f0197b49`; no write to main was made in this follow-up.
+- Work remained on `staging/unified-release-candidate`; no new branch was created.
+- Commercial readiness remains **BLOCKED** by missing Render Firebase credentials, lack of exact-SHA CI rerun after the audit-pin repair, absence of exact-SHA Hosting proof for the mobile auth change, and outstanding physical-device acceptance.
