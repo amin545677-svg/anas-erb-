@@ -32,7 +32,10 @@ function request(base, path, options = {}) {
 }
 
 const baseOptions = () => ({
-  handlers: { executeReverseLedger: async req => ({ uid: req.auth.uid, accepted: true }) },
+  handlers: {
+    executeReverseLedger: async req => ({ uid: req.auth.uid, accepted: true }),
+    postSaleInvoice: async req => ({ uid: req.auth.uid, operationId: req.data.operationId, status: 'POSTED' })
+  },
   verifyIdToken: async token => token === 'valid-id' ? { uid: 'user-1' } : Promise.reject(Object.assign(new Error('bad token'), { code: 'unauthenticated' })),
   verifyAppCheck: async token => token === 'valid-app' ? { appId: 'app-1' } : Promise.reject(Object.assign(new Error('bad app check'), { code: 'permission-denied' })),
   expectedAppId: 'app-1',
@@ -83,6 +86,25 @@ test('App Check token must belong to the configured Firebase app', async () => {
     });
     assert.equal(response.status, 403);
     assert.equal(response.body.error, 'app_check_app_mismatch');
+  });
+});
+
+
+test('sale invoice endpoint verifies Firebase credentials and dispatches the trusted handler', async () => {
+  await withServer(baseOptions(), async base => {
+    const response = await request(base, '/v1/financial/postSaleInvoice', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer valid-id',
+        'x-firebase-appcheck': 'valid-app',
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify({ operationId: 'SALE-OP-00000001' })
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body.result, {
+      uid: 'user-1', operationId: 'SALE-OP-00000001', status: 'POSTED'
+    });
   });
 });
 

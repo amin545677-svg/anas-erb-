@@ -8,7 +8,8 @@ const ROUTES = Object.freeze({
   executeSettlementAllocation: 'executeSettlementAllocation',
   createTrustedReverseLedgerBackup: 'createTrustedReverseLedgerBackup',
   restoreTrustedReverseLedgerBackup: 'restoreTrustedReverseLedgerBackup',
-  postCapitalLedgerOperation: 'postCapitalLedgerOperation'
+  postCapitalLedgerOperation: 'postCapitalLedgerOperation',
+  postSaleInvoice: 'postSaleInvoice'
 });
 const SAFE_CODES = new Set([
   'unauthenticated', 'permission-denied', 'invalid-argument',
