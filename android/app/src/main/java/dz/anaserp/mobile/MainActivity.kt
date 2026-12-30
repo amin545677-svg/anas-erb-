@@ -512,6 +512,37 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    @Deprecated("Deprecated in Android API; retained for compatibility with the runtime permission callback")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 4102) return
+
+        val connectGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        val script = if (connectGranted) {
+            """
+                (function () {
+                  var screen = document.getElementById('view-printer-settings');
+                  if (screen && screen.classList.contains('active') &&
+                      typeof window.anasDiscoverPrinterFromSettings === 'function') {
+                    window.anasDiscoverPrinterFromSettings();
+                  }
+                })();
+            """.trimIndent()
+        } else {
+            """
+                if (typeof window.anasPrinterToast === 'function') {
+                  window.anasPrinterToast('تم رفض إذن الأجهزة القريبة. اسمح بإذن BLUETOOTH_CONNECT من إعدادات التطبيق ثم أعد البحث.', true);
+                }
+            """.trimIndent()
+        }
+        webView?.post { webView?.evaluateJavascript(script, null) }
+    }
+
     override fun onBackPressed() {
         val view = webView
         if (unlocked && view != null && view.canGoBack()) {
