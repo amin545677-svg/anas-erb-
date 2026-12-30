@@ -404,7 +404,14 @@ class MainActivity : FragmentActivity() {
                 for (secure in listOf(true, false)) {
                     var candidate: BluetoothSocket? = null
                     try {
-                        BluetoothAdapter.getDefaultAdapter()?.cancelDiscovery()
+                        val adapter = BluetoothAdapter.getDefaultAdapter()
+                        // Android 12+ gates cancelDiscovery() behind BLUETOOTH_SCAN.
+                        // Paired-device SPP only needs BLUETOOTH_CONNECT, so skip the
+                        // optional discovery cancellation when scan permission is absent.
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                            ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED) {
+                            adapter?.cancelDiscovery()
+                        }
                         candidate = if (secure) {
                             device.createRfcommSocketToServiceRecord(sppUuid)
                         } else {
