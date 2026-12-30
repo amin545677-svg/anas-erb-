@@ -33,7 +33,7 @@ test("independent printer navigation exists in More and Settings",()=>{
  assert.match(screen,/onclick="openView\('settings'\)"/);
 });
 
-test("Android Bluetooth SPP requires both Android 12 runtime permissions and reports native errors",()=>{
+test("paired-device Android Bluetooth SPP uses CONNECT permission and guards optional discovery cancellation",()=>{
  assert.match(manifest,/android\.permission\.BLUETOOTH_CONNECT/);
  assert.match(manifest,/android\.permission\.BLUETOOTH_SCAN/);
  assert.match(native,/hasBluetoothPermissions\(\)/);
