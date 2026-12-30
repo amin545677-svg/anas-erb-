@@ -6389,8 +6389,14 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
             const transport = String(store.printerTransport || printerSettings.transport || 'auto').toLowerCase();
             const networkUrl = String(store.printerGatewayUrl || printerSettings.networkUrl || '').trim();
 
+            // Native Android auto mode is an ESC/POS SPP route, not a system-dialog fallback.
+            // Keep the system dialog available only when the user explicitly selects "system".
+            if (window.__ANAS_ANDROID_NATIVE__ === true && transport !== 'system') {
+                return printThermalReceiptWithEngine(invoice, paper);
+            }
+
             // Explicit transports must be allowed to prompt for first-time pairing.
-            // In auto mode, use ESC/POS only when a usable printer/bridge is actually present.
+            // Browser auto mode may use the system dialog when no physical printer is available.
             if (transport !== 'auto' || networkUrl) {
                 return printThermalReceiptWithEngine(invoice, paper);
             }
@@ -6451,7 +6457,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     }
                     let result=await thermal.printDocument(doc,{printer:printerOptions,idempotencyKey:'ANAS-SALE-'+String(inv.id)+'-'+paper+'-'+attemptSuffix});
                     if(result.status==='QUEUED_FOR_RETRY'){
-                        if(window.__ANAS_ANDROID_NATIVE__===true&&transport==='android'){alert('فشل اتصال Bluetooth SPP: '+(result.error||'سبب غير محدد')+'\\nلم يتم فتح RawBT أو قائمة طباعة بديلة.');return result;}
+                        if(window.__ANAS_ANDROID_NATIVE__===true&&transport!=='system'){alert('فشل اتصال Bluetooth SPP: '+(result.error||'سبب غير محدد')+'\\nلم يتم فتح RawBT أو قائمة طباعة بديلة.');return result;}
                         // A failed ESC/POS transport must not end the user's print attempt.
                         // Open the existing Android/browser print dialog as a safe fallback;
                         // keep the queued job pending until the user confirms physical output.
