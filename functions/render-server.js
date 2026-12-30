@@ -186,7 +186,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch(error => {
-    process.stderr.write('ANAS ERP financial API startup failed: ' + String(error.message || error) + '\\n');
+    process.stderr.write('ANAS ERP financial API startup failed: ' + String(error.message || error) + String.fromCharCode(10));
     process.exitCode = 1;
   });
 }
