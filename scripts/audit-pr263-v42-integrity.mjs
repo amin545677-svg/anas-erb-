@@ -41,7 +41,8 @@ assert.equal(stagingIndexBlob, EXPECTED_STAGING_INDEX_BLOB, 'Staging index.html 
 // Reviewed 2026-12-27: MicroPOS-aligned printer settings panel, durable save/test actions, and printer display/ESC-POS option wiring; main remains pinned independently.
 // Reviewed 2026-12-28: shared A4/thermal invoice display model, explicit previous-debt default, and verified staging shell pins.
 // Reviewed 2026-12-30: native Android thermal auto stays on ESC/POS SPP; failed SPP jobs do not silently fall through to RawBT or Android PrintManager. Explicit system/A4 printing remains available.
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'a5f97d5ed32ba0ab82761f875a649f7ec3baa517';
+// Reviewed 2026-12-30: mobile Google sign-in uses top-level Firebase redirect; desktop retains popup without synthetic timeout. Contract test covers persistence and redirect restoration.
+const EXPECTED_CANDIDATE_INDEX_BLOB = 'c3d2b5d7a8924a245499e023e07f118df07e2d7b';
 const EXPECTED_CANDIDATE_UI_CSS_BLOB = '53be26706c43589e8c79078c89e873ed2c443e17';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
