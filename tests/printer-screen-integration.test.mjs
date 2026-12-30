@@ -24,7 +24,7 @@ test("MicroPOS printer settings are isolated and the legacy injected duplicate i
  assert.match(html,/result\?\.errorCode\|\|result\?\.nativeCode/);
  assert.match(html,/async function savePrinterSettings\(\)[\s\S]{0,1300}saveDBDurably\(\)/);
  assert.equal((panel.match(/onclick="savePrinterSettings\(\)">حفظ/g)||[]).length,1);
- assert.equal((panel.match(/onclick="anasTestPrinterSettings\(\)">اختبار الطباعة/g)||[]).length,1);
+ assert.equal((panel.match(/id="anasPrinterTestButton"[^>]*onclick="window\.anasPrinterTestClick\(event\)">اختبار الطباعة/g)||[]).length,1);
  assert.match(panel,/position:fixed;left:0;right:0;bottom:0/);
 });
 test("independent printer navigation exists in More and Settings",()=>{
