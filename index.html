@@ -2510,6 +2510,110 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <div class="card-lead"><span class="icon">⚙️</span><span>أرصدة الموردين والتقارير</span></div>
                     <span>›</span>
                 </div>
+            </div>
+        </section>
+
+        <!-- 7. شاشة الصندوق النقدية (مطابقة للفيديو) -->
+        <section id="view-cash" class="page-view">
+            <div class="sub-header-bar">
+                <button class="btn-arrow-back" onclick="openView('dashboard')">‹</button>
+                <div class="sub-header-title">الصندوق</div>
+                <div>🗄️</div>
+            </div>
+
+            <div class="panel-card-form">
+                <div class="pills-group-row">
+                    <div class="pill-select-btn active" id="optAddCash" onclick="selectCashOp('add')">اضافه للصندوق</div>
+                    <div class="pill-select-btn" id="optSubCash" onclick="selectCashOp('sub')">خصم من الصندوق</div>
+                </div>
+
+                <div class="pills-group-row" style="margin-bottom:10px;">
+                    <div class="pill-select-btn active" onclick="selectPayPill(this)">نقداً</div>
+                    <div class="pill-select-btn" onclick="selectPayPill(this)">بطاقه</div>
+                    <div class="pill-select-btn" onclick="selectPayPill(this)">شيك</div>
+                </div>
+
+                <div class="field-group">
+                    <label>ادخل المبلغ (د.ج)</label>
+                    <input type="number" id="cashAmountInput" class="field-input" value="0">
+                </div>
+
+                <div class="field-group">
+                    <label>البيان</label>
+                    <input type="text" id="cashDescInput" class="field-input" placeholder="اكتب البيان...">
+                </div>
+
+                <div style="margin:14px 0 8px;">
+                    <div class="toggle-switch-row">
+                        <span>اضافة مبالغ المبيعات والعملاء للصندوق</span>
+                        <input type="checkbox" checked>
+                    </div>
+                    <div class="toggle-switch-row">
+                        <span>خصم مبالغ المشتريات والموردين من الصندوق</span>
+                        <input type="checkbox" checked>
+                    </div>
+                    <div class="toggle-switch-row">
+                        <span>خصم مبالغ المصروفات من الصندوق</span>
+                        <input type="checkbox" checked>
+                    </div>
+                </div>
+
+                <button class="btn-full-submit" onclick="submitCashOperation()">أضافة المبلغ للصندوق</button>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; padding-top:10px; border-top:1px solid #e2e8f0;">
+                    <span style="font-weight:800;">الرصيد:</span>
+                    <div class="box-total-green" id="cashCurrentBalanceDisplay">50,000.00 د.ج</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 8. شاشة المصروفات (مطابقة للفيديو) -->
+        <section id="view-expenses" class="page-view">
+            <div class="sub-header-bar">
+                <button class="btn-arrow-back" onclick="openView('dashboard')">‹</button>
+                <div class="sub-header-title">المصاريف</div>
+                <div>💼</div>
+            </div>
+
+            <div class="panel-card-form">
+                <div class="field-group">
+                    <label>الحساب</label>
+                    <input type="text" id="expAccountInput" class="field-input" placeholder="ابحث أو اكتب اسم الحساب...">
+                </div>
+
+                <div class="field-group">
+                    <label>البيان</label>
+                    <input type="text" id="expDescInput" class="field-input" placeholder="ابحث أو اكتب البيان...">
+                </div>
+
+                <div class="field-group">
+                    <label>ادخل المبلغ</label>
+                    <input type="number" id="expAmountInput" class="field-input" value="0">
+                </div>
+
+                <div class="field-group" style="margin:10px 0;">
+                    <label for="expPaymentMethod">طريقة الدفع</label>
+                    <select id="expPaymentMethod" class="field-input">
+                        <option value="cash">نقداً</option>
+                        <option value="card">بطاقة</option>
+                        <option value="cheque">شيك</option>
+                        <option value="driver_advance">عهدة / على الحساب (دون خصم من الصندوق)</option>
+                    </select>
+                </div>
+
+                <button class="btn-full-submit" style="background:var(--mp-navy);" onclick="submitExpenseOperation()">حفظ</button>
+            </div>
+        </section>
+
+        <!-- 9. شاشة إدارة وجرد المخزون التفاعلية (مطابقة للفيديو) -->
+        <section id="view-inventory" class="page-view">
+            <div class="sub-header-bar">
+                <button class="btn-arrow-back" onclick="openView('dashboard')">‹</button>
+                <div class="sub-header-title">المخزون</div>
+                <button class="btn-header-action" onclick="openAddProductModal()">➕</button>
+            </div>
+
+            <div class="action-menu-list">
                 <div class="menu-action-card" onclick="openAddProductModal()">
                     <div class="card-lead"><span class="icon">➕</span><span>اضافة منتج جديد</span></div>
                     <span>›</span>
