@@ -27,8 +27,12 @@ test('V42 Firebase authentication persists email sessions and completes Google r
     'email sign-in must authenticate through Firebase Auth');
 
   const googleLogin = html.slice(googleLoginAt, logoutAt);
-  assert.match(googleLogin, /auth\.signInWithRedirect\(provider\)/,
-    'Google sign-in must use the supported redirect flow');
+  assert.match(googleLogin, /isMobileBrowser[\\s\\S]*?auth\\.signInWithRedirect\\(provider\\)/,
+    'mobile Google sign-in must use a top-level redirect instead of a popup');
+  assert.match(googleLogin, /auth\\.signInWithPopup\\(provider\\)/,
+    'desktop Google sign-in may use the Firebase popup flow');
+  assert.doesNotMatch(googleLogin, /auth\\/popup-timeout|15000|Promise\\.race/,
+    'Google popup must not be rejected by an arbitrary 15-second client timer');
   assert.match(googleLogin, /auth\.getRedirectResult\(\)/,
     'Google redirect completion must be processed after returning to the app');
   assert.match(googleLogin, /auth\/popup-blocked/,
