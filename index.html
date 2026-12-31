@@ -123,26 +123,6 @@
         #aiHubTabContent .anas-ai-secondary-button { border-color:var(--mp-border,#dbe3ee); background:var(--mp-bg,#f3f6fb); color:var(--mp-text-dark,#172033); }
         #aiHubTabContent .anas-ai-text-button { min-height:38px; padding:7px 10px; border:1px solid var(--mp-border,#dbe3ee); border-radius:9px; background:var(--mp-card,#fff); color:var(--mp-blue,#2563eb); font:inherit; font-size:11px; font-weight:800; }
         #aiHubTabContent .anas-ai-chat-card { display:grid; gap:10px; }
-        /* Conversation controls: override the legacy inline four-column grid so controls never collide on phones. */
-        #aiHubTabContent .anas-ai-conversation-tools {
-            display:flex !important;
-            flex-wrap:wrap !important;
-            align-items:center !important;
-            gap:7px !important;
-            min-width:0;
-        }
-        #aiHubTabContent .anas-ai-conversation-tools select {
-            flex:1 1 180px !important;
-            min-width:0 !important;
-            max-width:100%;
-        }
-        #aiHubTabContent .anas-ai-conversation-tools button {
-            flex:1 1 76px !important;
-            min-width:0 !important;
-            max-width:100%;
-            white-space:normal;
-            overflow-wrap:anywhere;
-        }
         #aiHubTabContent #anasAiChatLog { max-height:min(42dvh,360px); min-height:90px; overflow:auto; padding:10px; border:1px solid var(--mp-border,#dbe3ee); border-radius:10px; background:var(--mp-bg,#f8fafc); overflow-wrap:anywhere; }
         #aiHubTabContent .anas-ai-empty-state { color:var(--mp-text-muted,#64748b); font-size:12px; line-height:1.7; }
         #aiHubTabContent #anasAiQuestion,#aiHubTabContent #smartPdfExtractText { width:100%; min-width:0; max-width:100%; padding:11px; border:1px solid var(--mp-border,#cbd5e1); border-radius:10px; background:var(--mp-input-bg,#fff); color:var(--mp-text-dark,#172033); font:inherit; }
