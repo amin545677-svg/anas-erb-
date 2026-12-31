@@ -37,9 +37,11 @@ function insight(data){
  for(const p of products){
   const min=Number(p.minStock??p.min_stock??p.reorderLevel??p.alertQty??10);
   if(!Number.isFinite(min)||min<0)continue;
-  const balances=ws.map(w=>({warehouse:w,qty:stock(p,w)})).filter(x=>Number.isFinite(x.qty)&&x.qty>=0);
+  const balances=ws.map(w=>({warehouse:w,qty:stock(p,w)}));
+  // Never infer a product-wide low-stock alert from a partial warehouse snapshot.
+  if(!balances.length||balances.some(x=>!Number.isFinite(x.qty)||x.qty<0))continue;
   const total=balances.reduce((a,x)=>a+x.qty,0);
-  if(balances.length&&total<=min)lowStock.push({name:p.name||p.sku||'صنف',total,balances,min});
+  if(total<=min)lowStock.push({name:p.name||p.sku||'صنف',total,balances,min});
  }
  const now=new Date(),today=dayKey(now),todayRows=invoices.filter(inv=>{
   if(!inv||inv.cancelled||inv.isCancelled||inv.reversed||inv.isReversed||/void|cancel|revers|ملغ/i.test(String(inv.status||inv.state||'')))return false;
