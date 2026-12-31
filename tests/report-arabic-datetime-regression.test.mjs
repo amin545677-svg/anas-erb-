@@ -253,3 +253,37 @@ test('report tables are RTL, horizontally contained, sticky-headed and use tabul
  assert.match(runtime,/th\.style\.position='sticky'/);
  assert.match(runtime,/MutationObserver/);
 });
+
+
+test('reports expose explicit today, month, year and all-period presets',()=>{
+ const runtime=fs.readFileSync('anas-live-status.js','utf8');
+ const start=runtime.indexOf('function installReportPeriodPresets(){');
+ const end=runtime.indexOf('function installNavigationHooks()',start);
+ assert.ok(start>=0&&end>start,'report period preset installer must exist');
+ const source=runtime.slice(start,end);
+ for(const token of ["['today','اليوم'","['month','هذا الشهر'","['year','هذه السنة'","['all','كل الفترات'","aria-pressed","applyReportDateRange","reportDateFrom","reportDateTo"])
+  assert.ok(source.includes(token),'missing report period behavior: '+token);
+ assert.match(runtime,/installWarehouseTransferGuards\(\);installReportPeriodPresets\(\);/);
+});
+
+test('all-period preset clears both date bounds and custom ranges remain detectable',()=>{
+ const runtime=fs.readFileSync('anas-live-status.js','utf8');
+ const start=runtime.indexOf('function installReportPeriodPresets(){');
+ const end=runtime.indexOf('function installNavigationHooks()',start);
+ const source=runtime.slice(start,end);
+ assert.match(source,/\['all','كل الفترات',\(\)=>\(\{from:'',to:''\}\)\]/);
+ assert.match(source,/return'custom'/);
+ assert.match(source,/updateActive\(detect\(\)\)/);
+});
+
+test('financial analytics period selector applies the chosen period to invoices and expenses',()=>{
+ const runtime=fs.readFileSync('anas-live-status.js','utf8');
+ const start=runtime.indexOf('function installMicroPosAnalyticsPeriodAdapter()');
+ const end=runtime.indexOf('function renderCapitalReport(',start);
+ assert.ok(start>=0&&end>start);
+ const source=runtime.slice(start,end);
+ assert.match(source,/selectedPeriod='today'/);
+ assert.match(source,/period:selectedPeriod,now,getDate,approvedOnly:true/);
+ assert.match(source,/period:selectedPeriod,now,getDate,approvedOnly:false/);
+ assert.match(source,/selectedPeriod=period/);
+});
