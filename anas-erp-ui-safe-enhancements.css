@@ -2408,7 +2408,7 @@ html:root[data-anas-theme="dark"] body #view-reports .anas-query-toggle input:ch
   grid-column:1 / -1;
 }
 #aiHubTabContent #anasAiQuestion {
-  grid-column:1;
+  grid-column:2;
   grid-row:3;
   min-height:94px;
   resize:vertical;
@@ -2418,7 +2418,7 @@ html:root[data-anas-theme="dark"] body #view-reports .anas-query-toggle input:ch
   line-height:1.7;
 }
 #aiHubTabContent #anasAiAskBtn {
-  grid-column:2;
+  grid-column:1;
   grid-row:3;
   width:auto;
   min-width:116px;
