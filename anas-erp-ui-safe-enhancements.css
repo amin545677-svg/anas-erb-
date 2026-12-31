@@ -2481,7 +2481,7 @@ html:root[data-anas-theme="dark"] body #view-reports .anas-query-toggle input:ch
   background:var(--mp-bg,#f8fafc);
 }
 @media(max-width:520px) {
-  #aiHubTabContent .anas-ai-chat-card { grid-template-columns:minmax(0,1fr) 104px; }
+  #aiHubTabContent .anas-ai-chat-card { grid-template-columns:104px minmax(0,1fr); }
   #aiHubTabContent #anasAiQuestion { min-height:88px; }
   #aiHubTabContent #anasAiAskBtn {
     min-width:0;
@@ -2495,7 +2495,7 @@ html:root[data-anas-theme="dark"] body #view-reports .anas-query-toggle input:ch
   }
 }
 @media(max-width:359px) {
-  #aiHubTabContent .anas-ai-chat-card { grid-template-columns:minmax(0,1fr) 88px; }
+  #aiHubTabContent .anas-ai-chat-card { grid-template-columns:88px minmax(0,1fr); }
   #aiHubTabContent #anasAiAskBtn { font-size:10px; }
 }
 @media(prefers-reduced-motion:reduce) {
@@ -2510,3 +2510,65 @@ html:root[data-anas-theme="dark"] body #view-reports .anas-query-toggle input:ch
 #aiHubTabContent .anas-ai-chat-options { grid-row:4; }
 #aiHubTabContent #anasAiOfflineFallback { grid-row:5; }
 #aiHubTabContent .anas-ai-disclaimer { grid-row:6; }
+
+
+/* Local business-audit findings: adaptive mobile cards instead of four crushed columns.
+   Desktop keeps the semantic table; phones get readable label/value rows in RTL. */
+@media(max-width:600px) {
+  #anasLocalAuditResults table {
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    table-layout:auto!important;
+    border-collapse:separate!important;
+    border-spacing:0!important;
+  }
+  #anasLocalAuditResults table thead { display:none!important; }
+  #anasLocalAuditResults table tbody {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:9px!important;
+    width:100%!important;
+  }
+  #anasLocalAuditResults table tbody tr {
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:0!important;
+    padding:5px 10px!important;
+    border:1px solid var(--mp-border,#dbe3ee)!important;
+    border-radius:12px!important;
+    background:var(--mp-card,#fff)!important;
+    min-width:0!important;
+  }
+  #anasLocalAuditResults table tbody td {
+    display:grid!important;
+    grid-template-columns:minmax(76px,.34fr) minmax(0,1fr)!important;
+    align-items:start!important;
+    gap:9px!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:none!important;
+    padding:8px 2px!important;
+    border-bottom:1px solid var(--mp-border,#e2e8f0)!important;
+    text-align:right!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+    line-height:1.65!important;
+    font-size:12px!important;
+  }
+  #anasLocalAuditResults table tbody td:last-child { border-bottom:0!important; }
+  #anasLocalAuditResults table tbody td::before {
+    color:var(--mp-text-muted,#64748b)!important;
+    font-size:10px!important;
+    font-weight:850!important;
+    line-height:1.6!important;
+    white-space:normal!important;
+  }
+  #anasLocalAuditResults table tbody td:nth-child(1)::before { content:"الأولوية"; }
+  #anasLocalAuditResults table tbody td:nth-child(2)::before { content:"الفحص"; }
+  #anasLocalAuditResults table tbody td:nth-child(3)::before { content:"العدد"; }
+  #anasLocalAuditResults table tbody td:nth-child(4)::before { content:"أمثلة"; }
+  #anasLocalAuditResults table tbody td:nth-child(3) { text-align:right!important; }
+  #anasLocalAuditResults table tbody td.anas-ai-priority { font-weight:900!important; }
+}
