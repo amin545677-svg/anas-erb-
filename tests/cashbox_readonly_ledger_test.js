@@ -58,9 +58,13 @@ test('cash ledger filters by type and case-insensitive search without changing s
   assert.deepEqual(movements, before);
 });
 
-test('renderer is read-only and uses textContent for untrusted ledger fields', () => {
+test('renderer is read-only and uses safe text nodes for modern dated ledger cards', () => {
   assert.match(source, /root\.anasRenderCashLedger\s*=\s*renderCashLedgerUI/);
-  assert.match(source, /td\.textContent\s*=\s*String\(v\)/);
+  assert.match(source, /desc\.textContent\s*=\s*row\.description/);
+  assert.match(source, /acl-day/);
+  assert.match(source, /toLocaleTimeString/);
+  assert.match(source, /acl-item/);
+  assert.doesNotMatch(source, /innerHTML\s*=/);
   assert.doesNotMatch(source, /AppData\.cashMovements\s*=|AppData\.cashMovements\.push\(|AppData\.cashMovements\.splice\(/);
 });
 
@@ -289,4 +293,15 @@ test('expected closing cash rejects duplicate movement identities', () => {
     { id: 'DUP-CASH', type: 'add', amount: '10' },
     { id: 'DUP-CASH', type: 'add', amount: '10' }
   ]), /مكرر/);
+});
+
+test('cash ledger sorts valid timestamps newest-first and retains date/time metadata', () => {
+  const result = buildCashLedger([
+    { id:'OLD', type:'add', amount:5, date:'2026-12-29T08:10:00.000Z' },
+    { id:'NEW', type:'subtract', amount:2, date:'2026-12-31T16:45:30.000Z' },
+    { id:'MID', type:'add', amount:1, date:'2026-12-30T12:00:00.000Z' }
+  ]);
+  assert.deepEqual(result.rows.map(row => row.identity), ['NEW','MID','OLD']);
+  assert.equal(result.rows[0].time, Date.parse('2026-12-31T16:45:30.000Z'));
+  assert.equal(result.rows[0].date, '2026-12-31T16:45:30.000Z');
 });
