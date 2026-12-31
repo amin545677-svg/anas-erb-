@@ -46,7 +46,8 @@ const EXPECTED_CANDIDATE_INDEX_BLOB = 'c3d2b5d7a8924a245499e023e07f118df07e2d7b'
 // Reviewed 2026-12-31: AI Center answer-card presentation and inline question composer; index.html and production main remain unchanged.
 // Reviewed 2026-12-31: AI Center answer-card presentation and RTL inline question composer; index.html and production main remain unchanged.
 // Reviewed 2026-12-31: responsive mobile audit cards and corrected RTL AI composer sizing.
-const EXPECTED_CANDIDATE_UI_CSS_BLOB = '6681efea8911125a604150ac1a86cb2adb2314b8';
+// Reviewed 2026-12-31: AI Center long-scroll containment and reserved mobile navigation clearance.
+const EXPECTED_CANDIDATE_UI_CSS_BLOB = '6195195eb4a21b0117686de54ea36ef43659c122';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
 const candidateUiCssBlob = run(['rev-parse', 'HEAD:anas-erp-ui-safe-enhancements.css']).trim();
