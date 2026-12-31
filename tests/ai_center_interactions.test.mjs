@@ -173,9 +173,9 @@ test('smart uploads enforce 2MB spreadsheets, 10MB media and a 50-per-day quota 
 });
 
 test('AI conversation toolbar wraps safely on narrow screens and prevents control collisions', () => {
-  assert.match(css, /#aiHubTabContent \.anas-ai-conversation-tools\s*\{[^}]*display:flex\s*!important[^}]*flex-wrap:wrap\s*!important/s);
-  assert.match(css, /#aiHubTabContent \.anas-ai-conversation-tools select\s*\{[^}]*min-width:0\s*!important/s);
-  assert.match(css, /#aiHubTabContent \.anas-ai-conversation-tools button\s*\{[^}]*overflow-wrap:anywhere/s);
+  assert.match(html, /#aiHubTabContent \.anas-ai-conversation-tools\s*\{[^}]*display:flex\s*!important[^}]*flex-wrap:wrap\s*!important/s);
+  assert.match(html, /#aiHubTabContent \.anas-ai-conversation-tools select\s*\{[^}]*min-width:0\s*!important/s);
+  assert.match(html, /#aiHubTabContent \.anas-ai-conversation-tools button\s*\{[^}]*overflow-wrap:anywhere/s);
   assert.match(html, /class="anas-ai-conversation-tools"/);
 });
 
