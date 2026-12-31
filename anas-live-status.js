@@ -1842,7 +1842,61 @@
     g.anasExportCurrentReportXLSX=exportSafe;
     return true;
   }
-  function installNavigationHooks(){hookOpenView();hookShowReportDetails();hookReportItemInRange();installMicroPosAnalyticsPeriodAdapter();installAndroidPrintCompatibility();installSavedPrinterSettingsAdapter();installCurrentReportXlsxOverride();installWarehouseTransferGuards();}
+  function installReportPeriodPresets(){
+    const bar=g.document&&g.document.querySelector('#view-reports .anas-query-datebar');
+    if(!bar||bar.querySelector('.anas-report-period-presets'))return false;
+    const from=bar.querySelector('#reportDateFrom'),to=bar.querySelector('#reportDateTo');
+    if(!from||!to)return false;
+    const pad=n=>String(n).padStart(2,'0');
+    const dayKey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+    const today=()=>new Date();
+    const group=g.document.createElement('div');
+    group.className='anas-report-period-presets';
+    group.setAttribute('role','group');
+    group.setAttribute('aria-label','اختيار فترة التقارير');
+    group.style.cssText='display:flex;flex-wrap:wrap;gap:6px;width:100%;margin:8px 0 4px;';
+    const definitions=[
+      ['today','اليوم',()=>{const d=today();return{from:dayKey(d),to:dayKey(d)};}],
+      ['month','هذا الشهر',()=>{const d=today();return{from:dayKey(new Date(d.getFullYear(),d.getMonth(),1)),to:dayKey(d)};}],
+      ['year','هذه السنة',()=>{const d=today();return{from:dayKey(new Date(d.getFullYear(),0,1)),to:dayKey(d)};}],
+      ['all','كل الفترات',()=>({from:'',to:''})]
+    ];
+    const buttons=definitions.map(([key,label,range])=>{
+      const button=g.document.createElement('button');
+      button.type='button';button.className='anas-report-period-button';button.textContent=label;
+      button.dataset.period=key;button.setAttribute('aria-pressed','false');
+      button.style.cssText='border:1px solid var(--mp-border,#cbd5e1);border-radius:999px;padding:7px 12px;background:var(--mp-card-bg,#fff);color:var(--mp-text-dark,#172033);font:inherit;font-size:12px;font-weight:800;min-height:34px;';
+      button.addEventListener('click',()=>{
+        const next=range();from.value=next.from;to.value=next.to;
+        if(typeof g.applyReportDateRange==='function'&&!g.applyReportDateRange())return;
+        updateActive(key);
+      });
+      group.appendChild(button);return button;
+    });
+    function updateActive(key){
+      buttons.forEach(button=>{
+        const active=button.dataset.period===key;
+        button.setAttribute('aria-pressed',active?'true':'false');
+        button.style.background=active?'var(--mp-navy,#1e3a6d)':'var(--mp-card-bg,#fff)';
+        button.style.color=active?'#fff':'var(--mp-text-dark,#172033)';
+        button.style.borderColor=active?'var(--mp-navy,#1e3a6d)':'var(--mp-border,#cbd5e1)';
+      });
+    }
+    function detect(){
+      const a=from.value,b=to.value,d=today(),t=dayKey(d);
+      if(a===t&&b===t)return'today';
+      if(a===dayKey(new Date(d.getFullYear(),d.getMonth(),1))&&b===t)return'month';
+      if(a===dayKey(new Date(d.getFullYear(),0,1))&&b===t)return'year';
+      if(!a&&!b)return'all';
+      return'custom';
+    }
+    bar.insertAdjacentElement('afterend',group);
+    updateActive(detect());
+    from.addEventListener('change',()=>updateActive(detect()));
+    to.addEventListener('change',()=>updateActive(detect()));
+    return true;
+  }
+  function installNavigationHooks(){hookOpenView();hookShowReportDetails();hookReportItemInRange();installMicroPosAnalyticsPeriodAdapter();installAndroidPrintCompatibility();installSavedPrinterSettingsAdapter();installCurrentReportXlsxOverride();installWarehouseTransferGuards();installReportPeriodPresets();}
   if(g.document.readyState==='loading'){
     g.document.addEventListener('DOMContentLoaded',function(){installNavigationHooks();scheduleDomRepairs();},{once:true});
   }else{installNavigationHooks();scheduleDomRepairs();}
