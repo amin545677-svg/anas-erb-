@@ -44,7 +44,8 @@ assert.equal(stagingIndexBlob, EXPECTED_STAGING_INDEX_BLOB, 'Staging index.html 
 // Reviewed 2026-12-30: mobile Google sign-in uses top-level Firebase redirect; desktop retains popup without synthetic timeout. Contract test covers persistence and redirect restoration.
 const EXPECTED_CANDIDATE_INDEX_BLOB = 'c3d2b5d7a8924a245499e023e07f118df07e2d7b';
 // Reviewed 2026-12-31: AI Center answer-card presentation and inline question composer; index.html and production main remain unchanged.
-const EXPECTED_CANDIDATE_UI_CSS_BLOB = 'a4994eaf3ec9c5afd2ca8f058e5ec5a3bd174d6b';
+// Reviewed 2026-12-31: AI Center answer-card presentation and RTL inline question composer; index.html and production main remain unchanged.
+const EXPECTED_CANDIDATE_UI_CSS_BLOB = '7d80ebae67a4fa6bd004504b619a1cb9964c9442';
 assert.equal(candidateBlob, EXPECTED_CANDIDATE_INDEX_BLOB,
   'Staging candidate index.html differs from the reviewed release-candidate blob.');
 const candidateUiCssBlob = run(['rev-parse', 'HEAD:anas-erp-ui-safe-enhancements.css']).trim();
