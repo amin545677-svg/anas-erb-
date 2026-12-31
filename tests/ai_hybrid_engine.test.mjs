@@ -1,6 +1,19 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createRequire} from 'node:module';const require=createRequire(import.meta.url);const engine=require('../core/ai-hybrid-engine.js');
 test('local customer debt is converted to centimes',()=>{const r=engine.answer('ما هو دين أحمد؟',{customers:[{name:'أحمد',debt:1250.5}]});assert.equal(r.handled,true);assert.match(r.text,/125\s?050 سنتيم/);});
 test('product balances include main and secondary warehouses',()=>{const r=engine.answer('كم مخزون زيت؟',{products:[{name:'زيت',stock:4,warehouseStock:{'شاحنة Isuzu NPR':2}}],warehouses:['المخزن الرئيسي','شاحنة Isuzu NPR']});assert.match(r.text,/المخزن الرئيسي: 4/);assert.match(r.text,/شاحنة Isuzu NPR: 2/);});
+test('unknown stock is never converted to zero or reported as low stock',()=>{
+ const result=engine.insights({products:[{name:'صنف بلا رصيد مسجل',minStock:10}]});
+ assert.equal(result.lowStock.length,0);
+});
+test('known warehouse balances are evaluated without inventing missing warehouse quantities',()=>{
+ const result=engine.insights({warehouses:['المخزن الرئيسي','مخزن الشرق'],products:[
+  {name:'صنف معروف',stock:3,minStock:5,warehouseStock:{'مخزن الشرق':2}},
+  {name:'صنف ناقص البيانات',minStock:5,warehouseStock:{'مخزن الشرق':1}}
+ ]});
+ assert.equal(result.lowStock.length,1);
+ assert.equal(result.lowStock[0].name,'صنف معروف');
+ assert.equal(result.lowStock[0].total,5);
+});
 test('daily totals are local-date scoped and preserve centime values',()=>{const d=new Date(),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');const r=engine.answer('أعطني مبيعات وأرباح اليوم ورصيد الصندوق',{invoices:[{date:key,total:100,profit:20}],caisseBalance:50});assert.match(r.text,/10\s?000 سنتيم/);assert.match(r.text,/2\s?000 سنتيم/);});
 test('mutations and imports require explicit manual confirmation',()=>{for(const q of ['احذف العميل أحمد','عدل سعر المنتج','استيراد ملف Excel'])assert.equal(engine.answer(q,{}).requiresConfirmation,true);});
 test('complex requests are escalated to cloud AI',()=>assert.equal(engine.answer('اشرح تحليل التدفقات النقدية').handled,false));
