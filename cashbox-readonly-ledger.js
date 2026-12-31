@@ -45,24 +45,100 @@ function buildCashLedger(movements,query='',filter='all'){
 function renderCashLedgerUI(){
  const host=document.querySelector('#view-cash > .panel-card-form');if(!host)return;
  let panel=document.getElementById('anasCashReadonlyLedger');
- if(!panel){panel=document.createElement('section');panel.id='anasCashReadonlyLedger';panel.style.cssText='margin-top:14px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;';
-  const title=document.createElement('h3');title.textContent='📒 سجل الحركات النقدية المسجلة (قراءة فقط)';panel.appendChild(title);
-  const search=document.createElement('input');search.id='anasCashLedgerSearch';search.type='search';search.placeholder='ابحث بالبيان أو المستخدم أو المرجع';search.style.cssText='width:100%;padding:9px;margin:8px 0;';
-  const filter=document.createElement('select');filter.id='anasCashLedgerType';filter.style.cssText='width:100%;padding:9px;margin-bottom:8px;';
-  [['all','كل الحركات'],['add','المقبوضات'],['subtract','المدفوعات'],['invalid','السجلات غير الصالحة'],['duplicate','المعرّفات المكررة']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;filter.appendChild(o);});
-  const summary=document.createElement('p');summary.id='anasCashLedgerSummary';const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;font-size:12px;';
-  const head=document.createElement('tr');['التاريخ','النوع','البيان','المبلغ','المستخدم','المرجع'].forEach(v=>{const th=document.createElement('th');th.textContent=v;head.appendChild(th);});
-  const thead=document.createElement('thead');thead.appendChild(head);const tbody=document.createElement('tbody');tbody.id='anasCashLedgerRows';table.append(thead,tbody);
-  const note=document.createElement('p');note.textContent='يعرض الحركات النقدية فقط من cashMovements، ويستبعد الشيكات والتحويلات والبطاقات حتى لو وُجدت بسجل قديم؛ لا يعدّل أي حركة.';note.style.cssText='font-size:11px;color:#64748b;';
-  panel.append(search,filter,summary,table,note);host.appendChild(panel);
+ if(!panel){
+  panel=document.createElement('section');panel.id='anasCashReadonlyLedger';panel.className='anas-cash-ledger';
+  const style=document.createElement('style');style.id='anasCashLedgerStyles';style.textContent='\
+#anasCashReadonlyLedger{display:block;width:100%;min-width:0;box-sizing:border-box;margin-top:16px;padding:14px;border:1px solid #dbe4ef;border-radius:18px;background:#f8fafc;color:#0f172a;overflow:hidden}\
+#anasCashReadonlyLedger *{box-sizing:border-box}\
+#anasCashReadonlyLedger .acl-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}\
+#anasCashReadonlyLedger .acl-title{margin:0;font-size:17px;font-weight:900;line-height:1.5;color:#10233f}\
+#anasCashReadonlyLedger .acl-subtitle{margin:3px 0 0;color:#64748b;font-size:11px;line-height:1.6}\
+#anasCashReadonlyLedger .acl-readonly{flex:0 0 auto;padding:5px 9px;border:1px solid #c7d2fe;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:10px;font-weight:800}\
+#anasCashReadonlyLedger .acl-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 12px}\
+#anasCashReadonlyLedger .acl-stat{min-width:0;padding:10px;border:1px solid #e2e8f0;border-radius:13px;background:#fff}\
+#anasCashReadonlyLedger .acl-stat-label{display:block;color:#64748b;font-size:10px;font-weight:700;line-height:1.5}\
+#anasCashReadonlyLedger .acl-stat-value{display:block;margin-top:4px;color:#0f172a;font-size:clamp(12px,3.2vw,16px);font-weight:900;line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}\
+#anasCashReadonlyLedger .acl-stat.in .acl-stat-value{color:#047857}\
+#anasCashReadonlyLedger .acl-stat.out .acl-stat-value{color:#b45309}\
+#anasCashReadonlyLedger .acl-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,.7fr);gap:8px;margin:12px 0}\
+#anasCashReadonlyLedger .acl-search,#anasCashReadonlyLedger .acl-filter{display:block;width:100%;min-width:0;min-height:42px;margin:0;padding:9px 11px;border:1px solid #cbd5e1;border-radius:11px;background:#fff;color:#0f172a;font:inherit;font-size:12px}\
+#anasCashReadonlyLedger .acl-results{margin:4px 0 10px;color:#64748b;font-size:11px;font-weight:700}\
+#anasCashReadonlyLedger .acl-day{margin:14px 0 8px;padding:7px 10px;border-inline-start:3px solid #2563eb;border-radius:7px;background:#eaf1fb;color:#1e3a8a;font-size:12px;font-weight:900}\
+#anasCashReadonlyLedger .acl-list{display:grid;gap:8px}\
+#anasCashReadonlyLedger .acl-item{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:start;gap:9px;min-width:0;padding:11px;border:1px solid #e2e8f0;border-radius:13px;background:#fff;box-shadow:0 2px 7px rgba(15,23,42,.035)}\
+#anasCashReadonlyLedger .acl-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#dcfce7;color:#047857;font-size:16px;font-weight:900}\
+#anasCashReadonlyLedger .acl-item.out .acl-icon{background:#ffedd5;color:#c2410c}\
+#anasCashReadonlyLedger .acl-item.invalid .acl-icon{background:#fee2e2;color:#b91c1c}\
+#anasCashReadonlyLedger .acl-main{min-width:0}\
+#anasCashReadonlyLedger .acl-desc{display:block;color:#172554;font-size:12px;font-weight:850;line-height:1.6;overflow-wrap:anywhere}\
+#anasCashReadonlyLedger .acl-meta{display:flex;flex-wrap:wrap;gap:3px 9px;margin-top:4px;color:#64748b;font-size:10px;line-height:1.6}\
+#anasCashReadonlyLedger .acl-meta span{min-width:0;overflow-wrap:anywhere}\
+#anasCashReadonlyLedger .acl-amount{min-width:82px;text-align:left;direction:ltr;color:#047857;font-size:12px;font-weight:900;line-height:1.6;font-variant-numeric:tabular-nums;white-space:nowrap}\
+#anasCashReadonlyLedger .acl-item.out .acl-amount{color:#b45309}\
+#anasCashReadonlyLedger .acl-item.invalid .acl-amount{color:#b91c1c}\
+#anasCashReadonlyLedger .acl-empty{padding:22px 12px;border:1px dashed #cbd5e1;border-radius:13px;background:#fff;color:#64748b;text-align:center;font-size:12px}\
+#anasCashReadonlyLedger .acl-note{margin:12px 0 0;color:#64748b;font-size:10px;line-height:1.7}\
+:root[data-anas-theme="dark"] #anasCashReadonlyLedger{border-color:#334155;background:#111d30;color:#e2e8f0}\
+:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-title{color:#f8fafc}\
+:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-subtitle,:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-results,:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-note{color:#aab8ca}\
+:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-stat,:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-item,:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-empty{border-color:#334155;background:#1b2a40}\
+:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-stat-value,:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-desc{color:#f1f5f9}\
+:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-day{background:#1e3557;color:#bfdbfe}\
+:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-search,:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-filter{border-color:#475569;background:#172338;color:#f8fafc}\
+:root[data-anas-theme="dark"] #anasCashReadonlyLedger .acl-readonly{border-color:#384b78;background:#202e50;color:#c7d2fe}\
+@media(max-width:420px){#anasCashReadonlyLedger{padding:10px;border-radius:14px}#anasCashReadonlyLedger .acl-stats{gap:5px}#anasCashReadonlyLedger .acl-stat{padding:8px 6px}#anasCashReadonlyLedger .acl-tools{grid-template-columns:minmax(0,1fr)}#anasCashReadonlyLedger .acl-item{grid-template-columns:30px minmax(0,1fr);gap:8px;padding:9px}#anasCashReadonlyLedger .acl-icon{width:30px;height:30px}#anasCashReadonlyLedger .acl-amount{grid-column:2;justify-self:start;text-align:right;margin-top:2px}}\
+@media(prefers-reduced-motion:reduce){#anasCashReadonlyLedger *{scroll-behavior:auto!important;transition:none!important}}';
+  if(!document.getElementById('anasCashLedgerStyles'))document.head.appendChild(style);
+  const head=document.createElement('div');head.className='acl-head';
+  const heading=document.createElement('div'),title=document.createElement('h3');title.className='acl-title';title.textContent='📒 سجل حركات الصندوق';
+  const subtitle=document.createElement('p');subtitle.className='acl-subtitle';subtitle.textContent='حركات مرتبة زمنياً حسب اليوم والساعة';
+  heading.append(title,subtitle);const readonly=document.createElement('span');readonly.className='acl-readonly';readonly.textContent='قراءة فقط';head.append(heading,readonly);
+  const stats=document.createElement('div');stats.className='acl-stats';stats.id='anasCashLedgerStats';
+  [['in','المقبوضات','—'],['out','المدفوعات','—'],['all','عدد الحركات','—']].forEach(([kind,label,value])=>{const card=document.createElement('div');card.className='acl-stat '+kind;const l=document.createElement('span');l.className='acl-stat-label';l.textContent=label;const v=document.createElement('strong');v.className='acl-stat-value';v.dataset.stat=kind;v.textContent=value;card.append(l,v);stats.appendChild(card);});
+  const tools=document.createElement('div');tools.className='acl-tools';
+  const search=document.createElement('input');search.id='anasCashLedgerSearch';search.type='search';search.className='acl-search';search.placeholder='ابحث في البيان أو المستخدم أو المرجع';
+  const filter=document.createElement('select');filter.id='anasCashLedgerType';filter.className='acl-filter';
+  [['all','كل الحركات'],['add','المقبوضات فقط'],['subtract','المدفوعات فقط'],['invalid','السجلات غير الصالحة'],['duplicate','المعرّفات المكررة']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;filter.appendChild(o);});
+  tools.append(search,filter);
+  const summary=document.createElement('p');summary.id='anasCashLedgerSummary';summary.className='acl-results';
+  const body=document.createElement('div');body.id='anasCashLedgerRows';
+  const note=document.createElement('p');note.className='acl-note';note.textContent='يعرض السجل النقد الفعلي فقط من cashMovements، ويستبعد التحويلات والشيكات والبطاقات من رصيد الصندوق النقدي. لا يتم تعديل أي حركة من هذه الشاشة.';
+  panel.append(head,stats,tools,summary,body,note);host.appendChild(panel);
   search.addEventListener('input',renderCashLedgerUI);filter.addEventListener('change',renderCashLedgerUI);
  }
  const summary=document.getElementById('anasCashLedgerSummary'),body=document.getElementById('anasCashLedgerRows');if(!summary||!body)return;
  let result;try{result=buildCashLedger(AppData.cashMovements,document.getElementById('anasCashLedgerSearch').value,document.getElementById('anasCashLedgerType').value);}catch(e){summary.textContent='سجل الحركات غير متاح أو تالف: '+(e.message||e);body.replaceChildren();return;}
  const money=n=>Number.isSafeInteger(n)?(n/100).toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' د.ج':'غير متاح';
- summary.textContent='السجلات: '+result.total+' | المقبوضات: '+money(result.incoming)+' | المدفوعات: '+money(result.outgoing)+' | تحتاج مراجعة: '+result.invalid+' | معرّفات مكررة: '+result.duplicateCount;
- body.replaceChildren();result.rows.forEach(row=>{const tr=document.createElement('tr');[row.date?new Date(row.date).toLocaleString('ar-DZ'):'تاريخ غير صالح',row.duplicate?'معرّف مكرر':!row.valid?'غير صالح':row.type==='add'?'قبض':'صرف',row.description,row.valid?money(row.cents):'قيمة غير صالحة',row.user,row.reference].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);td.style.cssText='padding:7px;border-top:1px solid #e2e8f0;';tr.appendChild(td);});body.appendChild(tr);});
- if(!result.rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='لا توجد نتائج مطابقة';tr.appendChild(td);body.appendChild(tr);}
+ const stat=(key,value)=>{const node=panel.querySelector('[data-stat="'+key+'"]');if(node)node.textContent=value;};
+ stat('in',money(result.incoming));stat('out',money(result.outgoing));stat('all',String(result.total));
+ summary.textContent='عرض '+result.rows.length+' من '+result.total+' حركة • '+result.invalid+' تحتاج مراجعة • '+result.duplicateCount+' معرّف مكرر';
+ body.replaceChildren();
+ const groups=new Map();
+ result.rows.forEach(row=>{
+  const date=row.time>=0?new Date(row.time):null;
+  const key=date?String(date.getFullYear())+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0'):'undated';
+  if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);
+ });
+ const dateLabel=key=>{if(key==='undated')return 'تاريخ غير محدد';const [y,m,d]=key.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('ar-DZ',{weekday:'long',year:'numeric',month:'long',day:'numeric'});};
+ for(const [day,rows] of groups){
+  const label=document.createElement('div');label.className='acl-day';label.textContent=dateLabel(day);body.appendChild(label);
+  const list=document.createElement('div');list.className='acl-list';
+  rows.forEach(row=>{
+   const kind=row.valid?(row.type==='add'?'in':'out'):'invalid',card=document.createElement('article');card.className='acl-item '+(kind==='in'?'in':kind==='out'?'out':'invalid');
+   const icon=document.createElement('span');icon.className='acl-icon';icon.textContent=kind==='in'?'↙':kind==='out'?'↗':'!';
+   const main=document.createElement('div');main.className='acl-main';
+   const desc=document.createElement('strong');desc.className='acl-desc';desc.textContent=row.description;
+   const meta=document.createElement('div');meta.className='acl-meta';
+   const addMeta=value=>{if(value&&value!=='—'){const span=document.createElement('span');span.textContent=value;meta.appendChild(span);}};
+   const time=row.time>=0?new Date(row.time).toLocaleTimeString('ar-DZ',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'وقت غير محدد';
+   addMeta('🕒 '+time);addMeta('👤 '+row.user);addMeta('مرجع: '+row.reference);if(row.duplicate)addMeta('⚠ معرّف مكرر');else if(!row.valid)addMeta('⚠ سجل يحتاج مراجعة');
+   main.append(desc,meta);
+   const amount=document.createElement('strong');amount.className='acl-amount';amount.textContent=row.valid?((row.type==='add'?'+':'−')+' '+money(row.cents)):'قيمة غير صالحة';
+   card.append(icon,main,amount);list.appendChild(card);
+  });
+  body.appendChild(list);
+ }
+ if(!result.rows.length){const empty=document.createElement('div');empty.className='acl-empty';empty.textContent='لا توجد حركات مطابقة لخيارات البحث والتصفية.';body.appendChild(empty);}
 }
 const originalUpdateCashUI=root.updateCashUI;
 if(typeof originalUpdateCashUI==='function')root.updateCashUI=function(){
