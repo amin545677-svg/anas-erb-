@@ -2501,3 +2501,12 @@ html:root[data-anas-theme="dark"] body #view-reports .anas-query-toggle input:ch
 @media(prefers-reduced-motion:reduce) {
   #aiHubTabContent #anasAiChatLog > div { scroll-behavior:auto!important; }
 }
+
+/* Explicit grid tracks prevent the answer options from occupying the composer button cell. */
+#aiHubTabContent .anas-ai-conversation-tools { grid-row:1; }
+#aiHubTabContent #anasAiChatLog { grid-row:2; }
+#aiHubTabContent #anasAiQuestion,
+#aiHubTabContent #anasAiAskBtn { grid-row:3; }
+#aiHubTabContent .anas-ai-chat-options { grid-row:4; }
+#aiHubTabContent #anasAiOfflineFallback { grid-row:5; }
+#aiHubTabContent .anas-ai-disclaimer { grid-row:6; }
