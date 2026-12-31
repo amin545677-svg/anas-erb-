@@ -142,6 +142,36 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   await page.locator('#aiHubTabContent [data-ai-workspace-tab="assistant"]').click();
   await page.locator('#aiHubTabContent [data-ai-workspace-panel="assistant"]').waitFor({ state: 'visible' });
   await page.locator('#anasAiQuickAuthPanel').waitFor({ state: 'visible' });
+  await page.locator('#anasAiQuestion').waitFor({ state: 'visible' });
+  const composerLayout = await page.evaluate(() => {
+    const question = document.getElementById('anasAiQuestion').getBoundingClientRect();
+    const ask = document.getElementById('anasAiAskBtn').getBoundingClientRect();
+    return {
+      horizontalGap: ask.left - question.right,
+      verticalOverlap: Math.min(question.bottom, ask.bottom) - Math.max(question.top, ask.top),
+      questionWidth: question.width,
+      askWidth: ask.width
+    };
+  });
+  assert.ok(composerLayout.verticalOverlap > 60,
+    'the ask button must sit beside the question field, not below the options');
+  assert.ok(composerLayout.horizontalGap >= -2 && composerLayout.horizontalGap < 24,
+    'the ask button must remain visually attached to the question field');
+  assert.ok(composerLayout.questionWidth > 160 && composerLayout.askWidth >= 88,
+    'the question field and ask button must both remain usable on mobile');
+  const answerCardStyle = await page.evaluate(() => {
+    const card = document.createElement('div');
+    card.style.cssText = 'padding:9px 10px;margin:7px 0;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;background:rgba(124,58,237,.10);';
+    document.getElementById('anasAiChatLog').appendChild(card);
+    const style = getComputedStyle(card);
+    const result = { radius: style.borderRadius, shadow: style.boxShadow, borderWidth: style.borderTopWidth };
+    card.remove();
+    return result;
+  });
+  assert.equal(answerCardStyle.radius, '15px',
+    'AI answers must render as modern rounded answer cards');
+  assert.notEqual(answerCardStyle.shadow, 'none',
+    'AI answer cards must have visual elevation and separation');
   assert.equal(await page.locator('#anasAiStopBtn').count(), 1,
     'the AI assistant must expose a dedicated stop-generation button');
   assert.equal(await page.locator('#anasAiStopBtn').isVisible(), false,
