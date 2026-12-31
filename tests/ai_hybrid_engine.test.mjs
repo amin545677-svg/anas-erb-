@@ -14,6 +14,15 @@ test('known warehouse balances are evaluated without inventing missing warehouse
  assert.equal(result.lowStock[0].name,'صنف معروف');
  assert.equal(result.lowStock[0].total,5);
 });
+test('partial warehouse coverage never produces a product-wide low-stock alert',()=>{
+ const result=engine.insights({warehouses:['المخزن الرئيسي','مخزن الشرق'],products:[
+  {name:'بيانات ناقصة',stock:1,minStock:10,warehouseStock:{}},
+  {name:'بيانات مكتملة',stock:2,minStock:10,warehouseStock:{'مخزن الشرق':3}}
+ ]});
+ assert.equal(result.lowStock.length,1);
+ assert.equal(result.lowStock[0].name,'بيانات مكتملة');
+ assert.equal(result.lowStock[0].total,5);
+});
 test('daily totals are local-date scoped and preserve centime values',()=>{const d=new Date(),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');const r=engine.answer('أعطني مبيعات وأرباح اليوم ورصيد الصندوق',{invoices:[{date:key,total:100,profit:20}],caisseBalance:50});assert.match(r.text,/10\s?000 سنتيم/);assert.match(r.text,/2\s?000 سنتيم/);});
 test('mutations and imports require explicit manual confirmation',()=>{for(const q of ['احذف العميل أحمد','عدل سعر المنتج','استيراد ملف Excel'])assert.equal(engine.answer(q,{}).requiresConfirmation,true);});
 test('complex requests are escalated to cloud AI',()=>assert.equal(engine.answer('اشرح تحليل التدفقات النقدية').handled,false));
