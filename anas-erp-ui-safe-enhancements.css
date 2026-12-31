@@ -2390,3 +2390,114 @@ html:root[data-anas-theme="dark"] body #view-reports .anas-query-toggle input:ch
     word-break:normal!important;
   }
 }
+
+
+/* ANAS AI Center — polished answer cards and an integrated ask composer.
+   Scoped to the AI workspace; respects semantic theme tokens and small screens. */
+#aiHubTabContent .anas-ai-chat-card {
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:stretch;
+  gap:10px;
+}
+#aiHubTabContent #anasAiConversationSelect,
+#aiHubTabContent .anas-ai-conversation-tools,
+#aiHubTabContent #anasAiChatLog,
+#aiHubTabContent .anas-ai-chat-options,
+#aiHubTabContent #anasAiOfflineFallback,
+#aiHubTabContent .anas-ai-disclaimer {
+  grid-column:1 / -1;
+}
+#aiHubTabContent #anasAiQuestion {
+  grid-column:1;
+  grid-row:3;
+  min-height:94px;
+  resize:vertical;
+  border-radius:14px;
+  border:1px solid var(--mp-border,#cbd5e1);
+  box-shadow:inset 0 1px 2px rgba(15,23,42,.04);
+  line-height:1.7;
+}
+#aiHubTabContent #anasAiAskBtn {
+  grid-column:2;
+  grid-row:3;
+  width:auto;
+  min-width:116px;
+  min-height:94px;
+  align-self:stretch;
+  padding:12px 15px;
+  border-radius:14px;
+  white-space:normal;
+  line-height:1.5;
+  box-shadow:0 5px 14px rgba(37,99,235,.18);
+}
+#aiHubTabContent #anasAiChatLog {
+  min-height:150px;
+  max-height:min(52dvh,520px);
+  padding:12px;
+  border-radius:15px;
+  background:var(--mp-bg,#f8fafc);
+  border:1px solid var(--mp-border,#dbe3ee);
+  scroll-padding-block:12px;
+}
+#aiHubTabContent #anasAiChatLog > div:not(.anas-ai-empty-state) {
+  position:relative;
+  max-width:min(94%,760px);
+  margin:10px 0!important;
+  padding:13px 15px!important;
+  border:1px solid var(--mp-border,#dbe3ee);
+  border-radius:15px!important;
+  background:var(--mp-card,#fff)!important;
+  color:var(--mp-text-dark,#172033)!important;
+  box-shadow:0 3px 12px rgba(15,23,42,.055);
+  font-size:13px!important;
+  line-height:1.85!important;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  unicode-bidi:plaintext;
+}
+#aiHubTabContent #anasAiChatLog > div:not(.anas-ai-empty-state) > strong {
+  display:block;
+  margin:0 0 7px;
+  color:var(--mp-blue,#2563eb);
+  font-size:11px;
+  font-weight:900;
+}
+#aiHubTabContent #anasAiChatLog > div[style*="37,99,235"] {
+  margin-inline-start:auto!important;
+  border-inline-end:3px solid var(--mp-blue,#2563eb);
+  background:var(--mp-blue-light,#eff6ff)!important;
+}
+#aiHubTabContent #anasAiChatLog > div[style*="124,58,237"] {
+  margin-inline-end:auto!important;
+  border-inline-start:3px solid #8b5cf6;
+}
+#aiHubTabContent #anasAiChatLog a {
+  overflow-wrap:anywhere;
+  text-underline-offset:3px;
+}
+#aiHubTabContent .anas-ai-disclaimer {
+  padding:8px 10px;
+  border-radius:10px;
+  background:var(--mp-bg,#f8fafc);
+}
+@media(max-width:520px) {
+  #aiHubTabContent .anas-ai-chat-card { grid-template-columns:minmax(0,1fr) 104px; }
+  #aiHubTabContent #anasAiQuestion { min-height:88px; }
+  #aiHubTabContent #anasAiAskBtn {
+    min-width:0;
+    min-height:88px;
+    padding:9px 8px;
+    font-size:11px;
+  }
+  #aiHubTabContent #anasAiChatLog > div:not(.anas-ai-empty-state) {
+    max-width:100%;
+    padding:11px 12px!important;
+  }
+}
+@media(max-width:359px) {
+  #aiHubTabContent .anas-ai-chat-card { grid-template-columns:minmax(0,1fr) 88px; }
+  #aiHubTabContent #anasAiAskBtn { font-size:10px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  #aiHubTabContent #anasAiChatLog > div { scroll-behavior:auto!important; }
+}
