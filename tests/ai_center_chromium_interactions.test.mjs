@@ -172,6 +172,36 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
     'AI answers must render as modern rounded answer cards');
   assert.notEqual(answerCardStyle.shadow, 'none',
     'AI answer cards must have visual elevation and separation');
+
+  // Exercise the same four-column structure emitted by the local business audit.
+  const auditMobile = await page.evaluate(() => {
+    const host = document.createElement('div');
+    host.id = 'anasLocalAuditResults';
+    host.innerHTML = '<table><thead><tr><th>الأولوية</th><th>الفحص</th><th>العدد</th><th>أمثلة</th></tr></thead><tbody><tr><td class="anas-ai-priority">تنبيه</td><td>منتجات رصيدها صفر</td><td>6</td><td>بنت الشام فستق 3 كغ، توارف 200غ</td></tr></tbody></table>';
+    document.body.appendChild(host);
+    const table = host.querySelector('table');
+    const row = host.querySelector('tbody tr');
+    const cells = Array.from(row.cells);
+    const result = {
+      tableDisplay: getComputedStyle(table).display,
+      rowDisplay: getComputedStyle(row).display,
+      cellDisplay: getComputedStyle(cells[0]).display,
+      labels: cells.map(cell => getComputedStyle(cell, '::before').content),
+      widths: cells.map(cell => Math.round(cell.getBoundingClientRect().width)),
+      hostWidth: Math.round(host.getBoundingClientRect().width)
+    };
+    host.remove();
+    return result;
+  });
+  assert.equal(auditMobile.tableDisplay, 'block',
+    'mobile audit table must switch away from cramped desktop columns');
+  assert.equal(auditMobile.rowDisplay, 'grid',
+    'each audit finding must render as a readable mobile card');
+  assert.equal(auditMobile.cellDisplay, 'grid',
+    'audit cells must become labeled value rows on mobile');
+  assert.deepEqual(auditMobile.labels, ['"الأولوية"', '"الفحص"', '"العدد"', '"أمثلة"']);
+  assert.ok(auditMobile.widths.every(width => width > 200),
+    'audit values must use the available mobile width without character-by-character wrapping');
   assert.equal(await page.locator('#anasAiStopBtn').count(), 1,
     'the AI assistant must expose a dedicated stop-generation button');
   assert.equal(await page.locator('#anasAiStopBtn').isVisible(), false,
