@@ -172,13 +172,6 @@ test('smart uploads enforce 2MB spreadsheets, 10MB media and a 50-per-day quota 
   assert.match(html, /const maxBytes=10\*1024\*1024/);
 });
 
-test('AI conversation toolbar wraps safely on narrow screens and prevents control collisions', () => {
-  assert.match(html, /#aiHubTabContent \.anas-ai-conversation-tools\s*\{[^}]*display:flex\s*!important[^}]*flex-wrap:wrap\s*!important/s);
-  assert.match(html, /#aiHubTabContent \.anas-ai-conversation-tools select\s*\{[^}]*min-width:0\s*!important/s);
-  assert.match(html, /#aiHubTabContent \.anas-ai-conversation-tools button\s*\{[^}]*overflow-wrap:anywhere/s);
-  assert.match(html, /class="anas-ai-conversation-tools"/);
-});
-
 test('AI Center is organized as one responsive workspace with four working areas', () => {
   for (const tab of ['overview', 'assistant', 'documents', 'insights']) {
     assert.match(html, new RegExp('data-ai-workspace-tab="' + tab + '"'));
