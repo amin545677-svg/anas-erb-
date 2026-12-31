@@ -2572,3 +2572,61 @@ html:root[data-anas-theme="dark"] body #view-reports .anas-query-toggle input:ch
   #anasLocalAuditResults table tbody td:nth-child(3) { text-align:right!important; }
   #anasLocalAuditResults table tbody td.anas-ai-priority { font-weight:900!important; }
 }
+
+
+/* AI Center long-scroll containment.
+   Keep the full audit/privacy cards in normal document flow and reserve space
+   for the fixed mobile navigation so the final rows cannot sit underneath it. */
+#view-ai-excel-hub {
+  min-height:0!important;
+  height:auto!important;
+  padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))!important;
+  overflow:visible!important;
+}
+#view-ai-excel-hub #aiHubTabContent,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-workspace-panel,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-two-column,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-panel-card {
+  min-height:0!important;
+  height:auto!important;
+  max-height:none;
+  overflow:visible;
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-workspace-panel {
+  align-content:start!important;
+  grid-auto-rows:max-content;
+  gap:13px!important;
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-panel-card {
+  align-self:start!important;
+  grid-template-rows:max-content!important;
+  box-sizing:border-box!important;
+}
+#view-ai-excel-hub #anasLocalAuditResults {
+  min-height:0!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  overflow-wrap:anywhere!important;
+}
+#view-ai-excel-hub #anasLocalAuditResults > div {
+  min-width:0!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+}
+@media(max-width:600px) {
+  #view-ai-excel-hub #aiHubTabContent .anas-ai-two-column {
+    grid-template-columns:minmax(0,1fr)!important;
+    align-items:start!important;
+    grid-auto-rows:max-content!important;
+  }
+  #view-ai-excel-hub #aiHubTabContent .anas-ai-panel-card {
+    width:100%!important;
+    margin:0!important;
+    padding:12px!important;
+  }
+  #view-ai-excel-hub #aiHubTabContent .anas-ai-panel-card > * {
+    min-width:0!important;
+    max-width:100%!important;
+  }
+}
