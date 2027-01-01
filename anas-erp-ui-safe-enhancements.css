@@ -2638,3 +2638,148 @@ html:root[data-anas-theme="dark"] body #view-reports .anas-query-toggle input:ch
     max-width:100%!important;
   }
 }
+
+
+/* ANAS AI Center polish: consistent hierarchy, responsive touch feedback and accessible focus. */
+#view-ai-excel-hub #aiHubTabContent .anas-ai-shell {
+  gap:clamp(12px,2.4vw,18px);
+  color:var(--mp-text-dark,#0f172a);
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-hero {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border-radius:20px;
+  padding:clamp(15px,3vw,22px);
+  background:
+    radial-gradient(circle at 100% 0,rgba(37,99,235,.12),transparent 42%),
+    linear-gradient(135deg,var(--mp-card,#fff),var(--mp-bg,#f8fafc));
+  box-shadow:0 8px 24px rgba(15,23,42,.045);
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-hero::after {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset-inline-start:0;
+  top:0;
+  bottom:0;
+  width:3px;
+  background:linear-gradient(180deg,var(--mp-blue,#2563eb),#8b5cf6);
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-workspace-nav {
+  position:relative;
+  gap:6px;
+  padding:6px;
+  scroll-snap-type:x proximity;
+  scrollbar-width:thin;
+  box-shadow:0 3px 12px rgba(15,23,42,.035);
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-workspace-nav button {
+  scroll-snap-align:start;
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .16s ease;
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-workspace-nav button.is-active {
+  box-shadow:inset 0 -2px 0 var(--mp-blue,#2563eb);
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-action-card,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-document-card,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-panel-card,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-chat-card {
+  box-shadow:0 2px 9px rgba(15,23,42,.035);
+  transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-action-card,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-document-card {
+  min-height:118px;
+  border-radius:15px;
+  text-align:start;
+  line-height:1.55;
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-action-card > span,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-document-card > span {
+  display:grid;
+  place-items:center;
+  width:38px;
+  height:38px;
+  border-radius:12px;
+  background:var(--mp-blue-light,#eff6ff);
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-action-card:active,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-document-card:active,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-primary-button:active,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-secondary-button:active {
+  transform:translateY(1px) scale(.99);
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-primary-button,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-secondary-button,
+#view-ai-excel-hub #aiHubTabContent .anas-ai-text-button {
+  transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease;
+}
+#view-ai-excel-hub #aiHubTabContent input:focus-visible,
+#view-ai-excel-hub #aiHubTabContent textarea:focus-visible,
+#view-ai-excel-hub #aiHubTabContent select:focus-visible,
+#view-ai-excel-hub #aiHubTabContent button:focus-visible {
+  outline:3px solid color-mix(in srgb,var(--mp-blue,#2563eb) 70%,transparent);
+  outline-offset:2px;
+}
+#view-ai-excel-hub #aiHubTabContent #anasAiQuestion {
+  line-height:1.8;
+  padding:13px 14px;
+}
+#view-ai-excel-hub #aiHubTabContent #anasAiChatLog {
+  scroll-behavior:smooth;
+  scrollbar-gutter:stable;
+}
+#view-ai-excel-hub #aiHubTabContent #anasAiChatLog > div:not(.anas-ai-empty-state) {
+  animation:anasAiMessageIn .18s ease-out both;
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-section-heading {
+  align-items:flex-end;
+}
+#view-ai-excel-hub #aiHubTabContent .anas-ai-local-tag {
+  max-width:48%;
+  white-space:normal;
+  text-align:center;
+}
+@keyframes anasAiMessageIn {
+  from { opacity:0; transform:translateY(5px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@media(hover:hover) and (pointer:fine) {
+  #view-ai-excel-hub #aiHubTabContent .anas-ai-action-card:hover,
+  #view-ai-excel-hub #aiHubTabContent .anas-ai-document-card:hover {
+    transform:translateY(-2px);
+    border-color:color-mix(in srgb,var(--mp-blue,#2563eb) 45%,var(--mp-border,#dbe3ee));
+    box-shadow:0 9px 22px rgba(15,23,42,.075);
+  }
+  #view-ai-excel-hub #aiHubTabContent .anas-ai-workspace-nav button:hover {
+    background:var(--mp-bg,#f8fafc);
+    color:var(--mp-blue,#2563eb);
+  }
+}
+@media(max-width:420px) {
+  #view-ai-excel-hub #aiHubTabContent .anas-ai-action-grid,
+  #view-ai-excel-hub #aiHubTabContent .anas-ai-document-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+  #view-ai-excel-hub #aiHubTabContent .anas-ai-action-card,
+  #view-ai-excel-hub #aiHubTabContent .anas-ai-document-card {
+    min-height:110px;
+    padding:10px;
+  }
+  #view-ai-excel-hub #aiHubTabContent .anas-ai-section-heading {
+    align-items:flex-start;
+    flex-wrap:wrap;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  #view-ai-excel-hub #aiHubTabContent *,
+  #view-ai-excel-hub #aiHubTabContent *::before,
+  #view-ai-excel-hub #aiHubTabContent *::after {
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    scroll-behavior:auto!important;
+    transition-duration:.01ms!important;
+  }
+}
