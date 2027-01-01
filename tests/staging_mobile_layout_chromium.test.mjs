@@ -604,7 +604,7 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
     const cart = await page.evaluate(() => {
       const el = document.getElementById('anasPosFloatingCart');
       const nav = document.getElementById('anasQuickBottomNav');
-      const items = el?.querySelector('.anas-pos-floating-cart__items');
+      const items = document.getElementById('anasPosFloatingCartItems');
       if (!el || !nav || !items) return { missingCart: !el, missingNav: !nav, missingItems: !items };
       el.hidden = false;
       items.innerHTML = '<div class="anas-pos-cart-row">اختبار موضع السلة</div>'.repeat(5);
