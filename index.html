@@ -17557,26 +17557,41 @@ body{min-height:100vh;min-height:100dvh;height:auto!important;overflow-x:clip!im
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Invoice rows expand in document flow instead of creating a second page-sized scroller. */
-  #view-pos .invoice-items-body {
+  /* Purchase invoice tables stay in document flow; sticky totals must not cover rows. */
+  #view-purchases .invoice-items-body {
     min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
     overscroll-behavior: auto !important;
     -webkit-overflow-scrolling: auto !important;
   }
-  #view-pos {
-    padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px)) !important;
+  #view-purchases .bottom-totals-bar {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    margin-inline: 8px !important;
   }
-  #view-pos .bottom-totals-bar {
-    position: fixed !important;
-    inset-inline: 0 !important;
-    bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+  #view-purchases {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* POS floating cart is a deliberate local panel, but must sit above—not on—the bottom nav. */
+  #anasPosFloatingCart {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+    max-height: min(38dvh, 300px) !important;
     z-index: 10010 !important;
-    box-sizing: border-box !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    margin-inline: 0 !important;
+  }
+  #anasPosFloatingCart .anas-pos-floating-cart__items {
+    min-height: 0 !important;
+    max-height: min(16dvh, 130px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  #view-pos {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
   }
   #anasQuickBottomNav {
     position: fixed !important;
