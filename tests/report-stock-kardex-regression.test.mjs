@@ -305,6 +305,6 @@ test('inventory category reports read the canonical imported product cat field',
 
 test('grouped sales-by-category report honors the imported product cat field',()=>{
  const source=fs.readFileSync('sales-report-engine.js','utf8');
- assert.match(source,/item\\.category\\s*\\|\\|\\s*item\\.categoryName\\s*\\|\\|\\s*item\\.cat/);
- assert.match(source,/product\\.category\\s*\\|\\|\\s*product\\.categoryName\\s*\\|\\|\\s*product\\.cat/);
+ assert.match(source,/item\.category\s*\|\|\s*item\.categoryName\s*\|\|\s*item\.cat/);
+ assert.match(source,/product\.category\s*\|\|\s*product\.categoryName\s*\|\|\s*product\.cat/);
 });
