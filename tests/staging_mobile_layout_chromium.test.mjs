@@ -610,7 +610,7 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
     const cart = await page.evaluate(() => {
       const el = document.getElementById('anasPosFloatingCart');
       const nav = document.getElementById('anasQuickBottomNav');
-      const items = document.getElementById('anasPosFloatingCartItems');
+      const items = el?.querySelector('#anasPosFloatingCartItems') || el?.querySelector('[data-mini-cart-lines]');
       if (!el || !nav || !items) {
         const view = document.getElementById('view-pos');
         return {
@@ -630,6 +630,8 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
         missingCart: false,
         missingNav: false,
         missingItems: false,
+        itemsSelector: items.id ? '#' + items.id : '[data-mini-cart-lines]',
+        itemsInsideCart: el.contains(items),
         initializationError: document.querySelector('#view-pos [role="alert"]')?.innerText || '',
         position: getComputedStyle(el).position,
         cartBottom: cr.bottom,
@@ -641,7 +643,9 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
     });
     assert.equal(cart.missingCart, false, 'POS floating cart must exist after opening POS');
     assert.equal(cart.missingNav, false, 'bottom navigation must exist while POS is active');
-    assert.equal(cart.missingItems, false, 'POS cart items container must exist inside the floating cart; diagnostics: ' + JSON.stringify({initializationError:cart.initializationError, posAlert:cart.posAlert, posViewText:cart.posViewText, cartMarkup:cart.cartMarkup, duplicateCartItemIds:cart.duplicateCartItemIds, runtimeErrors}));
+    assert.equal(cart.missingItems, false, 'POS cart must expose its current or legacy item-lines container; diagnostics: ' + JSON.stringify({initializationError:cart.initializationError, posAlert:cart.posAlert, posViewText:cart.posViewText, cartMarkup:cart.cartMarkup, duplicateCartItemIds:cart.duplicateCartItemIds, runtimeErrors}));
+    assert.equal(cart.itemsInsideCart, true, 'POS cart line container must remain inside the floating cart');
+    assert.ok(['#anasPosFloatingCartItems','[data-mini-cart-lines]'].includes(cart.itemsSelector), 'POS cart must expose a supported item-lines contract');
     assert.equal(cart.position, 'fixed', 'POS cart remains a floating utility panel');
     assert.equal(cart.separated, true, 'POS cart must not overlap the bottom navigation');
     assert.ok(cart.pageWidth <= cart.viewportWidth + 1, 'POS must not create horizontal overflow');
