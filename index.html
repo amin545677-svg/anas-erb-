@@ -16619,8 +16619,8 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
     }
   };
   window.anasFirebaseLogin=async function(){try{if(!auth)throw Error('مكتبات Firebase غير متاحة');const email=(document.getElementById('anasFirebaseEmail').value||'').trim();const password=document.getElementById('anasFirebasePassword').value||'';if(!email||!password)throw Error('أدخل البريد الإلكتروني وكلمة المرور لحساب Firebase Authentication');await auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);await auth.signInWithEmailAndPassword(email,password);document.getElementById('anasFirebasePassword').value='';status('تم تسجيل الدخول بنجاح. سيحتفظ هذا الجهاز بالجلسة حتى تسجيل الخروج أو انتهاء صلاحيتها.',true);}catch(e){const code=String(e&&e.code||'');const raw=String(e&&e.message||e||'');const invalidKey=/api-key-not-valid|invalid-api-key|API_KEY_INVALID|keyInvalid/i.test(code+' '+raw);const message=invalidKey?'مفتاح Firebase Web API غير صالح أو لا يخص مشروع Staging. يجب تصحيح FIREBASE_STAGING_WEB_API_KEY من إعدادات المشروع anas-erp-staging-a25e1 ثم إعادة بناء ونشر الحزمة.':(code||raw||'خطأ غير معروف');status('تعذر تسجيل الدخول: '+message);console.error('ANAS Firebase email sign-in failed:',code,e);}};
-  // Read-only diagnostic: never signs in, uploads, restores, or changes Firebase settings.
-  window.anasDiagnoseCloudLink=function(){
+  // Read-only diagnostic: performs a real GET /health check; never signs in, uploads, restores, or changes Firebase settings.
+  window.anasDiagnoseCloudLink=async function(){
     const lines=[];const yes='✅';const no='❌';
     const secure=location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1';
     lines.push((secure?yes:no)+' بيئة التشغيل: '+location.protocol+'//'+location.host+(secure?' (مناسبة مبدئيًا)':' (ملف محلي/بيئة غير مدعومة)'));
@@ -16628,14 +16628,32 @@ function quickSaleSearchKey(event){if(typeof handlePosSearchKeydown==='function'
     lines.push((!!window.firebase?yes:no)+' مكتبة Firebase: '+(window.firebase?'محمّلة':'غير محمّلة'));
     lines.push((!!auth?yes:no)+' Firebase Auth: '+(auth?'تمت تهيئته':'لم تتم تهيئته'));
     lines.push((user?yes:no)+' الجلسة: '+(user?('مسجّل باسم '+(user.email||user.uid)):'لا توجد جلسة دخول'));
-    let workerOk=false;let workerHost='غير محدد';
-    try{const trusted=normalizeSnapshotWorkerUrl(urlInput()?.value||localStorage.getItem('ANAS_ERP_WORKER_URL')||'');workerHost=new URL(trusted).origin;workerOk=true;}
-    catch(_){}
-    lines.push((workerOk?yes:no)+' رابط Worker: '+workerHost+(workerOk?' (العامل الرسمي المخصص لهذه البيئة؛ لم يُختبر الاتصال في هذا الفحص)':' (سيُرفض أي عامل غير معتمد؛ أعد تحميل التطبيق لإعادة ضبط الرابط)'));
+    let workerHost='غير محدد',workerHealthy=false,workerDetail='لم يتم الاختبار';
+    try{
+      const trusted=normalizeSnapshotWorkerUrl(urlInput()?.value||localStorage.getItem('ANAS_ERP_WORKER_URL')||'');
+      const workerUrl=new URL(trusted);workerHost=workerUrl.origin;
+      if(!navigator.onLine)throw new Error('الجهاز غير متصل بالإنترنت');
+      const controller=typeof AbortController==='function'?new AbortController():null;
+      const timer=controller?setTimeout(()=>controller.abort(),8000):null;
+      let response;
+      try{response=await fetch(trusted+'/health',{method:'GET',headers:{Accept:'application/json'},cache:'no-store',signal:controller?.signal});}
+      finally{if(timer)clearTimeout(timer);}
+      const raw=await response.text();let data;
+      try{data=JSON.parse(raw);}catch(_){throw new Error('استجابة الصحة ليست JSON صالحًا');}
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      if(!data||data.ok!==true)throw new Error('الخادم لم يرجع ok:true');
+      if(data.projectId&&data.projectId!=='anas-erp-staging-a25e1')throw new Error('هوية مشروع Worker لا تطابق مشروع Staging');
+      workerHealthy=true;workerDetail='استجابة /health ناجحة'+(data.projectId?' — '+data.projectId:'')+'؛ لم تُختبر صلاحيات Firestore';
+    }catch(error){workerDetail='فشل فحص /health: '+(error&&error.name==='AbortError'?'انتهت مهلة 8 ثوانٍ':(error.message||error));}
+    lines.push((workerHealthy?yes:no)+' اتصال Worker: '+workerHost+' — '+workerDetail);
     lines.push('نطاق الموقع الحالي: '+(location.hostname||'لا يوجد؛ ملف محلي'));
-    lines.push('الخطوة التالية: أضف النطاق أعلاه في Firebase Authentication > Settings > Authorized domains، وتأكد من تفعيل Google إذا أردت الدخول به.');
-    lines.push('ملاحظة: هذا الفحص محلي للمتصفح فقط، ولا يثبت صلاحيات Worker أو Firestore.');
-    const msg=lines.join('\n');status('اكتمل الفحص التشخيصي. راجع النتائج الظاهرة.',lines.every(x=>!x.startsWith(no)));alert('فحص ANAS ERP — تشخيص فقط\n\n'+msg);
+    if(!user)lines.push('الخطوة التالية: سجّل الدخول بحساب Firebase المصرّح به، ثم أعد الفحص للتحقق من الجلسة.');
+    else lines.push('الجلسة نشطة؛ تبقى صلاحيات Firestore والعمليات السحابية بحاجة إلى اختبار منفصل.');
+    lines.push('ملاحظة: نجاح /health يثبت استجابة العامل فقط، ولا يثبت صلاحيات Firestore أو نجاح النسخ الاحتياطي.');
+    const msg=lines.join('\\n');const passed=secure&&navigator.onLine&&!!window.firebase&&!!auth&&!!user&&workerHealthy;
+    status(passed?'اكتمل الفحص: البيئة والجلسة واتصال Worker سليمة.':'اكتمل الفحص مع عناصر تحتاج إلى معالجة؛ راجع النتائج.',passed);
+    alert('فحص ANAS ERP — تشخيص فقط\\n\\n'+msg);
+    return {passed,workerHealthy,signedIn:!!user,workerHost,workerDetail};
   };
   window.anasFirebaseGoogleLogin=async function(){
     const explain=(code,detail='')=>{
