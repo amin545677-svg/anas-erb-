@@ -88,7 +88,7 @@
       })[mime] || '';
       const extension = ACCEPTED.has(namedExtension) ? namedExtension : mimeExtension;
       if (!extension) return 'صيغة الملف غير مدعومة. اختر XLS أو XLSX أو CSV.';
-      const limit = ['pdf', 'jpg', 'jpeg', 'png'].includes(extension)
+      const limit = ['pdf', 'jpg', 'jpeg', 'png', 'webp'].includes(extension)
         ? MAX_IMAGE_PDF_BYTES
         : (isAndroidWebView() ? MAX_ANDROID_TABLE_BYTES : MAX_TABLE_BYTES);
       if (file.size > limit) return 'حجم الملف أكبر من الحد المسموح لهذا النوع.';
