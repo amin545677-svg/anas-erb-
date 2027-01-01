@@ -15684,6 +15684,58 @@ function anasGetAiHubKpiMetrics(tabKey) {
             }
             return anasInvoiceOcrWorkerPromise;
         }
+        function anasOcrTextQuality(text,confidence){
+            const value=String(text||'').replace(/\u0000/g,'').trim();
+            if(!value)return {score:0,accepted:false,reason:'empty'};
+            const chars=Array.from(value);
+            const useful=chars.filter(ch=>/[\p{L}\p{N}]/u.test(ch)).length;
+            const symbols=chars.filter(ch=>/[^\p{L}\p{N}\s.,:;!?()/%+\-_'’"€$#]/u.test(ch)).length;
+            const words=value.split(/\s+/).filter(Boolean);
+            const usefulRatio=useful/Math.max(1,chars.length);
+            const symbolRatio=symbols/Math.max(1,chars.length);
+            const conf=Number.isFinite(Number(confidence))?Math.max(0,Math.min(100,Number(confidence))):35;
+            const lengthScore=Math.min(1,useful/45);
+            const wordScore=Math.min(1,words.length/8);
+            const score=Math.round(conf*.55+usefulRatio*25+(1-symbolRatio)*10+lengthScore*5+wordScore*5);
+            const accepted=useful>=12 && usefulRatio>=.38 && symbolRatio<=.30 && score>=42;
+            return {score,accepted,useful,usefulRatio,symbolRatio,confidence:conf,words:words.length};
+        }
+        async function anasPrepareInvoiceOcrImage(file,rotate=false,threshold=false){
+            const image=await new Promise((resolve,reject)=>{
+                const url=URL.createObjectURL(file),img=new Image();
+                img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};
+                img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('تعذر فك ترميز الصورة. أعد حفظها بصيغة JPG أو PNG.'));};
+                img.src=url;
+            });
+            const sourceWidth=image.naturalWidth||image.width,sourceHeight=image.naturalHeight||image.height;
+            if(!sourceWidth||!sourceHeight)throw new Error('أبعاد الصورة غير صالحة.');
+            if(sourceWidth*sourceHeight>40000000)throw new Error('دقة الصورة تتجاوز الحد الآمن للمعالجة (40 ميغابكسل). قلّص الصورة ثم أعد المحاولة.');
+            const swap=!!rotate,rawW=swap?sourceHeight:sourceWidth,rawH=swap?sourceWidth:sourceHeight;
+            const scale=Math.min(2.5,3000/Math.max(rawW,rawH),Math.sqrt(12000000/(rawW*rawH)));
+            const width=Math.max(1,Math.round(rawW*scale)),height=Math.max(1,Math.round(rawH*scale));
+            const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+            const ctx=canvas.getContext('2d',{willReadFrequently:true});
+            if(!ctx)throw new Error('المتصفح لا يدعم تجهيز صورة OCR.');
+            ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
+            if(swap){ctx.translate(width/2,height/2);ctx.rotate(Math.PI/2);ctx.drawImage(image,-height/2,-width/2,height,width);}
+            else ctx.drawImage(image,0,0,width,height);
+            const frame=ctx.getImageData(0,0,width,height),data=frame.data;
+            for(let i=0;i<data.length;i+=4){
+                const gray=Math.round(data[i]*.299+data[i+1]*.587+data[i+2]*.114);
+                const enhanced=Math.max(0,Math.min(255,(gray-128)*1.28+128));
+                const v=threshold?(enhanced>=175?255:0):enhanced;
+                data[i]=data[i+1]=data[i+2]=v;data[i+3]=255;
+            }
+            ctx.putImageData(frame,0,0);
+            return canvas;
+        }
+        async function anasRecognizeInvoiceCandidate(worker,file,rotate,threshold,status){
+            const canvas=await anasPrepareInvoiceOcrImage(file,rotate,threshold);
+            if(status)status.textContent='جارٍ تحليل الصورة '+(rotate?'بعد تصحيح الاتجاه':'')+(threshold?' — تحسين التباين':'')+'…';
+            const result=await worker.recognize(canvas);
+            const text=String(result.data?.text||'').trim(),quality=anasOcrTextQuality(text,result.data?.confidence);
+            return {text,quality,rotate,threshold};
+        }
         async function runInvoiceOcr(){
             const modal=document.getElementById('invoiceOcrModal'),input=modal?.querySelector('#invoiceOcrFile'),cameraInput=modal?.querySelector('#invoiceOcrCamera'),file=(cameraInput?.files?.[0]||input?.files?.[0]);
             const status=modal?.querySelector('#invoiceOcrStatus'),out=modal?.querySelector('#invoiceOcrText'),btn=modal?.querySelector('#invoiceOcrStartBtn');
@@ -15692,19 +15744,32 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const supportedImage=['image/jpeg','image/png','image/webp'].includes(mime)||/\.(?:jpe?g|png|webp)$/i.test(name);
             if(!supportedImage||!Number.isFinite(file.size)||file.size<=0||file.size>15*1024*1024){
                 if(status)status.textContent='الصورة غير مدعومة أو حجمها غير صالح. استخدم JPG أو PNG أو WEBP بحجم لا يتجاوز 15 ميغابايت.';
-                if(status)status.scrollIntoView({behavior:'smooth',block:'center'});
-                return;
+                status?.scrollIntoView({behavior:'smooth',block:'center'});return;
             }
+            if(!btn||!out||!status)return;
             btn.disabled=true;btn.textContent='جارٍ تهيئة محرك OCR المحلي…';out.value='';
             try{
                 const worker=await anasGetInvoiceOcrWorker(status);
-                btn.textContent='جارٍ قراءة الصورة…';
-                const result=await worker.recognize(file);
-                out.value=(result.data?.text||'').trim();
-                status.textContent=out.value?'انتهت القراءة محلياً. راجع الأسماء والأرقام يدوياً لأن دقة OCR ليست مضمونة.':'لم يتم التعرف على نص واضح؛ جرّب صورة أوضح وإضاءة أفضل.';
-                if(out)out.scrollIntoView({behavior:'smooth',block:'center'});
-            }catch(e){if(status){status.textContent='تعذر استخراج النص محلياً: '+(e.message||e);status.scrollIntoView({behavior:'smooth',block:'center'});}}
-            finally{btn.disabled=false;btn.textContent='استخراج النص من الصورة';}
+                btn.textContent='جارٍ تحسين الصورة وقراءتها…';
+                const first=await anasRecognizeInvoiceCandidate(worker,file,false,false,status);
+                let best=first;
+                if(!first.quality.accepted||first.quality.score<58){
+                    const second=await anasRecognizeInvoiceCandidate(worker,file,false,true,status);
+                    if(second.quality.score>best.quality.score)best=second;
+                }
+                if(!best.quality.accepted||best.quality.score<42){
+                    out.value='';
+                    status.textContent='⚠️ تعذّر الحصول على نص موثوق من هذه الصورة. لم نعرض النتيجة المشوّهة حتى لا تُنسخ أرقام خاطئة. جرّب تصويراً عمودياً واضحاً، بإضاءة جيدة ومن دون قصّ أطراف الفاتورة.';
+                    status.scrollIntoView({behavior:'smooth',block:'center'});return;
+                }
+                out.value=best.text;
+                const confidence=best.quality.confidence;
+                status.textContent=(confidence>=75&&best.quality.score>=65?'✅':'⚠️')+' قراءة أولية '+(confidence>=75&&best.quality.score>=65?'بجودة مقبولة':'تحتاج مراجعة دقيقة')+' — ثقة المحرك '+Math.round(confidence)+'%، مؤشر جودة النص '+best.quality.score+'/100. لم يتم اعتماد أي بيانات أو ترحيلها؛ راجع كل اسم ورقم وسعر يدوياً.';
+                out.scrollIntoView({behavior:'smooth',block:'center'});
+            }catch(e){
+                status.textContent='تعذر استخراج النص محلياً: '+(e.message||e);
+                status.scrollIntoView({behavior:'smooth',block:'center'});
+            }finally{btn.disabled=false;btn.textContent='استخراج النص من الصورة';}
         }
         async function copyInvoiceOcrText(){const el=document.getElementById('invoiceOcrText');if(!el||!el.value.trim()){alert('لا يوجد نص لنسخه.');return;}try{await navigator.clipboard.writeText(el.value);alert('تم نسخ النص.');}catch(e){el.focus();el.select();try{document.execCommand('copy');alert('تم نسخ النص.');}catch(_){alert('حدد النص وانسخه يدويًا.');}}}
         function saveScannedInvoiceDraft(){
