@@ -17546,6 +17546,10 @@ body{min-height:100vh;min-height:100dvh;height:auto!important;overflow-x:clip!im
     min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
+    /* overflow-x:hidden would force computed overflow-y:visible to auto.
+       clip preserves document-owned vertical scrolling without horizontal spill. */
+    overflow-x: clip !important;
+    overflow-y: visible !important;
     overscroll-behavior: auto !important;
     -webkit-overflow-scrolling: auto !important;
   }
