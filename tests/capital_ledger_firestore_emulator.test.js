@@ -37,7 +37,10 @@ async function seed(t, { permissions = ['capital.contribute'], cashDebit = 10000
   const tenantId = 'TENANT-' + crypto.randomUUID().replace(/-/g, '');
   const periodId = 'FY-2026';
   await db.collection('reverseLedgerGrants').doc(uid).set({ uid, tenantId, status: 'ACTIVE', schemaVersion: 1, permissions, storeIds: [] });
-  await periodRef(tenantId, periodId).set({ tenantId, periodId, status: 'OPEN' });
+  await periodRef(tenantId, periodId).set({
+    tenantId, periodId, status: 'OPEN',
+    startDate: '2026-01-01', endDate: '2026-12-31'
+  });
   for (const code of ACCOUNT_CODES) {
     const debitCents = code === '1010' ? cashDebit : 0;
     const creditCents = code === '3000' ? capitalCredit : 0;
