@@ -215,8 +215,8 @@ test('live financial E2E workflow is manual, staging-only, explicitly confirmed 
   const consoleWorkflow = await fs.readFile(new URL('../.github/workflows/deploy-reverse-ledger-console-staging.yml', import.meta.url), 'utf8');
   assert.match(consoleWorkflow, /staging-project-guard:/);
   assert.match(consoleWorkflow, /needs:\s*staging-project-guard/);
-  assert.match(consoleWorkflow, /exact deployed commit and r49 build stamp/);
-  assert.match(consoleWorkflow, /r49 service-worker cache namespace/);
+  assert.match(consoleWorkflow, /exact deployed commit and r50 build stamp/);
+  assert.match(consoleWorkflow, /r50 service-worker cache namespace/);
   assert.match(consoleWorkflow, /Wait for matching Firebase Functions deployment success/);
   assert.ok(consoleWorkflow.includes('ANAS_BUILD_SHA: ${{ github.sha }}'));
   assert.ok(consoleWorkflow.includes('live-staging-acceptance:'));
@@ -324,18 +324,18 @@ test('Hosting live acceptance does not wait for billable Functions on normal sta
 });
 
 
-test('Functions deployment guard matches the canonical r49 Staging worker and generated build stamp', async () => {
+test('Functions deployment guard matches the canonical r50 Staging worker and generated build stamp', async () => {
   const fs = await import('node:fs/promises');
   const [functionsWorkflow, worker, builder] = await Promise.all([
     fs.readFile(new URL('../.github/workflows/deploy-reverse-ledger-functions-staging.yml', import.meta.url), 'utf8'),
     fs.readFile(new URL('../sw.js', import.meta.url), 'utf8'),
     fs.readFile(new URL('../scripts/build-staging-hosting.mjs', import.meta.url), 'utf8')
   ]);
-  assert.ok(worker.includes("const CACHE = 'anas-erp-v54-25-r49';"), 'canonical Service Worker must be r49');
-  assert.ok(functionsWorkflow.includes("const CACHE = 'anas-erp-v54-25-r49';"), 'Functions deployment guard must require the current worker');
-  assert.ok(functionsWorkflow.includes(' | SW: r49 | Env: Staging'), 'Functions deployment guard must require the generated r49 build stamp');
-  assert.ok(builder.includes('staging build emits the r49 worker generation'), 'staging build generation must be explicit');
-  assert.ok(builder.includes("'Build SHA: ' + buildSha + ' | SW: r49 | Env: Staging'"), 'staging builder must emit the r49 deployment stamp');
+  assert.ok(worker.includes("const CACHE = 'anas-erp-v54-25-r50';"), 'canonical Service Worker must be r50');
+  assert.ok(functionsWorkflow.includes("const CACHE = 'anas-erp-v54-25-r50';"), 'Functions deployment guard must require the current worker');
+  assert.ok(functionsWorkflow.includes(' | SW: r49 | Env: Staging'), 'Functions deployment guard must require the generated r50 build stamp');
+  assert.ok(builder.includes('staging build emits the r50 worker generation'), 'staging build generation must be explicit');
+  assert.ok(builder.includes("'Build SHA: ' + buildSha + ' | SW: r49 | Env: Staging'"), 'staging builder must emit the r50 deployment stamp');
 });
 
 test('Functions staging push path includes V42 runtime sale changes without allowing PR deployment', async () => {
