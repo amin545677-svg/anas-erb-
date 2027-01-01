@@ -330,3 +330,18 @@ test('sales by payment method converts numeric movement amounts to centimes befo
  ]);
  assert.equal(Array.from(result.rows).reduce((sum,row)=>sum+row.totalCentimes,0n),520000n);
 });
+
+
+test('grouped sales-by-category report resolves category from imported product cat',()=>{
+ const source=fs.readFileSync('sales-report-engine.js','utf8');
+ const reportWindow={};
+ vm.runInNewContext(source,{window:reportWindow,BigInt});
+ const data={products:[{id:'P-TEA',name:'شاي أخضر',cat:'شاي'}]};
+ const invoices=[{id:'INV-TEA',items:[{productId:'P-TEA',name:'شاي أخضر',qty:1,price:100}]}];
+ const result=reportWindow.ANASSalesReports.buildGroupedSalesRows('تقرير المبيعات حسب التصنيف',data,invoices,[],[]);
+ assert.equal(result.invalidItemCount,0);
+ assert.equal(result.rows.length,1);
+ assert.equal(result.rows[0].label,'شاي');
+ assert.equal(result.rows[0].totalCentimes,10000n);
+ assert.equal(result.rows[0].quantityMicros,1000000n);
+});
