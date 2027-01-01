@@ -2586,11 +2586,8 @@ html:root[data-anas-theme="dark"] body #view-reports .anas-query-toggle input:ch
 #view-ai-excel-hub #aiHubTabContent {
   min-height:0!important;
   height:auto!important;
-  max-height:85dvh!important;
-  overflow-x:hidden!important;
-  overflow-y:auto!important;
-  -webkit-overflow-scrolling:touch;
-  overscroll-behavior-y:contain;
+  max-height:none!important;
+  overflow:visible!important;
 }
 #view-ai-excel-hub #aiHubTabContent .anas-ai-workspace-panel,
 #view-ai-excel-hub #aiHubTabContent .anas-ai-two-column,
