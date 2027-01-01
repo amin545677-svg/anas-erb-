@@ -610,7 +610,7 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
     const cart = await page.evaluate(() => {
       const el = document.getElementById('anasPosFloatingCart');
       const nav = document.getElementById('anasQuickBottomNav');
-      const items = el?.querySelector('#anasPosFloatingCartItems') || el?.querySelector('[data-mini-cart-lines]');
+      const items = document.getElementById('anasPosFloatingCartItems') || el?.querySelector('[data-mini-cart-lines]');
       if (!el || !nav || !items) {
         const view = document.getElementById('view-pos');
         return {
