@@ -549,3 +549,65 @@ test('staging candidate integrity pin matches the reviewed HTML shell', () => {
   const audit = fs.readFileSync(path.join(ROOT, 'scripts/audit-pr263-v42-integrity.mjs'), 'utf8');
   assert.match(audit, new RegExp("EXPECTED_CANDIDATE_INDEX_BLOB = '" + blob + "'"));
 });
+
+
+test('ANAS mobile single-scroll ownership regression', async () => {
+  const server = await startServer();
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    await page.route('https://**/*', route => route.abort());
+    await page.goto('http://127.0.0.1:' + PORT, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => typeof window.openView === 'function' && !document.body.inert, { timeout: 15000 });
+
+    await page.evaluate(() => window.openView('ai-excel-hub', true));
+    await page.locator('#view-ai-excel-hub').waitFor({ state: 'visible' });
+    const aiScroll = await page.evaluate(() => {
+      const hub = document.getElementById('aiHubTabContent');
+      const chat = document.getElementById('anasAiChatLog');
+      return {
+        hubOverflowY: getComputedStyle(hub).overflowY,
+        hubMaxHeight: getComputedStyle(hub).maxHeight,
+        chatOverflowY: chat ? getComputedStyle(chat).overflowY : null,
+        chatMaxHeight: chat ? getComputedStyle(chat).maxHeight : null,
+        documentCanScroll: document.documentElement.scrollHeight > innerHeight
+      };
+    });
+    assert.equal(aiScroll.hubOverflowY, 'visible', 'AI workspace must not become a second page-sized scroller');
+    assert.equal(aiScroll.hubMaxHeight, 'none', 'AI workspace must expand with its content');
+    assert.ok(aiScroll.documentCanScroll, 'long AI content must remain reachable through document scrolling');
+    if (aiScroll.chatOverflowY !== null) assert.equal(aiScroll.chatOverflowY, 'auto', 'chat transcript keeps its intentional local scrolling');
+
+    await page.evaluate(() => window.openView('pos', true));
+    await page.locator('#view-pos').waitFor({ state: 'visible' });
+    const posScroll = await page.evaluate(() => {
+      const rows = document.querySelector('#view-pos .invoice-items-body');
+      const totals = document.querySelector('#view-pos .bottom-totals-bar');
+      const nav = document.getElementById('anasQuickBottomNav');
+      const rect = el => {
+        const r = el.getBoundingClientRect();
+        return { top:r.top, bottom:r.bottom, left:r.left, right:r.right };
+      };
+      const tr = rect(totals), nr = rect(nav);
+      return {
+        rowsOverflowY: getComputedStyle(rows).overflowY,
+        rowsMaxHeight: getComputedStyle(rows).maxHeight,
+        totalsPosition: getComputedStyle(totals).position,
+        navPosition: getComputedStyle(nav).position,
+        totalsAboveNav: tr.bottom <= nr.top + 1,
+        documentWidth: document.documentElement.scrollWidth,
+        viewportWidth: innerWidth
+      };
+    });
+    assert.equal(posScroll.rowsOverflowY, 'visible', 'invoice rows must join document scrolling on mobile');
+    assert.equal(posScroll.rowsMaxHeight, 'none', 'invoice rows must not be clipped to a second viewport');
+    assert.equal(posScroll.totalsPosition, 'fixed');
+    assert.equal(posScroll.navPosition, 'fixed');
+    assert.equal(posScroll.totalsAboveNav, true, 'POS totals must occupy a band above bottom navigation');
+    assert.ok(posScroll.documentWidth <= posScroll.viewportWidth + 1, 'mobile layout must not introduce horizontal page overflow');
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
