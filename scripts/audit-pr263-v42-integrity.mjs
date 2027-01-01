@@ -42,7 +42,7 @@ assert.equal(stagingIndexBlob, EXPECTED_STAGING_INDEX_BLOB, 'Staging index.html 
 // Reviewed 2026-12-28: shared A4/thermal invoice display model, explicit previous-debt default, and verified staging shell pins.
 // Reviewed 2026-12-30: native Android thermal auto stays on ESC/POS SPP; failed SPP jobs do not silently fall through to RawBT or Android PrintManager. Explicit system/A4 printing remains available.
 // Reviewed 2026-12-30: mobile Google sign-in uses top-level Firebase redirect; desktop retains popup without synthetic timeout. Contract test covers persistence and redirect restoration.
-const EXPECTED_CANDIDATE_INDEX_BLOB = '50599bce8c55665284b9f76333291a563e44ad38';
+const EXPECTED_CANDIDATE_INDEX_BLOB = '961f926621cad09db72cee274cbf8543ef88f38d';
 // Reviewed 2026-12-31: AI Center answer-card presentation and inline question composer; index.html and production main remain unchanged.
 // Reviewed 2026-12-31: AI Center answer-card presentation and RTL inline question composer; index.html and production main remain unchanged.
 // Reviewed 2026-12-31: responsive mobile audit cards and corrected RTL AI composer sizing.
