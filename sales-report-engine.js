@@ -528,8 +528,10 @@
         const initialRows = allMovements.filter(row => row &&
           row.referenceType === 'sales_invoice' && String(row.referenceId) === String(invoice.id));
         for (const movement of initialRows) {
-          const amount = Number.isSafeInteger(movement.amountCentimes) && movement.amountCentimes >= 0
+          const parsedAmount = Number.isSafeInteger(movement.amountCentimes) && movement.amountCentimes >= 0
             ? BigInt(movement.amountCentimes) : parseMoneyCentimes(movement.amount);
+          const amount = typeof parsedAmount === 'bigint' ? parsedAmount
+            : Number.isSafeInteger(parsedAmount) && parsedAmount >= 0 ? BigInt(parsedAmount) : null;
           if (amount === null) { invalidItemCount++; continue; }
           const channel = movement.paymentChannel || movement.method || movement.paymentMethod || 'unknown';
           add(channel,paymentChannelLabel(channel),invoice.id,amount,amount,0n,0n);

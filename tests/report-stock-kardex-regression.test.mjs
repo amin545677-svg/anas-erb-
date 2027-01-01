@@ -308,3 +308,25 @@ test('grouped sales-by-category report honors the imported product cat field',()
  assert.match(source,/item\.category\s*\|\|\s*item\.categoryName\s*\|\|\s*item\.cat/);
  assert.match(source,/product\.category\s*\|\|\s*product\.categoryName\s*\|\|\s*product\.cat/);
 });
+
+
+test('sales by payment method converts numeric movement amounts to centimes before BigInt aggregation',()=>{
+ const source=fs.readFileSync('sales-report-engine.js','utf8');
+ const reportWindow={};
+ vm.runInNewContext(source,{window:reportWindow,BigInt});
+ const invoices=[
+  {id:'INV-CASH',total:2600,paid:2600,remaining:0},
+  {id:'INV-CARD',total:2600,paid:2600,remaining:0}
+ ];
+ const data={
+  cashMovements:[{id:'SALE-CASH-INV-CASH',type:'add',amount:2600,paymentChannel:'cash',referenceType:'sales_invoice',referenceId:'INV-CASH'}],
+  bankMovements:[{id:'SALE-BANK-INV-CARD',type:'add',amount:2600,paymentChannel:'card',referenceType:'sales_invoice',referenceId:'INV-CARD'}]
+ };
+ const result=reportWindow.ANASSalesReports.buildGroupedSalesRows('تقرير المبيعات حسب طريقة الدفع',data,invoices,[],[]);
+ assert.equal(result.invalidInvoiceCount,0);
+ assert.equal(result.invalidItemCount,0);
+ assert.deepEqual(result.rows.map(row=>[row.label,row.totalCentimes,row.collectedCentimes]),[
+  ['بطاقة',260000n,260000n],['نقداً',260000n,260000n]
+ ]);
+ assert.equal(result.rows.reduce((sum,row)=>sum+row.totalCentimes,0n),520000n);
+});
