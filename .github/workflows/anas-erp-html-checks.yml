@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "tests/staging_mobile_layout_chromium.test.mjs"
       - "warehouse-transfer-audit.js"
       - "tests/printer-screen-integration.test.mjs"
       - "tests/printer-settings-mobile-chromium.test.mjs"
@@ -102,8 +103,12 @@ jobs:
 
       - name: Install Playwright and headless Chromium for real theme contrast checks
         run: |
-          npm install --no-save --package-lock=false playwright@1.56.1
+          npm install --no-save --package-lock=false playwright@1.56.1 xlsx@0.18.5
           npx playwright install --with-deps chromium
+
+      - name: Verify mobile AI, purchase and POS scroll layers in real Chromium
+        timeout-minutes: 5
+        run: node --test tests/staging_mobile_layout_chromium.test.mjs
 
       - name: Run customer reconciliation report regression tests
         timeout-minutes: 5
