@@ -282,8 +282,8 @@ test('financial analytics period selector applies the chosen period to invoices 
  const end=runtime.indexOf('function renderCapitalReport(',start);
  assert.ok(start>=0&&end>start);
  const source=runtime.slice(start,end);
- assert.match(source,/selectedPeriod='today'/);
+ assert.match(source,/selectedPeriod\s*=\s*['"]today['"]/);
  assert.match(source,/period:selectedPeriod,now,getDate,approvedOnly:true/);
  assert.match(source,/period:selectedPeriod,now,getDate,approvedOnly:false/);
- assert.match(source,/selectedPeriod=period/);
+ assert.match(source,/selectedPeriod\s*=\s*period/);
 });
