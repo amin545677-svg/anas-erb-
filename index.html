@@ -17479,5 +17479,19 @@ html[lang="ar"] .quick-product-btn, html[lang="ar"] .pill-select-btn {
   }
 })();
 </script>
+
+<style id="anas-mobile-scroll-layering-guard-v1">
+/* Single document scroll owner; remove transformed page layers that destabilize fixed descendants. */
+html{min-height:100%;overflow-x:clip;scroll-padding-top:12px;scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+body{min-height:100vh;min-height:100dvh;height:auto!important;overflow-x:clip!important;overflow-y:visible!important;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+.main-container{flex:1 0 auto;min-height:0;height:auto!important;overflow:visible!important;overscroll-behavior:auto;padding-bottom:calc(124px + env(safe-area-inset-bottom,0px))!important}
+.page-view,.page-view.active{min-width:0;height:auto!important;max-height:none!important;overflow:visible!important;transform:none!important;animation:none!important;contain:none!important}
+#anasQuickBottomNav{position:fixed!important;inset-inline:0!important;bottom:0!important;z-index:10020!important;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;isolation:isolate}
+#anasQuickBottomNav button{min-height:48px;touch-action:manipulation}
+#view-pos .bottom-totals-bar{bottom:calc(68px + env(safe-area-inset-bottom,0px))!important}
+:where(.page-view,.main-container,#anasQuickBottomNav){scroll-behavior:auto}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media(max-width:768px){.main-container{width:100%;max-width:100%;padding-inline:10px}.page-view.active{-webkit-transform:none!important;transform:none!important}}
+</style>
 </body>
 </html>
