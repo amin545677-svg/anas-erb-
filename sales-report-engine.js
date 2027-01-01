@@ -490,7 +490,7 @@
           const product = getProductRecord(item, data);
           const productId = item.id || item.productId || item.product_id || item.name || 'غير محدد';
           const productName = item.name || item.productName || product && product.name || String(productId);
-          const category = item.category || item.categoryName || product && (product.category || product.categoryName) || 'غير مصنف';
+          const category = item.category || item.categoryName || item.cat || (product && (product.category || product.categoryName || product.cat)) || 'غير مصنف';
           const isCategory = title === 'تقرير المبيعات حسب التصنيف';
           const key = isCategory ? category : productId;
           const label = isCategory ? category : productName;
