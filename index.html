@@ -17493,5 +17493,100 @@ body{min-height:100vh;min-height:100dvh;height:auto!important;overflow-x:clip!im
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 @media(max-width:768px){.main-container{width:100%;max-width:100%;padding-inline:10px}.page-view.active{-webkit-transform:none!important;transform:none!important}}
 </style>
+
+<style id="anas-mobile-scroll-layering-guard-v2">
+/*
+ * Mobile scroll contract:
+ * - the document is the only vertical scroll owner for application pages;
+ * - chat logs, dialogs and explicitly bounded pickers remain intentional local scrollers;
+ * - fixed POS totals and the bottom navigation occupy separate, reserved viewport bands.
+ */
+@media (max-width: 768px) {
+  html {
+    min-height: 100%;
+    height: auto !important;
+    overflow-x: clip !important;
+    overflow-y: auto !important;
+    scroll-padding-top: 12px;
+    scroll-padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px));
+    overscroll-behavior-y: contain;
+    scroll-behavior: auto !important;
+  }
+  body {
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
+    overflow: visible !important;
+    padding-bottom: 0 !important;
+  }
+  .main-container {
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .page-view,
+  .page-view.active {
+    min-width: 0;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    transform: none !important;
+    animation: none !important;
+    contain: none !important;
+  }
+
+  /* The AI workspace belongs to document flow; only its chat transcript scrolls locally. */
+  #aiHubTabContent {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    overscroll-behavior: auto !important;
+    -webkit-overflow-scrolling: auto !important;
+  }
+  #aiHubTabContent #anasAiChatLog {
+    max-height: min(300px, 35dvh) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Invoice rows expand in document flow instead of creating a second page-sized scroller. */
+  #view-pos .invoice-items-body {
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    overscroll-behavior: auto !important;
+    -webkit-overflow-scrolling: auto !important;
+  }
+  #view-pos {
+    padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #view-pos .bottom-totals-bar {
+    position: fixed !important;
+    inset-inline: 0 !important;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 10010 !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-inline: 0 !important;
+  }
+  #anasQuickBottomNav {
+    position: fixed !important;
+    inset-inline: 0 !important;
+    bottom: 0 !important;
+    z-index: 10020 !important;
+    isolation: isolate;
+  }
+}
+</style>
+
 </body>
 </html>
