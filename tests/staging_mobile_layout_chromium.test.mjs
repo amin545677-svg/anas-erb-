@@ -557,6 +557,11 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
   try {
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    const runtimeErrors = [];
+    page.on('pageerror', error => runtimeErrors.push(String(error && error.stack || error)));
+    page.on('console', message => {
+      if (message.type() === 'error') runtimeErrors.push(message.text());
+    });
     await page.route('https://**/*', route => route.abort());
     await page.goto('http://127.0.0.1:' + PORT, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof window.openView === 'function' && !document.body.inert, null, { timeout: 15000 });
@@ -614,6 +619,7 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
         missingCart: false,
         missingNav: false,
         missingItems: false,
+        initializationError: document.querySelector('#view-pos [role="alert"]')?.innerText || '',
         position: getComputedStyle(el).position,
         cartBottom: cr.bottom,
         navTop: nr.top,
@@ -624,7 +630,7 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
     });
     assert.equal(cart.missingCart, false, 'POS floating cart must exist after opening POS');
     assert.equal(cart.missingNav, false, 'bottom navigation must exist while POS is active');
-    assert.equal(cart.missingItems, false, 'POS cart items container must exist inside the floating cart');
+    assert.equal(cart.missingItems, false, 'POS cart items container must exist inside the floating cart; initialization error: ' + (cart.initializationError || runtimeErrors.join(' | ') || 'not captured'));
     assert.equal(cart.position, 'fixed', 'POS cart remains a floating utility panel');
     assert.equal(cart.separated, true, 'POS cart must not overlap the bottom navigation');
     assert.ok(cart.pageWidth <= cart.viewportWidth + 1, 'POS must not create horizontal overflow');
