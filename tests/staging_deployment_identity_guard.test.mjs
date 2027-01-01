@@ -333,9 +333,9 @@ test('Functions deployment guard matches the canonical r50 Staging worker and ge
   ]);
   assert.ok(worker.includes("const CACHE = 'anas-erp-v54-25-r50';"), 'canonical Service Worker must be r50');
   assert.ok(functionsWorkflow.includes("const CACHE = 'anas-erp-v54-25-r50';"), 'Functions deployment guard must require the current worker');
-  assert.ok(functionsWorkflow.includes(' | SW: r49 | Env: Staging'), 'Functions deployment guard must require the generated r50 build stamp');
+  assert.ok(functionsWorkflow.includes(' | SW: r50 | Env: Staging'), 'Functions deployment guard must require the generated r50 build stamp');
   assert.ok(builder.includes('staging build emits the r50 worker generation'), 'staging build generation must be explicit');
-  assert.ok(builder.includes("'Build SHA: ' + buildSha + ' | SW: r49 | Env: Staging'"), 'staging builder must emit the r50 deployment stamp');
+  assert.ok(builder.includes("'Build SHA: ' + buildSha + ' | SW: r50 | Env: Staging'"), 'staging builder must emit the r50 deployment stamp');
 });
 
 test('Functions staging push path includes V42 runtime sale changes without allowing PR deployment', async () => {
