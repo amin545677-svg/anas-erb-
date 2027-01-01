@@ -7,7 +7,7 @@
     ['customers', 'عملاء', '♙'], ['suppliers', 'موردون', '▤'],
     ['invoices', 'فواتير', '▧'], ['inventory', 'مخزون', '▥']
   ];
-  const ACCEPTED = new Set(['xlsx', 'xls', 'csv', 'pdf', 'jpg', 'jpeg', 'png']);
+  const ACCEPTED = new Set(['xlsx', 'xls', 'csv', 'pdf', 'jpg', 'jpeg', 'png', 'webp']);
   const MAX_TABLE_BYTES = 20 * 1024 * 1024;
   const MAX_ANDROID_TABLE_BYTES = 2 * 1024 * 1024;
   const MAX_IMAGE_PDF_BYTES = 10 * 1024 * 1024;
@@ -30,27 +30,16 @@
         '"><span aria-hidden="true">' + item[2] + '</span><b>' + item[1] + '</b></button>';
     }).join('');
     panel.innerHTML = [
-      '<header class="anas-ai-import-head"><div class="anas-ai-import-orb" aria-hidden="true">✦</div>',
-      '<div class="anas-ai-import-head-copy"><span class="anas-ai-import-kicker">ANAS AI · SMART DATA IMPORT</span>',
-      '<h2 id="anasAiImportTitle">استيراد Excel بالذكاء الاصطناعي</h2>',
-      '<p>حلّل ملفاتك، تعرّف على الأعمدة، وراجع النتائج قبل حفظ أي بيانات</p></div>',
-      '<span class="anas-ai-import-head-check" aria-label="تحليل محلي آمن">✓</span></header>',
-      '<div class="anas-ai-import-benefits"><div><b>Excel / CSV</b><small>استيراد الجداول</small></div>',
-      '<div><b>✦ ذكي</b><small>تعرّف تلقائي على الأعمدة</small></div>',
-      '<div><b>◉ دقيق</b><small>مراجعة قبل الحفظ</small></div><div><b>▱ آمن</b><small>لا حفظ جزئي</small></div></div>',
-      '<div class="anas-ai-import-section-title"><h3>ما البيانات التي تريد استيرادها؟</h3><span>يمكنك ترك الاختيار تلقائياً</span></div>',
+      '<header class="anas-ai-import-head"><div class="anas-ai-import-head-copy">',
+      '<span class="anas-ai-import-kicker">ANAS AI</span><h2 id="anasAiImportTitle">استيراد البيانات</h2>',
+      '<p>اختر نوع البيانات ثم ملف Excel أو CSV.</p></div></header>',
+      '<div class="anas-ai-import-section-title"><h3>نوع البيانات</h3></div>',
       '<div class="anas-ai-import-types" role="group" aria-label="نوع البيانات">' + typeButtons + '</div>',
       '<div class="anas-ai-import-drop" role="group" aria-label="اختيار ملف الاستيراد">',
       '<div class="anas-ai-import-file-icon" aria-hidden="true">XLS</div>',
-      '<h3>أضف ملف Excel أو اسحبه هنا</h3><p>يدعم Excel وCSV وPDF والصور · تحليل أولي قبل الاستيراد</p>',
-      '<button type="button" class="anas-ai-import-primary" data-import-action="file">اختيار ملف من الجهاز <span aria-hidden="true">↗</span></button>',
-      '<div class="anas-ai-import-status" role="status" aria-live="polite">لم يتم اختيار أي ملف بعد</div></div>',
-      '<div class="anas-ai-import-actions"><button type="button" data-import-action="camera"><span>▣</span> التقاط بالكاميرا</button>',
-      '<button type="button" data-import-action="gallery"><span>▧</span> من المعرض</button></div>',
-      '<div class="anas-ai-import-rules"><div><b>الصيغ المدعومة</b><span>XLSX · XLS · CSV · PDF · JPG · PNG</span></div>',
-      '<div><b>حدود الملف</b><span>20MB للجداول على الحاسوب · 2MB على Android · 10MB للصور وPDF</span></div>',
-      '<div><b>حماية البيانات</b><span>لا يتم حفظ أي سجل قبل المعاينة والتحقق</span></div></div>',
-      '<div class="anas-ai-import-note"><span>✦</span><p><b>المساعد الذكي</b> يكتشف عناوين الأعمدة والتنسيقات ويقترح المطابقة. راجع التغييرات والتكرارات قبل اعتماد الاستيراد.</p></div>'
+      '<h3>ملف Excel أو CSV</h3>',
+      '<button type="button" class="anas-ai-import-primary" data-import-action="file">اختيار ملف</button>',
+      '<div class="anas-ai-import-status" role="status" aria-live="polite">لم يتم اختيار ملف</div></div>'
     ].join('');
     hub.insertBefore(panel, hub.firstChild);
     let selectedType = 'auto';
@@ -88,8 +77,17 @@
     }
     function validateFile(file) {
       if (!file) return 'لم يتم اختيار ملف.';
-      const extension = String(file.name || '').split('.').pop().toLowerCase();
-      if (!ACCEPTED.has(extension)) return 'صيغة الملف غير مدعومة. اختر Excel أو CSV أو PDF أو صورة.';
+      const name = String(file.name || '').trim().toLowerCase();
+      const namedExtension = name.includes('.') ? name.split('.').pop() : '';
+      const mime = String(file.type || '').split(';')[0].trim().toLowerCase();
+      const mimeExtension = ({
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+        'application/vnd.ms-excel': 'xls', 'application/x-excel': 'xls',
+        'text/csv': 'csv', 'application/csv': 'csv', 'application/pdf': 'pdf',
+        'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'
+      })[mime] || '';
+      const extension = ACCEPTED.has(namedExtension) ? namedExtension : mimeExtension;
+      if (!extension) return 'صيغة الملف غير مدعومة. اختر XLS أو XLSX أو CSV.';
       const limit = ['pdf', 'jpg', 'jpeg', 'png'].includes(extension)
         ? MAX_IMAGE_PDF_BYTES
         : (isAndroidWebView() ? MAX_ANDROID_TABLE_BYTES : MAX_TABLE_BYTES);
@@ -124,8 +122,12 @@
       if (!action) return;
       if (action === 'file' || action === 'gallery') {
         input.dataset.anasEntityHint = selectedType;
-        input.setAttribute('accept', action === 'gallery' ? 'image/*' : '.xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png');
-        input.click();
+        input.setAttribute('accept', '.xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp');
+        input.value = '';
+        try {
+          if (typeof input.showPicker === 'function') input.showPicker();
+          else input.click();
+        } catch (_) { input.click(); }
       } else if (action === 'camera') {
         const camera = document.createElement('input');
         camera.type = 'file'; camera.accept = 'image/*';
