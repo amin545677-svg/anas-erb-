@@ -390,13 +390,14 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
   assert.equal(await page.locator('#smartImportMultiSheetPreview [data-multi-sheet-target]').count(), 2,
     'every non-empty sheet must expose an explicit target selector');
   await page.locator('#smartImportMultiSheetPreview [data-multi-sheet-target]').nth(1).selectOption('skip');
-  assert.equal(await page.locator('#anasThermalRawBT').isVisible(), true,
-    'the explicit RawBT emergency handoff action must be visible');
-  assert.match(await page.locator('#anasThermalRawBT').innerText(), /RawBT/);
-  // The thermal diagnostics must remain in document flow and never cover ERP actions.
-  const diagnosticsPosition = await page.locator('#anasThermalDiagnostics').evaluate(node => getComputedStyle(node).position);
-  assert.notEqual(diagnosticsPosition, 'fixed',
-    'thermal diagnostics must not be a fixed overlay over transactional controls');
+  // The global thermal diagnostics panel is intentionally removed from every ERP screen.
+  assert.equal(await page.locator('#anasThermalDiagnostics').count(), 0,
+    'global thermal diagnostics panel must not be rendered');
+  assert.equal(await page.locator('#anasThermalRawBT').count(), 0,
+    'global RawBT emergency panel action must not be rendered');
+  // Removing the global panel must not remove the supported RawBT printer transport setting.
+  assert.equal(await page.locator('#cfgPrinterTransport option[value="rawbt"]').count(), 1,
+    'RawBT must remain available only through explicit printer configuration');
   const originalViewport = page.viewportSize();
   for (const width of [360, 412]) {
     await page.setViewportSize({ width, height: 850 });
