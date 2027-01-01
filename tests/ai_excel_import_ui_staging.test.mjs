@@ -29,9 +29,9 @@ test('staging ERP builds the AI Excel import experience as local offline-first a
     assert.match(script, /MAX_TABLE_BYTES/);
     assert.match(script, /MAX_IMAGE_PDF_BYTES/);
     assert.match(script, /MAX_ANDROID_TABLE_BYTES/);
-    assert.match(script, /'text\\/plain': 'txt'/, 'plain-text files must be selectable from Android and desktop file pickers');
-    assert.match(script, /'xlsx', 'xls', 'csv', 'txt'/, 'TXT must be an accepted import format');
-    assert.match(script, /\\.csv,\\.txt,\\.pdf/, 'the file picker must expose TXT alongside spreadsheet and document formats');
+    assert.ok(script.includes("'text/plain': 'txt'"), 'plain-text files must be selectable from Android and desktop file pickers');
+    assert.ok(script.includes("'xlsx', 'xls', 'csv', 'txt'"), 'TXT must be an accepted import format');
+    assert.ok(script.includes('.xlsx,.xls,.csv,.txt,.pdf'), 'the file picker must expose TXT alongside spreadsheet and document formats');
     assert.match(script, /20MB للجداول على الحاسوب/);
     assert.match(script, /function normalizePreviewRows/);
     assert.match(script, /__anasSourceRowNo: Number\(row.__anasSourceRowNo\) \|\| bestIndex \+ index \+ 1/);
