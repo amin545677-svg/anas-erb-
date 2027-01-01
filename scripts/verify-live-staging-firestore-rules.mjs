@@ -10,7 +10,12 @@ const COLLECTIONS = [
   'reverseLedgerEntries',
   'reverseLedgerOperations',
   'reverseLedgerState',
-  'financialPeriods'
+  'financialPeriods',
+  'capitalLedgerGrants',
+  'capitalLedgerPeriods',
+  'capitalLedgerOperations',
+  'capitalLedgerEntries',
+  'capitalLedgerAccounts'
 ];
 
 export async function verifyLiveStagingRules({ fetchImpl = globalThis.fetch, project = PROJECT } = {}) {

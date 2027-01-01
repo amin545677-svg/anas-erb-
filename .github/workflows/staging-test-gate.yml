@@ -198,6 +198,8 @@ jobs:
           assert.equal(ledger.outgoing, 300);
           console.log('Supplier, cashbox and Arabic query module assertions passed.');
           NODE
+      - name: Verify live Firestore rules probe coverage for capital control-plane collections
+        run: node --test tests/live_staging_firestore_rules_coverage.test.mjs
       - name: Run Arabic query, supplier statement, cashbox and RBAC regression suites
         run: |
           node --test tests/arabic-query-engine.test.mjs

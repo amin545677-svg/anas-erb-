@@ -56,7 +56,7 @@ function seedBase({ permissions = ['capital.contribute'], cashDebit = 100000, ca
   return {
     'reverseLedgerGrants/owner-1': { uid: 'owner-1', tenantId, status: 'ACTIVE', schemaVersion: 1, permissions, storeIds: [] },
     'users/owner-1/snapshots/latest': { payload: JSON.stringify(snapshot) },
-    ['capitalLedgerPeriods/' + id('FY-2026')]: { tenantId, periodId: 'FY-2026', status: 'OPEN' },
+    ['capitalLedgerPeriods/' + id('FY-2026')]: { tenantId, periodId: 'FY-2026', status: 'OPEN', startDate: '2026-01-01', endDate: '2026-12-31' },
     ['capitalLedgerAccounts/' + id('1010')]: { tenantId, accountCode: '1010', currency: 'DZD', normalBalance: 'DEBIT', debitCents: cashDebit, creditCents: cashCredit },
     ['capitalLedgerAccounts/' + id('3000')]: { tenantId, accountCode: '3000', currency: 'DZD', normalBalance: 'CREDIT', debitCents: capitalDebit, creditCents: capitalCredit },
     ['capitalLedgerAccounts/' + id('3100')]: { tenantId, accountCode: '3100', currency: 'DZD', normalBalance: 'DEBIT', debitCents: 0, creditCents: 0 }
@@ -158,6 +158,51 @@ test('rejects closed financial periods', async () => {
   const seed = seedBase(); seed['capitalLedgerPeriods/TENANT-A__FY-2026'].status = 'CLOSED';
   const h = createHarness(seed);
   await assert.rejects(() => h.invoke(baseRequest()), e => e.code === 'failed-precondition');
+});
+
+
+test('accepts inclusive financial-period start and end dates', async () => {
+  for (const effectiveDate of ['2026-01-01', '2026-12-31']) {
+    const h = createHarness(seedBase());
+    const result = await h.invoke(baseRequest({ effectiveDate }));
+    assert.equal(result.status, 'POSTED');
+  }
+});
+
+test('rejects capital postings before or after the trusted financial period without writes', async () => {
+  for (const effectiveDate of ['2025-12-31', '2027-01-01']) {
+    const h = createHarness(seedBase());
+    await assert.rejects(() => h.invoke(baseRequest({ effectiveDate })),
+      error => error.code === 'failed-precondition' && /outside the requested OPEN financial period/.test(error.message));
+    assert.equal([...h.records.keys()].filter(key => key.startsWith('capitalLedgerEntries/')).length, 0);
+    assert.equal(h.records.has('capitalLedgerOperations/TENANT-A__CAP-OP-00000001'), false);
+  }
+});
+
+test('rejects missing, malformed, impossible and reversed trusted period boundaries', async () => {
+  const invalidPeriods = [
+    { tenantId: 'TENANT-A', periodId: 'FY-2026', status: 'OPEN', endDate: '2026-12-31' },
+    { tenantId: 'TENANT-A', periodId: 'FY-2026', status: 'OPEN', startDate: '2026-01-01' },
+    { tenantId: 'TENANT-A', periodId: 'FY-2026', status: 'OPEN', startDate: '2026/01/01', endDate: '2026-12-31' },
+    { tenantId: 'TENANT-A', periodId: 'FY-2026', status: 'OPEN', startDate: '2026-02-30', endDate: '2026-12-31' },
+    { tenantId: 'TENANT-A', periodId: 'FY-2026', status: 'OPEN', startDate: '2026-12-31', endDate: '2026-01-01' }
+  ];
+  for (const period of invalidPeriods) {
+    const seed = seedBase();
+    seed['capitalLedgerPeriods/TENANT-A__FY-2026'] = period;
+    const h = createHarness(seed);
+    await assert.rejects(() => h.invoke(baseRequest()), error => error.code === 'failed-precondition');
+    assert.equal([...h.records.keys()].filter(key => key.startsWith('capitalLedgerEntries/')).length, 0);
+  }
+});
+
+test('accepts a real leap-day effective date only when it is inside the trusted period', async () => {
+  const seed = seedBase();
+  seed['capitalLedgerPeriods/TENANT-A__FY-2026'].startDate = '2024-02-29';
+  seed['capitalLedgerPeriods/TENANT-A__FY-2026'].endDate = '2026-12-31';
+  const h = createHarness(seed);
+  const result = await h.invoke(baseRequest({ effectiveDate: '2024-02-29' }));
+  assert.equal(result.status, 'POSTED');
 });
 
 test('requires App Check and authenticated Firebase identity', async () => {

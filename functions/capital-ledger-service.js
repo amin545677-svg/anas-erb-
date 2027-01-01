@@ -19,6 +19,17 @@ function requiredIsoDate(value, label = 'effectiveDate') {
   }
   return date;
 }
+function trustedPeriodDate(value, label) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    fail('failed-precondition', label + ' is missing or is not YYYY-MM-DD.');
+  }
+  const parsed = new Date(value + 'T00:00:00.000Z');
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    fail('failed-precondition', label + ' is not a valid calendar date.');
+  }
+  return value;
+}
+
 function normalizeCapitalRequest(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail('invalid-argument', 'Capital operation request is required.');
   if (own(input, 'tenantId') || own(input, 'storeId') || own(input, 'ownerUid')) {
@@ -145,6 +156,16 @@ function createCapitalLedgerHandler({ db, getUser, FieldValue, HttpsError }) {
         const period = periodSnap.data();
         if (period.tenantId !== tenantId || period.periodId !== normalized.periodId || period.status !== 'OPEN') {
           fail('failed-precondition', 'The tenant financial period is not OPEN or its identity is inconsistent.');
+        }
+        // Period boundaries are trusted server data. Missing or malformed dates fail closed;
+        // an OPEN status alone must never authorize backdated or future-dated postings.
+        const periodStartDate = trustedPeriodDate(period.startDate, 'Financial period startDate');
+        const periodEndDate = trustedPeriodDate(period.endDate, 'Financial period endDate');
+        if (periodStartDate > periodEndDate) {
+          fail('failed-precondition', 'The tenant financial period date range is reversed.');
+        }
+        if (normalized.effectiveDate < periodStartDate || normalized.effectiveDate > periodEndDate) {
+          fail('failed-precondition', 'The effective date is outside the requested OPEN financial period.');
         }
         if (!snapshotSnap || !snapshotSnap.exists || typeof snapshotSnap.get('payload') !== 'string') {
           fail('failed-precondition', 'A valid owner cloud snapshot is required for cash-integrated capital posting.');
