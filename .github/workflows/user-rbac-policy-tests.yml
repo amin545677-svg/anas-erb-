@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - "feat/user-rbac-policy-v1"
+      - "staging/unified-release-candidate"
     paths:
       - "security/user-rbac-policy.mjs"
       - "tests/user-rbac-policy.test.mjs"
