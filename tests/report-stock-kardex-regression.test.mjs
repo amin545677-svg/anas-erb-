@@ -325,8 +325,8 @@ test('sales by payment method converts numeric movement amounts to centimes befo
  const result=reportWindow.ANASSalesReports.buildGroupedSalesRows('تقرير المبيعات حسب طريقة الدفع',data,invoices,[],[]);
  assert.equal(result.invalidInvoiceCount,0);
  assert.equal(result.invalidItemCount,0);
- assert.deepEqual(result.rows.map(row=>[row.label,row.totalCentimes,row.collectedCentimes]),[
-  ['بطاقة',260000n,260000n],['نقداً',260000n,260000n]
+ assert.deepEqual(Array.from(result.rows,row=>[String(row.label),String(row.totalCentimes),String(row.collectedCentimes)]),[
+  ['بطاقة','260000','260000'],['نقداً','260000','260000']
  ]);
- assert.equal(result.rows.reduce((sum,row)=>sum+row.totalCentimes,0n),520000n);
+ assert.equal(Array.from(result.rows).reduce((sum,row)=>sum+row.totalCentimes,0n),520000n);
 });
