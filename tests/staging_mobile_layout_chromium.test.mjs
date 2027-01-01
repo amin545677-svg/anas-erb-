@@ -604,12 +604,16 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
     const cart = await page.evaluate(() => {
       const el = document.getElementById('anasPosFloatingCart');
       const nav = document.getElementById('anasQuickBottomNav');
+      const items = el?.querySelector('.anas-pos-floating-cart__items');
+      if (!el || !nav || !items) return { missingCart: !el, missingNav: !nav, missingItems: !items };
       el.hidden = false;
-      document.getElementById('anasPosFloatingCartItems').innerHTML =
-        '<div class="anas-pos-cart-row">اختبار موضع السلة</div>'.repeat(5);
+      items.innerHTML = '<div class="anas-pos-cart-row">اختبار موضع السلة</div>'.repeat(5);
       const cr = el.getBoundingClientRect();
       const nr = nav.getBoundingClientRect();
       return {
+        missingCart: false,
+        missingNav: false,
+        missingItems: false,
         position: getComputedStyle(el).position,
         cartBottom: cr.bottom,
         navTop: nr.top,
@@ -618,6 +622,9 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
         viewportWidth: innerWidth
       };
     });
+    assert.equal(cart.missingCart, false, 'POS floating cart must exist after opening POS');
+    assert.equal(cart.missingNav, false, 'bottom navigation must exist while POS is active');
+    assert.equal(cart.missingItems, false, 'POS cart items container must exist inside the floating cart');
     assert.equal(cart.position, 'fixed', 'POS cart remains a floating utility panel');
     assert.equal(cart.separated, true, 'POS cart must not overlap the bottom navigation');
     assert.ok(cart.pageWidth <= cart.viewportWidth + 1, 'POS must not create horizontal overflow');
