@@ -11,6 +11,7 @@ function harness(snapshot, appData) {
   const versionBadge = { textContent: 'r39' };
   const buildStamp = { textContent: 'Build SHA: abcdef0 | SW: r43 | Env: Staging' };
   const document = {
+    querySelector() { return null; },
     getElementById(id) { return id === 'anas-live-status-bar' ? bar : id === 'anas-status-network-badge' ? networkBadge : id === 'anas-status-durability-badge' ? durabilityBadge : id === 'anas-status-version-badge' ? versionBadge : id === 'anasBuildStamp' ? buildStamp : null; },
     addEventListener(type, fn) { const list = docListeners.get(type) || []; list.push(fn); docListeners.set(type, list); },
     dispatchEvent(event) { for (const fn of docListeners.get(event.type) || []) fn(event); }
