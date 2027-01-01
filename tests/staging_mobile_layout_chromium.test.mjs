@@ -558,9 +558,10 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
     const runtimeErrors = [];
-    page.on('pageerror', error => runtimeErrors.push(String(error && error.stack || error)));
+    page.on('pageerror', error => runtimeErrors.push('PAGEERROR: ' + String(error && error.stack || error)));
+    page.on('requestfailed', request => runtimeErrors.push('REQUESTFAILED: ' + request.method() + ' ' + request.url() + ' — ' + (request.failure()?.errorText || 'unknown')));
     page.on('console', message => {
-      if (message.type() === 'error') runtimeErrors.push(message.text());
+      if (message.type() === 'error') runtimeErrors.push('CONSOLE: ' + message.text());
     });
     await page.route('https://**/*', route => route.abort());
     await page.goto('http://127.0.0.1:' + PORT, { waitUntil: 'domcontentloaded' });
@@ -610,7 +611,17 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
       const el = document.getElementById('anasPosFloatingCart');
       const nav = document.getElementById('anasQuickBottomNav');
       const items = document.getElementById('anasPosFloatingCartItems');
-      if (!el || !nav || !items) return { missingCart: !el, missingNav: !nav, missingItems: !items };
+      if (!el || !nav || !items) {
+        const view = document.getElementById('view-pos');
+        return {
+          missingCart: !el, missingNav: !nav, missingItems: !items,
+          posViewExists: !!view,
+          posViewText: view?.innerText?.slice(0, 1200) || '',
+          posAlert: view?.querySelector('[role="alert"]')?.innerText || '',
+          cartMarkup: el?.outerHTML?.slice(0, 1800) || '',
+          duplicateCartItemIds: document.querySelectorAll('[id="anasPosFloatingCartItems"]').length
+        };
+      }
       el.hidden = false;
       items.innerHTML = '<div class="anas-pos-cart-row">اختبار موضع السلة</div>'.repeat(5);
       const cr = el.getBoundingClientRect();
@@ -630,7 +641,7 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
     });
     assert.equal(cart.missingCart, false, 'POS floating cart must exist after opening POS');
     assert.equal(cart.missingNav, false, 'bottom navigation must exist while POS is active');
-    assert.equal(cart.missingItems, false, 'POS cart items container must exist inside the floating cart; initialization error: ' + (cart.initializationError || runtimeErrors.join(' | ') || 'not captured'));
+    assert.equal(cart.missingItems, false, 'POS cart items container must exist inside the floating cart; diagnostics: ' + JSON.stringify({initializationError:cart.initializationError, posAlert:cart.posAlert, posViewText:cart.posViewText, cartMarkup:cart.cartMarkup, duplicateCartItemIds:cart.duplicateCartItemIds, runtimeErrors}));
     assert.equal(cart.position, 'fixed', 'POS cart remains a floating utility panel');
     assert.equal(cart.separated, true, 'POS cart must not overlap the bottom navigation');
     assert.ok(cart.pageWidth <= cart.viewportWidth + 1, 'POS must not create horizontal overflow');
