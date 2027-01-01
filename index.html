@@ -10981,7 +10981,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                     case 'جرد مخزني حسب التصنيف': {
                         sourceRows=products;sourceLabel='AppData.products';
                         const groups=new Map();
-                        products.forEach(p=>{const key=String(p.category||p.categoryName||'غير مصنف');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);});
+                        products.forEach(p=>{const key=String(p.category||p.categoryName||p.cat||'غير مصنف');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);});
                         headers=['التصنيف','عدد الأصناف','مجموع الكمية','قيمة التكلفة','أصناف بلا تكلفة'];
                         rows=[...groups.entries()].map(([key,items])=>{const agg=anasInventoryCostAggregateCents(items);return[key,items.length,items.reduce((n,p)=>n+(Number(p.stock)||0),0).toLocaleString('fr-DZ'),genericFmtCents(BigInt(agg.totalCentimes)),agg.invalidRecords];});
                         break;
@@ -10989,7 +10989,7 @@ function anasCalculateNetProfitCents({invoices=[],returns=[],fleetState=null,exp
                     case 'جرد مخزني لصنف':
                         sourceRows=products;sourceLabel='AppData.products';
                         headers=['الصنف','الكود','التصنيف','الكمية','سعر الشراء','سعر البيع','قيمة التكلفة'];
-                        rows=products.map(p=>{const agg=anasInventoryCostAggregateCents([p]);return[p.name||'—',p.sku||p.code||p.id||'—',p.category||p.categoryName||'—',p.stock??'غير مسجل',p.buyPrice??'غير مسجل',p.sellPrice??p.price??'غير مسجل',genericFmtCents(BigInt(agg.totalCentimes))];});
+                        rows=products.map(p=>{const agg=anasInventoryCostAggregateCents([p]);return[p.name||'—',p.sku||p.code||p.id||'—',p.category||p.categoryName||p.cat||'—',p.stock??'غير مسجل',p.buyPrice??'غير مسجل',p.sellPrice??p.price??'غير مسجل',genericFmtCents(BigInt(agg.totalCentimes))];});
                         break;
                     case 'تقرير بالمنتجات حسب تاريخ الانتهاء':
                         sourceRows=products;sourceLabel='AppData.products.expiryDate';
@@ -15697,7 +15697,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
             const lengthScore=Math.min(1,useful/45);
             const wordScore=Math.min(1,words.length/8);
             const score=Math.round(conf*.55+usefulRatio*25+(1-symbolRatio)*10+lengthScore*5+wordScore*5);
-            const accepted=useful>=12 && usefulRatio>=.38 && symbolRatio<=.30 && score>=42;
+            const accepted=useful>=12 && usefulRatio>=.38 && symbolRatio<=.30 && conf>=55 && score>=58;
             return {score,accepted,useful,usefulRatio,symbolRatio,confidence:conf,words:words.length};
         }
         async function anasPrepareInvoiceOcrImage(file,rotate=false,threshold=false){
@@ -15761,9 +15761,9 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     const rotated=await anasRecognizeInvoiceCandidate(worker,file,true,false,status);
                     if(rotated.quality.score>best.quality.score)best=rotated;
                 }
-                if(!best.quality.accepted||best.quality.score<42){
+                if(!best.quality.accepted||best.quality.confidence<55||best.quality.score<58){
                     out.value='';
-                    status.textContent='⚠️ تعذّر الحصول على نص موثوق من هذه الصورة. لم نعرض النتيجة المشوّهة حتى لا تُنسخ أرقام خاطئة. جرّب تصويراً عمودياً واضحاً، بإضاءة جيدة ومن دون قصّ أطراف الفاتورة.';
+                    status.textContent='⚠️ جودة القراءة أقل من الحد الآمن. لم نعرض النص المشوّه حتى لا تُنسخ أسماء أو أرقام أو أسعار خاطئة. أعد التصوير بإضاءة جيدة، بشكل عمودي، مع ظهور كامل الفاتورة. جرّب تصويراً عمودياً واضحاً، بإضاءة جيدة ومن دون قصّ أطراف الفاتورة.';
                     status.scrollIntoView({behavior:'smooth',block:'center'});return;
                 }
                 out.value=best.text;

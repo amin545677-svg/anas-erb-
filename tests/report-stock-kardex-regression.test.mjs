@@ -286,3 +286,18 @@ test('Android native print bridge handles A4 sales/purchase invoices, reports, t
  const z=html.slice(html.indexOf('function printZReport()'),html.indexOf('function updateUIState()'));
  for(const [name,source] of [['A4 sales invoice',a4],['purchase invoice',purchase],['report',report],['transfer voucher',transfer],['Z report',z]])assert.ok(source.includes('anasPrintWithNativeBridge'),name+' must use native Android printing');
 });
+
+
+test('inventory category reports read the canonical imported product cat field',()=>{
+ const start=html.indexOf("case 'جرد مخزني حسب التصنيف': {");
+ const end=html.indexOf("case 'جرد مخزني لصنف':",start);
+ assert.ok(start>=0&&end>start,'category inventory report branch must exist');
+ const block=html.slice(start,end);
+ assert.match(block,/p\\.category\\|\\|p\\.categoryName\\|\\|p\\.cat\\|\\|'غير مصنف'/,
+  'category grouping must include the cat field used by the product import contract');
+ const detailStart=html.indexOf("case 'جرد مخزني لصنف':",end);
+ const detailEnd=html.indexOf("case 'تقرير بالمنتجات حسب تاريخ الانتهاء':",detailStart);
+ const detail=html.slice(detailStart,detailEnd);
+ assert.match(detail,/p\\.category\\|\\|p\\.categoryName\\|\\|p\\.cat\\|\\|'—'/,
+  'single-product stock report must show the same canonical category');
+});

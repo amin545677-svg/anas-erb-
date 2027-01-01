@@ -48,3 +48,22 @@ test('invoice OCR accepts supported image MIME types and Android filenames with 
   assert.ok(handler.includes('if(!supportedImage'));
   assert.ok(handler.includes('out.scrollIntoView'));
 });
+
+
+test('invoice OCR rejects low-confidence and low-quality text instead of exposing misleading financial values', async () => {
+  const html = await readFile('index.html', 'utf8');
+  const start = html.indexOf('function anasOcrTextQuality(text,confidence)');
+  const end = html.indexOf('async function anasPrepareInvoiceOcrImage', start);
+  assert.ok(start >= 0 && end > start, 'OCR quality gate must exist');
+  const qualitySource = html.slice(start, end);
+  const quality = new Function(qualitySource + '; return anasOcrTextQuality;')();
+  const weak = quality('فاتورة 100 200 300 product price 500', 44);
+  assert.equal(weak.accepted, false, 'low-confidence OCR must not be accepted even when it contains many digits');
+  assert.match(qualitySource, /conf>=55\\s*&&\\s*score>=58/);
+  const handlerStart = html.indexOf('async function runInvoiceOcr()');
+  const handlerEnd = html.indexOf('async function copyInvoiceOcrText()', handlerStart);
+  const handler = html.slice(handlerStart, handlerEnd);
+  assert.match(handler, /best\\.quality\\.confidence<55/);
+  assert.match(handler, /best\\.quality\\.score<58/);
+  assert.match(handler, /لم نعرض النص المشوّه/);
+});
