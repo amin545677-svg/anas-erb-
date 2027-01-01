@@ -7,7 +7,7 @@
     ['customers', 'عملاء', '♙'], ['suppliers', 'موردون', '▤'],
     ['invoices', 'فواتير', '▧'], ['inventory', 'مخزون', '▥']
   ];
-  const ACCEPTED = new Set(['xlsx', 'xls', 'csv', 'pdf', 'jpg', 'jpeg', 'png', 'webp']);
+  const ACCEPTED = new Set(['xlsx', 'xls', 'csv', 'txt', 'pdf', 'jpg', 'jpeg', 'png', 'webp']);
   const MAX_TABLE_BYTES = 20 * 1024 * 1024;
   const MAX_ANDROID_TABLE_BYTES = 2 * 1024 * 1024;
   const MAX_IMAGE_PDF_BYTES = 10 * 1024 * 1024;
@@ -32,12 +32,12 @@
     panel.innerHTML = [
       '<header class="anas-ai-import-head"><div class="anas-ai-import-head-copy">',
       '<span class="anas-ai-import-kicker">ANAS AI</span><h2 id="anasAiImportTitle">استيراد البيانات</h2>',
-      '<p>اختر نوع البيانات ثم ملف Excel أو CSV. الحد الأقصى: 20MB للجداول على الحاسوب، 2MB على Android، و10MB للصور وPDF.</p></div></header>',
+      '<p>ارفع ملف Excel أو CSV أو TXT أو PDF أو صورة لنقل بياناتك. الحد الأقصى: 20MB للجداول على الحاسوب، 2MB على Android، و10MB للصور وPDF.</p></div></header>',
       '<div class="anas-ai-import-section-title"><h3>نوع البيانات</h3></div>',
       '<div class="anas-ai-import-types" role="group" aria-label="نوع البيانات">' + typeButtons + '</div>',
       '<div class="anas-ai-import-drop" role="group" aria-label="اختيار ملف الاستيراد">',
       '<div class="anas-ai-import-file-icon" aria-hidden="true">XLS</div>',
-      '<h3>ملف Excel أو CSV</h3>',
+      '<h3>ملف بيانات أو مستند</h3>',
       '<button type="button" class="anas-ai-import-primary" data-import-action="file">اختيار ملف</button>',
       '<div class="anas-ai-import-status" role="status" aria-live="polite">لم يتم اختيار ملف</div></div>'
     ].join('');
@@ -83,11 +83,11 @@
       const mimeExtension = ({
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
         'application/vnd.ms-excel': 'xls', 'application/x-excel': 'xls',
-        'text/csv': 'csv', 'application/csv': 'csv', 'application/pdf': 'pdf',
+        'text/csv': 'csv', 'application/csv': 'csv', 'text/plain': 'txt', 'application/pdf': 'pdf',
         'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'
       })[mime] || '';
       const extension = ACCEPTED.has(namedExtension) ? namedExtension : mimeExtension;
-      if (!extension) return 'صيغة الملف غير مدعومة. اختر XLS أو XLSX أو CSV.';
+      if (!extension) return 'صيغة الملف غير مدعومة. اختر XLS أو XLSX أو CSV أو TXT أو PDF أو صورة.';
       const limit = ['pdf', 'jpg', 'jpeg', 'png', 'webp'].includes(extension)
         ? MAX_IMAGE_PDF_BYTES
         : (isAndroidWebView() ? MAX_ANDROID_TABLE_BYTES : MAX_TABLE_BYTES);
@@ -122,7 +122,7 @@
       if (!action) return;
       if (action === 'file' || action === 'gallery') {
         input.dataset.anasEntityHint = selectedType;
-        input.setAttribute('accept', '.xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.webp');
+        input.setAttribute('accept', '.xlsx,.xls,.csv,.txt,.pdf,.jpg,.jpeg,.png,.webp');
         input.value = '';
         try {
           if (typeof input.showPicker === 'function') input.showPicker();
