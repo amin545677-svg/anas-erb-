@@ -654,3 +654,45 @@ test('ANAS mobile scroll layers keep purchase content and POS cart clear of bott
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('mobile drawer entries close the drawer and navigate to the requested ERP view', async () => {
+  const server = await startServer();
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({
+      viewport: { width: 360, height: 800 },
+      deviceScaleFactor: 1,
+      isMobile: true,
+      hasTouch: true
+    });
+    await page.route('https://**/*', route => route.abort());
+    await page.goto('http://127.0.0.1:' + PORT, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => typeof window.openDrawer === 'function' &&
+      typeof window.openView === 'function' && !document.body.inert, { timeout: 15000 });
+
+    for (const [label, view] of [
+      ['دليل الموردين ومستحقاتهم', 'suppliers'],
+      ['الاعدادات', 'settings'],
+      ['المستخدمين والصلاحيات', 'users'],
+      ['مركز الملفات الذكي', 'ai-excel-hub'],
+      ['المزامنة والسحابة', 'sync']
+    ]) {
+      await page.evaluate(() => window.openDrawer());
+      const drawer = page.locator('#drawerMenu');
+      await drawer.waitFor({ state: 'visible' });
+      const entry = drawer.locator('.drawer-nav-row').filter({ hasText: label }).first();
+      await entry.scrollIntoViewIfNeeded();
+      await entry.tap();
+      await page.waitForFunction(expected => {
+        const target = document.getElementById('view-' + expected);
+        return !!target && target.classList.contains('active') &&
+          !document.getElementById('drawerMenu')?.classList.contains('active') &&
+          !document.getElementById('drawerOverlay')?.classList.contains('active');
+      }, view, { timeout: 5000 });
+    }
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
