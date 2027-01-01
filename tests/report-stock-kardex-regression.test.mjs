@@ -293,11 +293,11 @@ test('inventory category reports read the canonical imported product cat field',
  const end=html.indexOf("case 'جرد مخزني لصنف':",start);
  assert.ok(start>=0&&end>start,'category inventory report branch must exist');
  const block=html.slice(start,end);
- assert.match(block,/p\\.category\\|\\|p\\.categoryName\\|\\|p\\.cat\\|\\|'غير مصنف'/,
+ assert.match(block,/p\.category\|\|p\.categoryName\|\|p\.cat\|\|'غير مصنف'/,
   'category grouping must include the cat field used by the product import contract');
  const detailStart=html.indexOf("case 'جرد مخزني لصنف':",end);
  const detailEnd=html.indexOf("case 'تقرير بالمنتجات حسب تاريخ الانتهاء':",detailStart);
  const detail=html.slice(detailStart,detailEnd);
- assert.match(detail,/p\\.category\\|\\|p\\.categoryName\\|\\|p\\.cat\\|\\|'—'/,
+ assert.match(detail,/p\.category\|\|p\.categoryName\|\|p\.cat\|\|'—'/,
   'single-product stock report must show the same canonical category');
 });

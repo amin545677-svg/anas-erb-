@@ -59,11 +59,11 @@ test('invoice OCR rejects low-confidence and low-quality text instead of exposin
   const quality = new Function(qualitySource + '; return anasOcrTextQuality;')();
   const weak = quality('فاتورة 100 200 300 product price 500', 44);
   assert.equal(weak.accepted, false, 'low-confidence OCR must not be accepted even when it contains many digits');
-  assert.match(qualitySource, /conf>=55\\s*&&\\s*score>=58/);
+  assert.match(qualitySource, /conf>=55\s*&&\s*score>=58/);
   const handlerStart = html.indexOf('async function runInvoiceOcr()');
   const handlerEnd = html.indexOf('async function copyInvoiceOcrText()', handlerStart);
   const handler = html.slice(handlerStart, handlerEnd);
-  assert.match(handler, /best\\.quality\\.confidence<55/);
-  assert.match(handler, /best\\.quality\\.score<58/);
+  assert.match(handler, /best\.quality\.confidence<55/);
+  assert.match(handler, /best\.quality\.score<58/);
   assert.match(handler, /لم نعرض النص المشوّه/);
 });
