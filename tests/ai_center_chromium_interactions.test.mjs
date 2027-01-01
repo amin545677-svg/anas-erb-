@@ -134,9 +134,10 @@ test('built /erp/ AI Center controls respond to real Chromium DOM clicks with lo
     maxHeight: getComputedStyle(node).maxHeight,
     viewportHeight: window.innerHeight
   }));
-  assert.equal(aiScroll.overflowY, 'auto');
-  assert.ok(parseFloat(aiScroll.maxHeight) <= aiScroll.viewportHeight * 0.86,
-    'AI Center content must remain scrollable within the 85dvh mobile viewport');
+  assert.equal(aiScroll.overflowY, 'visible',
+    'AI Center content must use the document scroll instead of creating a nested scroll container');
+  assert.equal(aiScroll.maxHeight, 'none',
+    'AI Center content must not impose an internal viewport-height cap');
   // The chat composer is intentionally hidden in the Overview workspace.
   // Navigate through the real workspace control before interacting with it.
   await page.locator('#aiHubTabContent [data-ai-workspace-tab="assistant"]').click();

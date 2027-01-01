@@ -32,7 +32,7 @@
     panel.innerHTML = [
       '<header class="anas-ai-import-head"><div class="anas-ai-import-head-copy">',
       '<span class="anas-ai-import-kicker">ANAS AI</span><h2 id="anasAiImportTitle">استيراد البيانات</h2>',
-      '<p>اختر نوع البيانات ثم ملف Excel أو CSV.</p></div></header>',
+      '<p>اختر نوع البيانات ثم ملف Excel أو CSV. الحد الأقصى: 20MB للجداول على الحاسوب، 2MB على Android، و10MB للصور وPDF.</p></div></header>',
       '<div class="anas-ai-import-section-title"><h3>نوع البيانات</h3></div>',
       '<div class="anas-ai-import-types" role="group" aria-label="نوع البيانات">' + typeButtons + '</div>',
       '<div class="anas-ai-import-drop" role="group" aria-label="اختيار ملف الاستيراد">',
