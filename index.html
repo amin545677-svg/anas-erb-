@@ -15757,6 +15757,10 @@ function anasGetAiHubKpiMetrics(tabKey) {
                     const second=await anasRecognizeInvoiceCandidate(worker,file,false,true,status);
                     if(second.quality.score>best.quality.score)best=second;
                 }
+                if(!best.quality.accepted||best.quality.score<58){
+                    const rotated=await anasRecognizeInvoiceCandidate(worker,file,true,false,status);
+                    if(rotated.quality.score>best.quality.score)best=rotated;
+                }
                 if(!best.quality.accepted||best.quality.score<42){
                     out.value='';
                     status.textContent='⚠️ تعذّر الحصول على نص موثوق من هذه الصورة. لم نعرض النتيجة المشوّهة حتى لا تُنسخ أرقام خاطئة. جرّب تصويراً عمودياً واضحاً، بإضاءة جيدة ومن دون قصّ أطراف الفاتورة.';
