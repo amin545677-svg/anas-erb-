@@ -3031,37 +3031,41 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 <div class="sub-header-title">مركز الذكاء الاصطناعي | ANAS AI</div>
                 <div>🤖</div>
             </div>
-            <div style="margin:12px 0;padding:18px;border-radius:18px;background:linear-gradient(135deg,#111827 0%,#312e81 55%,#6d28d9 100%);color:#fff;box-shadow:0 10px 26px rgba(49,46,129,.18)">
-                <div style="display:flex;align-items:center;gap:12px">
-                    <div aria-hidden="true" style="width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;border-radius:16px;background:rgba(255,255,255,.14);font-size:30px">✦</div>
-                    <div style="min-width:0">
-                        <div style="font-size:11px;letter-spacing:.08em;font-weight:800;color:#ddd6fe">ANAS ERP · INTELLIGENCE CENTER</div>
-                        <h2 style="margin:3px 0;font-size:1.25rem;font-weight:900;color:#fff">مساعد أعمالك الذكي</h2>
-                        <div style="font-size:12px;line-height:1.7;color:#e0e7ff">حلّل بياناتك، افهم ملفاتك، واكتشف مؤشرات العمل — مع بقاء قرار الاستيراد والمحاسبة بيدك.</div>
+            <div class="anas-ai-shell">
+                <section class="anas-ai-hero" aria-label="مركز الذكاء الاصطناعي">
+                    <div class="anas-ai-hero-status">
+                        <span class="anas-ai-eyebrow">ANAS AI</span>
+                        <h3>مساعد أعمالك</h3>
+                        <p>اختر المهمة وابدأ مباشرة.</p>
                     </div>
-                </div>
-                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:15px">
-                    <div style="padding:9px 7px;border-radius:11px;background:rgba(255,255,255,.10);text-align:center"><div style="font-size:20px">📊</div><div style="font-size:11px;font-weight:800">تحليل Excel/CSV</div></div>
-                    <div style="padding:9px 7px;border-radius:11px;background:rgba(255,255,255,.10);text-align:center"><div style="font-size:20px">📄</div><div style="font-size:11px;font-weight:800">استخراج PDF</div></div>
-                    <div style="padding:9px 7px;border-radius:11px;background:rgba(255,255,255,.10);text-align:center"><div style="font-size:20px">🛡️</div><div style="font-size:11px;font-weight:800">مراجعة قبل التغيير</div></div>
-                </div>
-                <div id="anasAiHubConnectionStatus" role="status" aria-live="polite" style="margin-top:12px;padding:9px 10px;border-radius:10px;background:rgba(15,23,42,.35);font-size:12px;line-height:1.6">ℹ️ حالة الاتصال: جارٍ التحقق من الإعدادات المحلية…</div>
+                    <div id="anasAiHubConnectionStatus" class="anas-ai-local-tag" role="status" aria-live="polite">جارٍ التحقق من الاتصال…</div>
+                </section>
+                <section class="anas-ai-panel-card" aria-label="مهام سريعة">
+                    <div class="anas-ai-section-heading">
+                        <h4>ابدأ بسرعة</h4>
+                        <button type="button" class="anas-ai-text-button" onclick="openView('settings')">إعدادات الاتصال</button>
+                    </div>
+                    <div class="anas-ai-action-grid">
+                        <button type="button" class="anas-ai-action-card" onclick="anasSetAiPrompt('حلّل حالة المخزون وحدد المنتجات التي تستحق المراجعة، ولا تخمّن بيانات غير موجودة.')">
+                            <span aria-hidden="true">📦</span><strong>المخزون</strong><small>مراجعة المنتجات</small>
+                        </button>
+                        <button type="button" class="anas-ai-action-card" onclick="anasSetAiPrompt('ساعدني في مراجعة ديون العملاء والمبالغ المستحقة، وميّز بين المؤكد وما يحتاج إلى تحقق.')">
+                            <span aria-hidden="true">👥</span><strong>ديون العملاء</strong><small>متابعة المستحقات</small>
+                        </button>
+                        <button type="button" class="anas-ai-action-card" onclick="anasSetAiPrompt('اشرح لي مؤشرات المبيعات والمشتريات المتاحة دون اعتبارها ربحًا صافيًا ما لم تتوفر بيانات التكلفة والمرتجعات.')">
+                            <span aria-hidden="true">📈</span><strong>المبيعات</strong><small>قراءة المؤشرات</small>
+                        </button>
+                        <button type="button" class="anas-ai-action-card" onclick="anasSetAiPrompt('افحص عناوين ملفي واقترح مطابقة آمنة للأعمدة، واذكر القيم الملتبسة قبل أي استيراد.')">
+                            <span aria-hidden="true">🧾</span><strong>تدقيق ملف</strong><small>فحص قبل الاستيراد</small>
+                        </button>
+                    </div>
+                </section>
             </div>
-            <div style="margin:12px 0;padding:13px;border:1px solid var(--mp-border,#e2e8f0);border-radius:14px;background:var(--mp-card,#fff)">
-                <div style="font-weight:900;margin-bottom:9px">⚡ ابدأ بسؤال جاهز</div>
-                <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-                    <button type="button" class="btn-pos-hasib" onclick="anasSetAiPrompt('حلّل حالة المخزون وحدد المنتجات التي تستحق المراجعة، ولا تخمّن بيانات غير موجودة.')">📦 مراجعة المخزون</button>
-                    <button type="button" class="btn-pos-hasib" onclick="anasSetAiPrompt('ساعدني في مراجعة ديون العملاء والمبالغ المستحقة، وميّز بين المؤكد وما يحتاج إلى تحقق.')">👥 ديون العملاء</button>
-                    <button type="button" class="btn-pos-hasib" onclick="anasSetAiPrompt('اشرح لي مؤشرات المبيعات والمشتريات المتاحة دون اعتبارها ربحًا صافيًا ما لم تتوفر بيانات التكلفة والمرتجعات.')">📈 مؤشرات النشاط</button>
-                    <button type="button" class="btn-pos-hasib" onclick="anasSetAiPrompt('افحص عناوين ملفي واقترح مطابقة آمنة للأعمدة، واذكر القيم الملتبسة قبل أي استيراد.')">🧾 تدقيق ملف</button>
-                </div>
-                <button type="button" class="btn-full-submit" style="margin-top:9px;background:#4338ca" onclick="openView('settings')">⚙️ إعداد / اختبار اتصال الذكاء الاصطناعي</button>
-            </div>
-            <div class="pills-group-row" style="margin:12px 0;">
-                <div class="pill-select-btn active" onclick="switchAiTab('all', this)">الكل (شامل)</div>
+            <div class="pills-group-row" style="margin:12px 0;" aria-label="تصنيف أدوات الذكاء الاصطناعي">
+                <div class="pill-select-btn active" onclick="switchAiTab('all', this)">الكل</div>
                 <div class="pill-select-btn" onclick="switchAiTab('products', this)">المنتجات</div>
                 <div class="pill-select-btn" onclick="switchAiTab('customers', this)">العملاء</div>
-                <div class="pill-select-btn" onclick="switchAiTab('suppliers', this)">الموردين</div>
+                <div class="pill-select-btn" onclick="switchAiTab('suppliers', this)">الموردون</div>
                 <div class="pill-select-btn" onclick="switchAiTab('invoices', this)">الفواتير</div>
             </div>
 
