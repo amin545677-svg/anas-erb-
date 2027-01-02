@@ -132,7 +132,7 @@ def main():
     ai_hub_guards = [
         'id="view-ai-excel-hub" class="page-view"',
         'مركز الذكاء الاصطناعي | ANAS AI',
-        'id="anasAiHubConnectionStatus" role="status" aria-live="polite"',
+        'id="anasAiHubConnectionStatus"',
         "function anasSetAiPrompt(promptText, autoRun = false)",
         "function anasRefreshAiHubStatus()",
         "async function anasLoadSheetJs()",
@@ -146,6 +146,8 @@ def main():
     ]
     if re.search(r"https?://(?:cdn\.sheetjs\.com|cdn\.jsdelivr\.net/npm/xlsx|unpkg\.com/xlsx)", source, re.IGNORECASE):
         errors.append("AI hub must not load SheetJS from an external CDN")
+    if not re.search(r'id="anasAiHubConnectionStatus"[^>]*role="status"[^>]*aria-live="polite"', source):
+        errors.append("AI hub connection status must retain status role and polite live announcements")
     missing_ai_hub_guards = [guard for guard in ai_hub_guards if guard not in source]
     if missing_ai_hub_guards:
         errors.append("AI hub capability/upload regression: " + ", ".join(missing_ai_hub_guards))
