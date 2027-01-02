@@ -56,10 +56,12 @@ test('smart import text decoder preserves UTF-8, UTF-16LE/BE, Arabic and legacy 
   const start = html.indexOf('async function anasReadSmartTextFile(file) {');
   const end = html.indexOf('async function handleSmartAiUpload(e)', start);
   assert.ok(start >= 0 && end > start, 'smart import text decoder must exist before upload handler');
-  const source = html.slice(start, end).trim().replace(/\\n+$/, '');
-  const decode = new Function('TextDecoder', 'return (async function(file){' +
-    source.replace(/^async function anasReadSmartTextFile\\(file\\)\\s*/, '') +
-    '})(file);');
+  const source = html.slice(start, end);
+  const bodyStart = source.indexOf('{');
+  const bodyEnd = source.lastIndexOf('}');
+  assert.ok(bodyStart >= 0 && bodyEnd > bodyStart, 'decoder function body must be extractable');
+  const body = source.slice(bodyStart + 1, bodyEnd);
+  const decode = new Function('TextDecoder', 'file', 'return (async function(file){' + body + '})(file);');
   const run = async (bytes) => decode(TextDecoder, { arrayBuffer: async () => Uint8Array.from(bytes).buffer });
   const enc = new TextEncoder();
   assert.equal(await run(enc.encode('اسم المنتج;السعر')), 'اسم المنتج;السعر');
@@ -69,5 +71,5 @@ test('smart import text decoder preserves UTF-8, UTF-16LE/BE, Arabic and legacy 
   const be = [0xFE,0xFF,...Array.from('اسم المنتج;السعر').flatMap(ch => { const n=ch.charCodeAt(0); return [n>>8,n&255]; })];
   assert.equal(await run(be), 'اسم المنتج;السعر');
   assert.equal(await run([0x63,0x61,0x66,0xE9]), 'café');
-  assert.match(await run([0xE3,0xD3,0xE3]), /[\\u0600-\\u06FF]/);
+  assert.match(await run([0xE3,0xD3,0xE3]), /\\p{Script=Arabic}/u);
 });
