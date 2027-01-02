@@ -71,5 +71,5 @@ test('smart import text decoder preserves UTF-8, UTF-16LE/BE, Arabic and legacy 
   const be = [0xFE,0xFF,...Array.from('اسم المنتج;السعر').flatMap(ch => { const n=ch.charCodeAt(0); return [n>>8,n&255]; })];
   assert.equal(await run(be), 'اسم المنتج;السعر');
   assert.equal(await run([0x63,0x61,0x66,0xE9]), 'café');
-  assert.match(await run([0xE3,0xD3,0xE3]), /\\p{Script=Arabic}/u);
+  assert.match(await run([0xE3,0xD3,0xE3]), /[\u0600-\u06FF]/);
 });
