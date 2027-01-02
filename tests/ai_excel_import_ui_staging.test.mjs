@@ -40,7 +40,7 @@ test('staging ERP builds the AI Excel import experience as local offline-first a
     assert.match(script, /codebarres/);
     assert.match(script, /prixvente/);
     assert.match(script, /bestScore >= 2 && bestIndex > 0/);
-    assert.match(script, /لم تُؤكد القراءة بعد/);
+    assert.match(script, /لم تُؤكد سلامة البيانات أو اكتمالها بعد/);
     assert.match(script, /applyEntityHintToPreview/);
     assert.match(script, /window\.showSmartImportPreview/);
     assert.match(script, /entityType: selectedType/);
