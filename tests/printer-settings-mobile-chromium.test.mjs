@@ -9,7 +9,7 @@ test("MicroPOS printer screen is isolated and responsive at 360px and 412px",asy
  const browser=await chromium.launch({headless:true});
  try{for(const width of [360,412]){
   const page=await browser.newPage({viewport:{width,height:860}});
-  await page.setContent('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>body{margin:0;font-family:Tahoma}.page-view{display:none}.page-view.active{display:block}.sub-header-bar{display:flex;justify-content:space-between;padding:12px}</style></head><body>'+settings+more+printer+'<script>window.openView=function(n){document.querySelectorAll(".page-view").forEach(x=>x.classList.remove("active"));document.getElementById("view-"+n).classList.add("active")};</script></body></html>');
+  await page.setContent('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>body{margin:0;font-family:Tahoma}.page-view{display:none}.page-view.active{display:block}.sub-header-bar{display:flex;justify-content:space-between;padding:12px}#anasQuickBottomNav{position:fixed;left:0;right:0;bottom:0;height:68px;z-index:10020;background:#ddd}</style></head><body>'+settings+more+printer+'<nav id="anasQuickBottomNav">التنقل</nav><script>window.anasPrinterTestClick=function(e){e.preventDefault();window.__printerTestClicked=true};window.openView=function(n){document.querySelectorAll(".page-view").forEach(x=>x.classList.remove("active"));document.getElementById("view-"+n).classList.add("active")};</script></body></html>');
   await page.evaluate(()=>window.openView("settings"));
   assert.equal(await page.locator("#view-settings #anasPrinterSettings").count(),0);
   assert.equal(await page.locator("#view-printer-settings").isVisible(),false);
@@ -17,6 +17,15 @@ test("MicroPOS printer screen is isolated and responsive at 360px and 412px",asy
   assert.equal(await page.locator("#view-printer-settings").isVisible(),true);
   assert.equal(await page.locator("#view-settings #anasPrinterSettings").count(),0);
   assert.equal(await page.locator("#view-printer-settings #anasPrinterSettings").count(),1);
+  const printerBar=await page.locator("#anasPrinterSettings .mp-pr-sticky").evaluate(e=>({bottom:getComputedStyle(e).bottom,z:Number(getComputedStyle(e).zIndex),top:e.getBoundingClientRect().top}));
+  const navTop=await page.locator("#anasQuickBottomNav").evaluate(e=>e.getBoundingClientRect().top);
+  assert.ok(printerBar.top < navTop,JSON.stringify({printerBar,navTop}));
+  assert.ok(printerBar.z > 10020,JSON.stringify(printerBar));
+  const testButton=page.locator("#anasPrinterTestButton");
+  const hit=await testButton.evaluate(e=>{const r=e.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.id;});
+  assert.equal(hit,"anasPrinterTestButton","printer test button must be above the persistent bottom navigation and receive taps");
+  await testButton.click();
+  assert.equal(await page.evaluate(()=>window.__printerTestClicked),true);
   for(const sel of ["#cfgPrinterFontSizePx","#cfgPrinterRightMarginPx","#cfgPrinterCopies",".mp-pr-sticky button[onclick='savePrinterSettings()']",'#anasPrinterTestButton[onclick="window.anasPrinterTestClick(event)"]'])assert.equal(await page.locator("#view-printer-settings "+sel).count(),1,sel);
   assert.equal(await page.locator("#view-printer-settings .mp-pr-sticky button").count(),2);
   const m=await page.locator("#anasPrinterSettings").evaluate(e=>({w:e.getBoundingClientRect().width,sw:e.scrollWidth,pos:getComputedStyle(e.querySelector(".mp-pr-sticky")).position,l:e.querySelector(".mp-pr-sticky").getBoundingClientRect().left,r:e.querySelector(".mp-pr-sticky").getBoundingClientRect().right}));

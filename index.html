@@ -2880,7 +2880,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     #anasPrinterSettings .mp-pr-switch{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:42px}
                     #anasPrinterSettings button{min-height:44px;border:0;border-radius:8px;padding:8px 14px;background:#d1d5db;color:#111;font-weight:800}
                     #anasPrinterSettings .mp-pr-wide{grid-column:1/-1}
-                    #anasPrinterSettings .mp-pr-sticky{position:fixed;left:0;right:0;bottom:0;z-index:1000;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px;margin:0;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:var(--mp-card-bg,#f8fafc);border:1px solid var(--mp-border,#ccc);box-shadow:0 -4px 12px #0001}
+                    #anasPrinterSettings .mp-pr-sticky{position:fixed;left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:10030;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px;margin:0;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:var(--mp-card-bg,#f8fafc);border:1px solid var(--mp-border,#ccc);box-shadow:0 -4px 12px #0001}
                     #anasPrinterSettings .mp-pr-sticky button{min-height:50px;font-size:16px}
                     @media(max-width:350px){#anasPrinterSettings .mp-pr-row{gap:7px}#anasPrinterSettings .mp-pr-row>label{font-size:14px}}
                   </style>
@@ -2921,7 +2921,7 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                     <div class="mp-pr-row"><label for="cfgPrinterBleChunkSize">BLE Chunks / Bytes</label><input type="number" id="cfgPrinterBleChunkSize" min="20" max="180" value="20"></div>
                     <div class="mp-pr-row"><label for="cfgPrinterGatewayUrl">رابط بوابة الشبكة</label><input id="cfgPrinterGatewayUrl" type="url" dir="ltr"></div>
                   </details>
-                  <div id="anasPrinterToast" role="status" aria-live="assertive" aria-atomic="true" style="display:none;position:fixed;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:2147483647;box-sizing:border-box;padding:12px 14px;margin:0;border:2px solid #15803d;border-radius:12px;background:#f0fdf4;color:#14532d;box-shadow:0 8px 28px #0005;font:700 14px/1.6 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none"></div>
+                  <div id="anasPrinterToast" role="status" aria-live="assertive" aria-atomic="true" style="display:none;position:fixed;left:10px;right:10px;bottom:calc(132px + env(safe-area-inset-bottom,0px));z-index:2147483647;box-sizing:border-box;padding:12px 14px;margin:0;border:2px solid #15803d;border-radius:12px;background:#f0fdf4;color:#14532d;box-shadow:0 8px 28px #0005;font:700 14px/1.6 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none"></div>
                   <div class="mp-pr-sticky"><button type="button" onclick="savePrinterSettings()">حفظ</button><button id="anasPrinterTestButton" type="button" onclick="window.anasPrinterTestClick(event)">اختبار الطباعة</button></div>
                 </section>
         </section>
