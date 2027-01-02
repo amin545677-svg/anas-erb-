@@ -43,7 +43,8 @@ assert.equal(stagingIndexBlob, EXPECTED_STAGING_INDEX_BLOB, 'Staging index.html 
 // Reviewed 2026-12-30: native Android thermal auto stays on ESC/POS SPP; failed SPP jobs do not silently fall through to RawBT or Android PrintManager. Explicit system/A4 printing remains available.
 // Reviewed 2026-12-30: mobile Google sign-in uses top-level Firebase redirect; desktop retains popup without synthetic timeout. Contract test covers persistence and redirect restoration.
 // Reviewed 2027-01-01: category reports honor imported `cat`; OCR rejects low-confidence financial text. Production main remains independently pinned.
-const EXPECTED_CANDIDATE_INDEX_BLOB = '9ccbdc9e46de39a156786fbd0520c82c4b49775d';
+// Reviewed 2027-01-02: UTF text decoding and mobile printer test action moved above persistent bottom navigation; main remains independently pinned.
+const EXPECTED_CANDIDATE_INDEX_BLOB = '619b59c4a36de10c89d56491a8420910e92aeae4';
 // Reviewed 2026-12-31: AI Center answer-card presentation and inline question composer; index.html and production main remain unchanged.
 // Reviewed 2026-12-31: AI Center answer-card presentation and RTL inline question composer; index.html and production main remain unchanged.
 // Reviewed 2026-12-31: responsive mobile audit cards and corrected RTL AI composer sizing.
