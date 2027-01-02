@@ -3031,36 +3031,6 @@ button *, .btn *, [role="button"] *, .menu-action-card * { color:inherit !import
                 <div class="sub-header-title">مركز الذكاء الاصطناعي | ANAS AI</div>
                 <div>🤖</div>
             </div>
-            <div class="anas-ai-shell">
-                <section class="anas-ai-hero" aria-label="مركز الذكاء الاصطناعي">
-                    <div class="anas-ai-hero-status">
-                        <span class="anas-ai-eyebrow">ANAS AI</span>
-                        <h3>مساعد أعمالك</h3>
-                        <p>اختر المهمة وابدأ مباشرة.</p>
-                    </div>
-                    <div id="anasAiHubConnectionStatus" class="anas-ai-local-tag" role="status" aria-live="polite">جارٍ التحقق من الاتصال…</div>
-                </section>
-                <section class="anas-ai-panel-card" aria-label="مهام سريعة">
-                    <div class="anas-ai-section-heading">
-                        <h4>ابدأ بسرعة</h4>
-                        <button type="button" class="anas-ai-text-button" onclick="openView('settings')">إعدادات الاتصال</button>
-                    </div>
-                    <div class="anas-ai-action-grid">
-                        <button type="button" class="anas-ai-action-card" onclick="anasSetAiPrompt('حلّل حالة المخزون وحدد المنتجات التي تستحق المراجعة، ولا تخمّن بيانات غير موجودة.')">
-                            <span aria-hidden="true">📦</span><strong>المخزون</strong><small>مراجعة المنتجات</small>
-                        </button>
-                        <button type="button" class="anas-ai-action-card" onclick="anasSetAiPrompt('ساعدني في مراجعة ديون العملاء والمبالغ المستحقة، وميّز بين المؤكد وما يحتاج إلى تحقق.')">
-                            <span aria-hidden="true">👥</span><strong>ديون العملاء</strong><small>متابعة المستحقات</small>
-                        </button>
-                        <button type="button" class="anas-ai-action-card" onclick="anasSetAiPrompt('اشرح لي مؤشرات المبيعات والمشتريات المتاحة دون اعتبارها ربحًا صافيًا ما لم تتوفر بيانات التكلفة والمرتجعات.')">
-                            <span aria-hidden="true">📈</span><strong>المبيعات</strong><small>قراءة المؤشرات</small>
-                        </button>
-                        <button type="button" class="anas-ai-action-card" onclick="anasSetAiPrompt('افحص عناوين ملفي واقترح مطابقة آمنة للأعمدة، واذكر القيم الملتبسة قبل أي استيراد.')">
-                            <span aria-hidden="true">🧾</span><strong>تدقيق ملف</strong><small>فحص قبل الاستيراد</small>
-                        </button>
-                    </div>
-                </section>
-            </div>
             <div class="pills-group-row" style="margin:12px 0;" aria-label="تصنيف أدوات الذكاء الاصطناعي">
                 <div class="pill-select-btn active" onclick="switchAiTab('all', this)">الكل</div>
                 <div class="pill-select-btn" onclick="switchAiTab('products', this)">المنتجات</div>
@@ -12848,9 +12818,9 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 <div class="anas-ai-shell">
                     <header class="anas-ai-hero">
                         <div class="anas-ai-hero-copy">
-                            <span class="anas-ai-eyebrow">ANAS ERP · INTELLIGENCE</span>
-                            <h3>مركز الذكاء الاصطناعي</h3>
-                            <p>مساعد موحّد لفهم بيانات المؤسسة وتحليلها، مع بقاء القرار والتنفيذ تحت سيطرتك.</p>
+                            <span class="anas-ai-eyebrow">ANAS AI</span>
+                            <h3>مساعد أعمالك</h3>
+                            <p>اسأل، حلّل، وأنجز من مكان واحد.</p>
                         </div>
                         <div class="anas-ai-hero-status" id="anasAiHubKpis" aria-label="مؤشرات مركز الذكاء الاصطناعي"></div>
                     </header>
@@ -12865,8 +12835,8 @@ function anasGetAiHubKpiMetrics(tabKey) {
 
                     <section class="anas-ai-workspace-panel" data-ai-workspace-panel="overview" aria-label="نظرة عامة">
                         <div class="anas-ai-section-heading">
-                            <div><span class="anas-ai-eyebrow">START HERE</span><h4>ماذا تريد أن تنجز اليوم؟</h4></div>
-                            <span class="anas-ai-local-tag">تحليل محلي آمن</span>
+                            <div><h4>ابدأ بمهمة</h4></div>
+                            <span class="anas-ai-local-tag">محلي وآمن</span>
                         </div>
                         <div class="anas-ai-action-grid anas-ai-quick-actions">
                             <button type="button" class="anas-ai-action-card" onclick="anasAiShowWorkspaceTab('assistant');anasSetAiPrompt('حلّل مبيعات اليوم من البيانات المتاحة فقط، واذكر الفترة ومصدر الأرقام وأي بيانات ناقصة.')"><span>📈</span><strong>تحليل مبيعات اليوم</strong><small>الأداء والإيرادات والفترات</small></button>
