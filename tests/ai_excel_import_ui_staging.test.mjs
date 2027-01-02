@@ -33,6 +33,8 @@ test('staging ERP builds the AI Excel import experience as local offline-first a
     assert.ok(script.includes("'xlsx', 'xls', 'csv', 'txt'"), 'TXT must be an accepted import format');
     assert.ok(script.includes('.xlsx,.xls,.csv,.txt,.pdf'), 'the file picker must expose TXT alongside spreadsheet and document formats');
     assert.match(script, /20MB للجداول على الحاسوب/);
+    assert.match(script, /تتم محلياً دون استهلاك رصيد AI/);
+    assert.match(script, /تبدأ قراءة الملف محلياً/);
     assert.match(script, /function normalizePreviewRows/);
     assert.match(script, /__anasSourceRowNo: Number\(row.__anasSourceRowNo\) \|\| bestIndex \+ index \+ 1/);
     assert.match(script, /codebarres/);

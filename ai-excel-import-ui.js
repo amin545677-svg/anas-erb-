@@ -32,7 +32,7 @@
     panel.innerHTML = [
       '<header class="anas-ai-import-head"><div class="anas-ai-import-head-copy">',
       '<span class="anas-ai-import-kicker">ANAS AI</span><h2 id="anasAiImportTitle">استيراد البيانات</h2>',
-      '<p>ارفع ملف Excel أو CSV أو TXT أو PDF أو صورة لنقل بياناتك. الحد الأقصى: 20MB للجداول على الحاسوب، 2MB على Android، و10MB للصور وPDF.</p></div></header>',
+      '<p>قراءة Excel وCSV وTXT تتم محلياً دون استهلاك رصيد AI. قد تحتاج معالجة الصور وبعض خدمات AI إلى رصيد أو اتصال. الحدود: 20MB للجداول على الحاسوب، 2MB على Android، و10MB للصور وPDF.</p></div></header>',
       '<div class="anas-ai-import-section-title"><h3>نوع البيانات</h3></div>',
       '<div class="anas-ai-import-types" role="group" aria-label="نوع البيانات">' + typeButtons + '</div>',
       '<div class="anas-ai-import-drop" role="group" aria-label="اختيار ملف الاستيراد">',
@@ -148,7 +148,7 @@
       const size = file.size < 1024 * 1024
         ? Math.max(1, Math.round(file.size / 1024)) + ' KB'
         : (file.size / (1024 * 1024)).toFixed(1) + ' MB';
-      announce('تم اختيار ' + file.name + ' (' + size + '). جارٍ قراءة الملف وتحليله؛ لم تُؤكد القراءة بعد.', 'info');
+      announce('تم اختيار ' + file.name + ' (' + size + '). تبدأ قراءة الملف محلياً؛ لم تُؤكد سلامة البيانات أو اكتمالها بعد.', 'info');
       window.dispatchEvent(new CustomEvent('anas:import-file-selected', {
         detail: { name: file.name, size: file.size, entityType: selectedType }
       }));
