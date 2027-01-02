@@ -44,7 +44,7 @@ assert.equal(stagingIndexBlob, EXPECTED_STAGING_INDEX_BLOB, 'Staging index.html 
 // Reviewed 2026-12-30: mobile Google sign-in uses top-level Firebase redirect; desktop retains popup without synthetic timeout. Contract test covers persistence and redirect restoration.
 // Reviewed 2027-01-01: category reports honor imported `cat`; OCR rejects low-confidence financial text. Production main remains independently pinned.
 // Reviewed 2027-01-02: UTF text decoding and mobile printer test action moved above persistent bottom navigation; main remains independently pinned.
-const EXPECTED_CANDIDATE_INDEX_BLOB = 'd643974d7db3daa4208393d024a688bee328360c';
+const EXPECTED_CANDIDATE_INDEX_BLOB = '4ac1545e0f698a428cf21bdd9ff9bceafc8250d1';
 // Reviewed 2026-12-31: AI Center answer-card presentation and inline question composer; index.html and production main remain unchanged.
 // Reviewed 2026-12-31: AI Center answer-card presentation and RTL inline question composer; index.html and production main remain unchanged.
 // Reviewed 2026-12-31: responsive mobile audit cards and corrected RTL AI composer sizing.
