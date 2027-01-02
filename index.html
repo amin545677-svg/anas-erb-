@@ -13917,6 +13917,31 @@ function anasGetAiHubKpiMetrics(tabKey) {
             return mimeExtensions[mime]||namedExtension;
         }
 
+        async function anasReadSmartTextFile(file) {
+            if (!file || typeof file.arrayBuffer !== 'function') throw new Error('تعذر قراءة الملف النصي المحدد.');
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            if (!bytes.length) return '';
+            const has = (a, b) => bytes.length >= 2 && bytes[0] === a && bytes[1] === b;
+            try {
+                if (has(0xFF, 0xFE)) return new TextDecoder('utf-16le', { fatal: true }).decode(bytes.subarray(2));
+                if (has(0xFE, 0xFF)) return new TextDecoder('utf-16be', { fatal: true }).decode(bytes.subarray(2));
+                if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+                    return new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(3));
+                }
+                return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            } catch (utfError) {
+                // Legacy Windows text files have no reliable charset marker. Prefer Windows-1256
+                // only when it actually yields Arabic; otherwise use Windows-1252 for French/Latin.
+                try {
+                    const arabic = new TextDecoder('windows-1256').decode(bytes);
+                    if ((arabic.match(/[\u0600-\u06FF]/g) || []).length) return arabic;
+                    return new TextDecoder('windows-1252').decode(bytes);
+                } catch (_) {
+                    throw new Error('تعذر فك ترميز الملف. احفظه بصيغة UTF-8 أو UTF-16 ثم أعد الاستيراد.');
+                }
+            }
+        }
+
         async function handleSmartAiUpload(e) {
             const input=e.target;
             const file=input.files && input.files[0];
@@ -13994,7 +14019,7 @@ function anasGetAiHubKpiMetrics(tabKey) {
                 }
                 let rows=[],detectedDelimiter='';
                 if(ext==='csv' || ext==='txt') {
-                    const raw=await file.text();
+                    const raw=await anasReadSmartTextFile(file);
                     const detected=anasDetectCsvDelimiter(raw);
                     rows=detected.rows;
                     detectedDelimiter=detected.delimiter==='\t'?'Tab':detected.delimiter;
